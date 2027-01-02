@@ -107,10 +107,9 @@ export interface BillLookupRow {
   receiptSaleId?: string | undefined;
   /** What a close as a deferred payment repeats, set only while the bill is offered that way. */
   deferred?: FoundDeferredOffer | undefined;
-  /** Set only while Reopen bill is offered: the bill was left unpaid at a table whose party has
-   * since closed, so the reopened bill needs a table or the counter. `customer` is the legal name
-   * a full invoice names, which the question names; null on a receipt never made one. */
-  reopenElsewhere?: { customer: string | null } | undefined;
+  /** Reopen bill is offered: the bill was left unpaid at least once, has its receipt and is still
+   * unpaid, and Cancel bill is not offered. */
+  reopens?: boolean;
   /** Set only while Close without paying is offered: the bill the box left unpaid, as it was read. */
   cancels?: { edit: BillEditExpected; revisions: FoundCancelRevision } | undefined;
 }
@@ -177,8 +176,9 @@ export class FindBillApi extends DrawerApi {
       failedCountedCard?: string;
       billNumber?: number;
       restoredCardIds?: string[];
-      partyClosed?: true;
       cancellable?: FoundCancelRevision;
+      /** The bill was recorded as left unpaid, even if it has been reopened since. */
+      onceLeftUnpaid?: true;
       /** As {@link PartyBill.latestCustomer}. */
       latestCustomer?: string;
     }

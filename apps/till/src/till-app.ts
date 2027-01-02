@@ -230,7 +230,6 @@ import type { RefundableTender, TenderRefundAcknowledgment } from "./api/tender-
 import { refundMethodAllowed } from "./state/tender-refund.js";
 import "./widgets/cancel-credit-dialog.js";
 
-import { FoundBillReopen } from "./screens/found-bill-reopen.js";
 import "./widgets/bill-edit-conflicts-dialog.js";
 import { recallResultOf, recallSentLine, type RecallLineDetail } from "./state/recall-command.js";
 import { paymentNotRecorded } from "./state/bill-payment.js";
@@ -948,8 +947,11 @@ export class TillApp extends TillStartup {
     orderSheetInsets: (billId, surface) => this.#payOrderPanePlacement({ billId, surface }),
     reread: async (billId, surface, outcome) => {
       if (this.#ownBill?.billId === billId) await this.#ownBill.read();
-      else if (surface === "found") this.findingBill &&= outcome === "normal";
-      else if (surface === "table") await this.#tableReads.loadPartyBills();
+      else if (surface === "found") {
+        if (outcome === "normal") return;
+        this.#opening.closeWindow(null);
+        this.renderRoot.querySelector("till-find-bill-screen")?.readAgain();
+      } else if (surface === "table") await this.#tableReads.loadPartyBills();
       else await this.#loading.reloadCounterOrder(billId, this.#operatorSession);
     },
     showing: (billId, surface) =>
@@ -959,22 +961,6 @@ export class TillApp extends TillStartup {
       this.#showTicket(billId, true, { surface, cashChange: null });
     },
     say: (error) => (this.errorKey = error),
-  });
-
-  readonly #foundReopen = new FoundBillReopen(this, {
-    api: () => this.api,
-    session: () => this.#operatorSession,
-    shown: () => (this.findingBill ? this.collectionBill : null),
-    closeWindow: () => this.#navigation.dismissPay("counter"),
-    readFloor: () => this.#onFloorRefresh({ zones: true }),
-    refreshTables: () => this.#floorRead.refresh(),
-    presentLateSend: (prompt) => this.#lateSend.presentLateSend(prompt),
-    openTable: (detail) => {
-      this.#onTabSelect("floor");
-      return this.#onOpenTable(new CustomEvent("open-table", { detail }));
-    },
-    counterZone: () => this.counterServiceZoneId,
-    openCounterBill: (billId, paid) => this.#opening.onFindBillOpen(billId, { paid }),
   });
 
   #askChangedDish(error: unknown, request: ChangedDishRequest["request"], resend: () => unknown) {
@@ -3159,7 +3145,10 @@ export class TillApp extends TillStartup {
       unansweredWholePayments: app.#unansweredWholePayments,
       unknownCardOutcome: app.#unknownCardOutcome,
       basketOwner: app.#basketOwner,
-      foundReopen: () => app.#foundReopen,
+      openTable: (detail) => {
+        app.#onTabSelect("floor");
+        return app.#onOpenTable(new CustomEvent("open-table", { detail }));
+      },
       paymentChecks: () => app.#paymentChecks,
       loading: () => app.#loading,
       counterListRefresh: () => app.#counterListRefresh,
@@ -4501,9 +4490,6 @@ export class TillApp extends TillStartup {
       },
       get renderRoot() {
         return app.renderRoot;
-      },
-      get shadowRoot() {
-        return app.shadowRoot;
       },
       get capabilities() {
         return app.capabilities;
@@ -5981,7 +5967,7 @@ export class TillApp extends TillStartup {
         this.billRefunding?.busy === true ||
         this.billRefunding?.refusal != null ||
         (this.givingBack !== null && this.givingBackHeld === this.givingBack) ||
-        (credit !== null && (credit.busy || credit.refusal !== null || credit.done !== null)) ||
+        (credit !== null && (credit.busy || credit.refusal !== null || credit.creditedElsewhere)) ||
         this.settlementDocument !== null ||
         this.captureWarning !== null ||
         (onCounter &&
@@ -6254,7 +6240,6 @@ export class TillApp extends TillStartup {
         @find-bill=${() => this.#opening.findBill()}
         @find-bill-pay=${(event: CustomEvent<FindBillPayDetail>) => void this.#foundBillPay.pay(event.detail)}
         @find-bill-open-pay=${(event: CustomEvent<{ workingOrderId: string; check?: boolean }>) => this.#opening.openFoundPay(event.detail.workingOrderId, event.detail.check)}
-        @find-bill-reopen=${(event: CustomEvent) => this.#foundReopen.onWindow(event)}
         @find-bill-close=${(event: CustomEvent<FindBillCloseDetail | null>) => this.#opening.closeWindow(event.detail)}
         @show-schedule=${() => {
           if (this.drill?.kind === "schedule") return;

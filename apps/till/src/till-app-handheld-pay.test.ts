@@ -1640,7 +1640,7 @@ describe("payment choices on an issued table bill", () => {
         { ...successor, ...invoice },
       ];
       if (lostReply) throw new TypeError("Failed to fetch");
-      return { billId: "wo-5", correctiveNumber: "R/3" };
+      return { billId: "wo-5" };
     });
     const { el } = await mountApp(
       onPhone(

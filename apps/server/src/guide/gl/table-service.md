@@ -324,7 +324,7 @@ completa**. Cobra a conta como de costume.
 
 Gardaches unha factura completa por erro? Volve abrir **Factura completa** e escolle **Usa un
 tícket**, ou, mentres a conta aínda non teña tícket nin factura, escolle **Usa un tícket** baixo o nome do cliente, en **Cobra** ou enriba dos [botóns que pechan a conta](table-service.md#close-paid-bill). Unha vez impresa a
-conta, seguirá sendo unha factura completa salvo que [**Reabre a conta** anule a factura](table-service.md#reopen-cancels).
+conta, seguirá sendo unha factura completa salvo que **Divide en partes iguais** ou **Un importe**, en **Cobra**, [anule a factura](table-service.md#reopen-cancels).
 Se a conta xa ten un pagamento, tamén seguirá sendo unha factura completa. Non contan os pagamentos
 parciais con tícket ou factura propios.
 
@@ -1594,10 +1594,9 @@ Cando volvan pagar, abre a conta en **Contas → Abertas** e cobra alí o resto.
 pagada por servir. Serve o que falte e escolle **Pecha a mesa** cando rematen todos.
 
 Se rexistraches unha conta como non pagada, reábrea se os clientes volven para repartila ou se a pechaches por erro. Se a mesa segue aberta,
-abre **⋮** e escolle **Reabre a conta** nesa conta. Se xa pechaches a mesa, abre a conta en
-**Contas**, escolle **Reabre a conta** e en **Reabre en** escolle **O mostrador**
-ou unha mesa libre ou ocupada. A conta reábrese alí. No Mostrador ábrese como pedido de Mostrador
-e cóbrase coma calquera outro.
+abre **⋮** e escolle **Reabre a conta** nesa conta. Se xa pechaches a mesa, ou se é un pedido de Mostrador, abre a
+conta en **Contas** e escolle **Reabre a conta**. Ábrese de novo a mesma conta e conserva o tícket ou a factura, os
+descontos e os pagamentos.
 
 Ao rematar o día de actividade, Waitron pecha as contas abertas ese día e deixa libres as súas mesas. Fai o mesmo cos
 pedidos de Mostrador. Os pratos que cobra dependen da conta:
@@ -1621,9 +1620,12 @@ O que pasa despois depende da conta:
   **Avisos** do panel de control. Imprímeo desde **Pedidos**.
 - **Queda algo por cobrar:** Waitron rexistra o resto como impagado. Cando o cliente volva, abre a conta en
   [**Contas**](table-service.md#find-a-bill) e cobra con **Cobra**. Se quere un tícket e o seu xa se
-  imprimiu, escolle **Imprime de novo** para darlle unha copia marcada. Só podes reabrir a conta dunha
-  mesa para cambiala se polo menos un dos seus pratos se marcou como servido. Un pedido de Mostrador que
-  quedou así sen pagar non se pode reabrir.
+  imprimiu, escolle **Imprime de novo** para darlle unha copia marcada. Para cambiar a conta,
+  escolle alí **Reabre a conta**, agás que no seu lugar apareza **Cancela a conta**. Unha conta dunha xornada anterior precisa
+  **Emite tíckets e facturas rectificativas** ou o PIN de quen teña ese permiso, e non admite pratos novos.
+  Tras un cambio de emerxencia, os rexistros do servidor anterior poden volver e mostrar que os clientes xa pagaran
+  alí, con outro tícket. Nese caso, reabre a conta, aplica un desconto do 100 % a cada prato e péchaa. Se o punto de venda pregunta
+  [**Pagou esta mesa?**](table-service.md#copied-bill), responde a esa pregunta no seu lugar.
   Se a conta foi un erro, escolle alí **Cancela a conta**. Así cancélase tamén o seu tícket. Serve para a conta dunha
   mesa e para un pedido de Mostrador, sempre que ningún prato se marcase como servido e non haxa nada cobrado, pero non
   se outro servidor tomou o relevo ou houbo unha restauración despois de emitir o tícket.
@@ -1681,7 +1683,7 @@ Cada conta da mesa imprímese por separado, así que os comensais doutra conta p
 
 Escolle **Factura completa** antes de imprimir se os clientes a precisan. Unha vez impresa a conta, non
 podes cambiar o tipo de factura ata que a abras de novo con **Reabre a conta**. Unha factura completa
-segue a selo mesmo entón, agás que **Reabre a conta** [a anule](table-service.md#reopen-cancels) e non
+segue a selo mesmo entón, agás que **Divide en partes iguais** ou **Un importe**, en **Cobra**, [a anule](table-service.md#reopen-cancels) e non
 teña ningún pagamento. Mentres unha conta impresa non estea pagada, **Usa unha factura completa** en
 **Cobra** abre o tícket. Alí podes escoller **Convérteo en factura completa**.
 
@@ -1738,11 +1740,11 @@ a continuación, o pagamento descontado co seu número, data e importe.
 
 Cobra con **Cobra** como de costume, dunha vez ou por partes.
 
-Para unha mesa que xa rematou ou un pedido de mostrador xa cobrado, abre
+Para unha mesa que xa rematou, ou un pedido de mostrador xa cobrado ou rexistrado como impagado, abre
 [**Contas**](table-service.md#find-a-bill). Se a conta está pagada, toca **Abertas** e escolle **Pagadas**.
-Abre o tícket e escolle **Reabre a conta**. Precisas os mesmos permisos. Mentres a conta dun pedido de
+Abre a conta e escolle **Reabre a conta**. Precisas os mesmos permisos. Mentres a conta dun pedido de
 mostrador está reaberta, o pedido non aparece na lista do mostrador: pecha a conta antes de
-entregalo. Nos pedidos para recoller, **Reabre a conta** aparece despois da entrega.
+entregalo. Nos pedidos para recoller xa cobrados, **Reabre a conta** aparece despois da entrega.
 
 - Para descontar cartos, toca un prato e escolle **Aplica un desconto…**, ou escolle **⋮** → **Desconto na conta**.
   Toca o **×** a carón dun desconto para retiralo. Se queda algo por cobrar, escolle **Cobra**.
@@ -1761,7 +1763,7 @@ entregalo. Nos pedidos para recoller, **Reabre a conta** aparece despois da entr
   a conta, o importe de máis está en **Contas**, en **Pago de máis**.
 - Escolle **Pecha** para rematar. Se non cambiaches nada, pecha a conta ao momento. Se algo cambiou, abre a mesma
   páxina que nunha mesa, onde escolles como entregar o tícket ou a factura corrixidos. Volver a **Contas** tamén pecha unha conta que acabas
-  de reabrir desde o seu tícket.
+  de reabrir alí.
 
 Mentres hai un pagamento con tarxeta ou unha devolución en curso, non podes cambiar nin pechar a conta.
 Para continuar máis tarde, abre **Contas** → **Abertas** e toca a conta marcada como **Reaberta**.
@@ -1774,8 +1776,7 @@ pechada e, se hai un tícket ou unha factura corrixidos, onde vai o documento. S
 
 ## Cando Reabre a conta anula o tícket {#reopen-cancels}
 
-**Reabre a conta** abre antes unha xanela se os clientes marcharon sen pagar e rexistraches a conta como
-non pagada. A mesma xanela ábrese cando escolles **Divide en partes iguais** ou **Un importe** en
+**Reabre a conta** ábrese nunha xanela cando escolles **Divide en partes iguais** ou **Un importe** en
 **Cobra** nunha conta impresa, agás se segue aberta despois de **Reabre a conta**. Ao confirmala, anúlase o tícket ou a factura e os pratos
 pasan a unha conta nova. Se este dispositivo pode imprimir tíckets, imprime un tícket de anulación.
 Entrégallo ao cliente. O que xa pagaron conta para a conta nova. Recupéranse os descontos e podes

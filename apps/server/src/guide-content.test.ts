@@ -545,7 +545,9 @@ it("the table service guide offers Close without paying and Reopen bill on a ful
   expect(text("print-bill")).toContain(
     "its invoice type cannot change until it is reopened with <strong>Reopen bill</strong>",
   );
-  expect(text("full-invoice")).toContain("unless it is reopened with <strong>Reopen bill</strong>");
+  expect(text("full-invoice")).toContain(
+    "unless <strong>Split equally</strong> or <strong>An amount</strong> in <strong>Pay</strong> ",
+  );
 });
 
 it("the table service guide offers Change customer on a full invoice", () => {

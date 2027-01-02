@@ -1,5 +1,8 @@
 # A1914: reopen a bill marked Left unpaid
 
+_2027-01-01 (A2529): the **Reopen at** list this plan built is gone. Reopen bill opens the same bill, at its
+table or on its own screen._
+
 Status: plan, lane L, 2026-12-07; cleared by the watcher 2026-12-07 14:42 with four changes (the
 shared destination checks and one transaction in Task 1, the lifted table picker in §6 and Task 3,
 the one-PR reason in §8), written in; DA2 and DA4 cleared; DA3 settled as Reopen bill's permission;

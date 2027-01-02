@@ -1184,7 +1184,7 @@ describe("each guest's tip on their own share of a bill split equally", () => {
             outstanding: TOTAL,
           }),
         ];
-        return { billId: "wo-5", correctiveNumber: "R/3" };
+        return { billId: "wo-5" };
       });
       const el = await openPay(box, {
         tillOver: { capabilities: [...CARD_AND_CASH, "take-orders"] },

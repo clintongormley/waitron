@@ -16,16 +16,20 @@ export interface BillSnapshot {
   payments(billId: string): void;
 }
 
-export async function openParty(h: FoundBillOpeningHost, party: string, current: () => boolean) {
+/** Opens `party` at its table, on its bill `billId` where one is given. */
+export async function openParty(
+  h: FoundBillOpeningHost,
+  party: string,
+  current: () => boolean,
+  billId?: string,
+) {
   const session = h.operatorSession();
   const read = await h.refreshFloor();
   if (!current()) return;
   if (!read) return h.setErrorKey("table.reread_failed");
-  if (
-    h.opening.resolveScreen("floor") !== "floor" ||
-    !h.opening.tables().some((t) => t.party?.id === party)
-  )
-    return h.setErrorKey("held.stale");
+  const table = h.opening.tables().find((t) => t.party?.id === party);
+  if (h.opening.resolveScreen("floor") !== "floor" || !table) return h.setErrorKey("held.stale");
+  if (billId !== undefined) return h.openTable({ tableId: table.id, seated: true, billId });
   h.onTabSelect("floor", false, false, false);
   await h.rendered();
   if (session === h.operatorSession())
@@ -50,7 +54,7 @@ export async function openReopenedBill(
   const table = floor && h.opening.tables().find(({ party }) => party && party.id === row.partyId);
   if (!table) return false;
   opening.backToFindBill(true);
-  await h.foundReopen().host.openTable({ tableId: table.id, seated: true, billId: id });
+  await h.openTable({ tableId: table.id, seated: true, billId: id });
   return true;
 }
 

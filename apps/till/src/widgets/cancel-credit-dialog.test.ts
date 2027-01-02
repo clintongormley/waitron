@@ -100,16 +100,16 @@ describe("till-cancel-credit-dialog: dismissing", () => {
   });
 });
 
-describe("till-cancel-credit-dialog: done", () => {
+describe("till-cancel-credit-dialog: already cancelled elsewhere", () => {
   it.each(["ca-ES", "ca-ES-valencia"])(
-    "localizes the keep and finish buttons when reopening a bill in %s",
+    "localizes the back and finish buttons in %s",
     async (language) => {
       setLocale(language);
       const el = await mount();
-      const keep = text(root(el).querySelector("[data-cancel-credit-close]"));
-      expect(keep).toBe(t("cancel_credit.keep", language));
-      expect(keep).not.toBe(t("cancel_credit.keep", "en-GB"));
-      el.done = { corrective: null };
+      const back = text(root(el).querySelector("[data-cancel-credit-close]"));
+      expect(back).toBe(t("action.back", language));
+      expect(back).not.toBe(t("action.back", "en-GB"));
+      el.creditedElsewhere = true;
       await el.updateComplete;
       const finish = text(root(el).querySelector("[data-cancel-credit-finished]"));
       expect(finish).toBe(t("cancel_credit.done_action", language));
@@ -117,12 +117,12 @@ describe("till-cancel-credit-dialog: done", () => {
     },
   );
 
-  it("says the bill is reopened, offers only Done, and asks for no reason", async () => {
-    const el = await mount({ done: { corrective: "R/3" } });
+  it("says so, offers only Done, and asks for no reason", async () => {
+    const el = await mount({ creditedElsewhere: true });
     const closed = capture(el, "cancel-credit-close");
 
     expect(text(root(el).querySelector("[data-cancel-credit-done]"))).toBe(
-      "Receipt cancelled and the bill reopened. Move each guest's dishes to their own bill, then print each one.",
+      "This bill's receipt was already cancelled on another device.",
     );
     expect(reason(el)).toBeNull();
     expect(root(el).querySelector("[data-cancel-credit-confirm]")).toBeNull();
@@ -131,7 +131,7 @@ describe("till-cancel-credit-dialog: done", () => {
   });
 
   it("puts Done in the shared actions row", async () => {
-    const el = await mount({ done: { corrective: "R/3" } });
+    const el = await mount({ creditedElsewhere: true });
 
     expect(root(el).querySelector("wt-form-actions [data-cancel-credit-finished]")).not.toBeNull();
   });
@@ -163,11 +163,11 @@ describe("till-cancel-credit-dialog: Reopen bill", () => {
     const el = await mount();
 
     expect(text(root(el).querySelector("[data-cancel-credit-scope]"))).toBe(
-      "This cancels the existing receipt and reopens the bill.",
+      "This cancels receipt A/12 and reopens the bill.",
     );
     expect(reason(el)).toBeNull();
     expect(text(confirm(el))).toBe("Reopen bill");
-    expect(text(root(el).querySelector("[data-cancel-credit-close]"))).toBe("Keep the bill");
+    expect(text(root(el).querySelector("[data-cancel-credit-close]"))).toBe("Back");
     expect(root(el).querySelector<HTMLElement & { heading: string }>("wt-dialog")!.heading).toBe(
       "Reopen bill",
     );
@@ -297,9 +297,8 @@ describe("till-cancel-credit-dialog: Reopen bill", () => {
     expect(asked).toEqual([{ items: [{ lineId: "l-1", quantity: "1" }] }]);
   });
 
-  it.each([false, true])("names the hold when every dish is held (Pay: %s)", async (forPayment) => {
+  it("names the hold when every dish is held", async () => {
     const el = await mount({
-      forPayment,
       refusal: { code: "bill.unserved_dishes", dishes: [held] },
       canMarkServed: true,
     });
@@ -308,21 +307,17 @@ describe("till-cancel-credit-dialog: Reopen bill", () => {
     expect(markServed(el)).toBeNull();
   });
 
-  it("on a device that cannot mark dishes served, explains the refusal and leaves Mark served unavailable", async () => {
+  it("on a device that cannot mark dishes served, names them in one line and lists nothing to press", async () => {
     const el = await mount({
       refusal: { code: "bill.unserved_dishes", dishes: [served, held] },
       canMarkServed: false,
     });
 
-    expect(text(unservedBox(el))).toContain(
-      "Some dishes on this bill are not marked served, so it cannot be reopened yet. This device cannot mark dishes served.",
+    expect(actions(el).error).toBe(
+      "This bill cannot be reopened because these dishes are not marked served: Steak and Cake.",
     );
-    expect(text(unservedBox(el))).not.toContain(t("split.unserved_held"));
-    expect([...root(el).querySelectorAll("[data-unserved-dish]")].map(text)).toEqual([
-      "Steak",
-      "Cake — held",
-    ]);
-    expect(markServed(el)).toBeNull();
+    expect(unservedBox(el)).toBeNull();
+    expect(confirm(el).disabled).toBe(true);
   });
 
   const stopButton = (el: TillCancelCreditDialog) =>
@@ -475,30 +470,6 @@ describe("till-cancel-credit-dialog: Reopen bill", () => {
     expect(actions(el).error).toBe(sentence);
   });
 
-  it.each(["R/3", null])(
-    "says the receipt is cancelled and what to do next, whatever corrective was read (%s)",
-    async (corrective) => {
-      const el = await mount({ done: { corrective } });
-
-      expect(text(root(el).querySelector("[data-cancel-credit-done]"))).toBe(
-        "Receipt cancelled and the bill reopened. Move each guest's dishes to their own bill, then print each one.",
-      );
-    },
-  );
-
-  it.each(["R/3", null])(
-    "says a bill whose receipt was already cancelled opened no new bill, whatever corrective was read (%s)",
-    async (corrective) => {
-      const el = await mount({
-        done: { corrective, creditedElsewhere: true },
-      });
-
-      expect(text(root(el).querySelector("[data-cancel-credit-done]"))).toBe(
-        "This bill's receipt was already cancelled on another device.",
-      );
-    },
-  );
-
   it("speaks Spanish", async () => {
     setLocale("es");
     const el = await mount({
@@ -528,7 +499,7 @@ describe("till-cancel-credit-dialog: Reopen bill", () => {
     expect(actions(el).error).toBe(sentence);
   });
 
-  it("speaks Spanish for a held dish, a device that cannot mark served, a part-paid bill, and what was done", async () => {
+  it("speaks Spanish for a held dish, a device that cannot mark served, and a receipt already cancelled", async () => {
     setLocale("es");
     const el = await mount({
       refusal: { code: "bill.unserved_dishes", dishes: [served, held] },
@@ -545,17 +516,11 @@ describe("till-cancel-credit-dialog: Reopen bill", () => {
 
     el.canMarkServed = false;
     await el.updateComplete;
-    expect(text(unservedBox(el))).toContain(
-      "Algunos platos de esta cuenta no están marcados como servidos, así que aún no se puede reabrir. Este dispositivo no puede marcar platos como servidos.",
+    expect(actions(el).error).toBe(
+      "La cuenta no se puede reabrir porque estos platos no están marcados como servidos: Steak y Cake.",
     );
 
-    el.done = { corrective: "R/3" };
-    await el.updateComplete;
-    expect(text(root(el).querySelector("[data-cancel-credit-done]"))).toBe(
-      "Ticket anulado y cuenta reabierta. Pasa los platos de cada cliente a su propia cuenta y después imprime cada una.",
-    );
-
-    el.done = { corrective: "R/3", creditedElsewhere: true };
+    el.creditedElsewhere = true;
     await el.updateComplete;
     expect(text(root(el).querySelector("[data-cancel-credit-done]"))).toBe(
       "El ticket de esta cuenta ya se anuló en otro dispositivo.",
@@ -569,74 +534,46 @@ describe("till-cancel-credit-dialog: a full invoice naming a customer", () => {
   const done = (el: TillCancelCreditDialog) =>
     text(root(el).querySelector("[data-cancel-credit-done]"));
 
-  it("Reopen bill says the reopened bill and the bills its dishes move to start as full invoices to the customer", async () => {
+  it("names the invoice and its customer, and says when it was already cancelled", async () => {
     const el = await mount({ customer: "Acme SL" });
+    expect(scope(el)).toBe("This cancels invoice A/12 to Acme SL and reopens the bill.");
 
-    expect(scope(el)).toBe(
-      "This cancels the invoice to Acme SL and reopens the bill. The reopened bill, and each new bill you move its dishes to, starts as a full invoice to Acme SL.",
-    );
-    expect(root(el).querySelector("[data-cancel-credit-next]")).toBeNull();
-
-    el.done = { corrective: "FR/4" };
-    await el.updateComplete;
-    expect(done(el)).toBe(
-      "The invoice to Acme SL is cancelled and the bill reopened. Cancellation invoice FR/4.",
-    );
-
-    el.done = { corrective: null };
-    await el.updateComplete;
-    expect(done(el)).toBe("The invoice to Acme SL is cancelled and the bill reopened.");
-
-    el.done = { corrective: "FR/4", creditedElsewhere: true };
+    el.creditedElsewhere = true;
     await el.updateComplete;
     expect(done(el)).toBe("This bill's invoice was already cancelled on another device.");
   });
 
+  it("without the invoice's number, says the reopened bill and the bills its dishes move to start as full invoices to the customer", async () => {
+    const el = await mount({ customer: "Acme SL", invoiceNumber: null });
+    expect(scope(el)).toBe(
+      "This cancels the invoice to Acme SL and reopens the bill. The reopened bill, and each new bill you move its dishes to, starts as a full invoice to Acme SL.",
+    );
+  });
+
   it("speaks Spanish", async () => {
     setLocale("es");
-    const split = await mount({ customer: "Acme SL" });
-    expect(scope(split)).toBe(
+    const el = await mount({ customer: "Acme SL" });
+    expect(scope(el)).toBe("Esto anula la factura A/12 de Acme SL y reabre la cuenta.");
+    el.invoiceNumber = null;
+    await el.updateComplete;
+    expect(scope(el)).toBe(
       "Esto anula la factura a Acme SL y reabre la cuenta. La cuenta reabierta, y cada cuenta nueva a la que muevas sus platos, empieza como factura completa a Acme SL.",
     );
-    split.done = { corrective: "FR/4" };
-    await split.updateComplete;
-    expect(done(split)).toBe(
-      "Se ha anulado la factura a Acme SL y se ha reabierto la cuenta. Factura de anulación FR/4.",
-    );
-    split.done = { corrective: null };
-    await split.updateComplete;
-    expect(done(split)).toBe("Se ha anulado la factura a Acme SL y se ha reabierto la cuenta.");
-    split.done = { corrective: "FR/4", creditedElsewhere: true };
-    await split.updateComplete;
-    expect(done(split)).toBe("La factura de esta cuenta ya se anuló en otro dispositivo.");
+    el.creditedElsewhere = true;
+    await el.updateComplete;
+    expect(done(el)).toBe("La factura de esta cuenta ya se anuló en otro dispositivo.");
   });
 
   it("a customer name holding $& is shown as typed", async () => {
-    const el = await mount({
-      customer: "A$&B SL",
-      done: { corrective: "FR/4" },
-    });
-
-    expect(done(el)).toBe(
-      "The invoice to A$&B SL is cancelled and the bill reopened. Cancellation invoice FR/4.",
-    );
-  });
-
-  it("a receipt, naming no customer, keeps its own words", async () => {
-    const split = await mount({ customer: null });
-    expect(scope(split)).toBe(t("split.scope"));
-    split.done = { corrective: "R/3" };
-    await split.updateComplete;
-    expect(done(split)).toBe(t("split.done"));
+    const el = await mount({ customer: "A$&B SL" });
+    expect(scope(el)).toBe("This cancels invoice A/12 to A$&B SL and reopens the bill.");
   });
 });
 
-describe("Reopen bill's question at phone width and with a table named", () => {
-  const heading = (el: TillCancelCreditDialog) =>
-    root(el).querySelector<HTMLElement & { heading: string }>("wt-dialog")!.heading;
+describe("Reopen bill's question at phone width", () => {
   const stacked = (el: TillCancelCreditDialog) => actions(el).hasAttribute("stacked");
 
-  it("stacks Keep the bill above Reopen bill at phone width", async () => {
+  it("stacks Back above Reopen bill at phone width", async () => {
     await page.viewport(390, 844);
     try {
       const el = await mount();
@@ -653,8 +590,8 @@ describe("Reopen bill's question at phone width and with a table named", () => {
   it("fills the phone's width whatever the language's words", async () => {
     await page.viewport(390, 844);
     try {
-      const windowWidth = async (placeName: string) => {
-        const el = await mount({ placeName });
+      const windowWidth = async () => {
+        const el = await mount();
         const dialog = root(el).querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
         const widths = [
           dialog.getBoundingClientRect().width,
@@ -663,9 +600,9 @@ describe("Reopen bill's question at phone width and with a table named", () => {
         cleanupWidgets();
         return widths;
       };
-      const [english, widest] = await windowWidth(t("find_bill.reopen_counter"));
+      const [english, widest] = await windowWidth();
       setLocale("es");
-      const [spanish] = await windowWidth(t("find_bill.reopen_counter"));
+      const [spanish] = await windowWidth();
       expect(english).toBe(widest);
       expect(spanish).toBe(widest);
     } finally {
@@ -689,16 +626,5 @@ describe("Reopen bill's question at phone width and with a table named", () => {
     await page.viewport(1280, 720);
     const el = await mount();
     expect(stacked(el)).toBe(false);
-  });
-
-  it("names the table it reopens at, and keeps Reopen bill with no table named", async () => {
-    const named = await mount({ placeName: "Table 2" });
-    expect(heading(named)).toBe("Reopen bill at Table 2");
-    cleanupWidgets();
-    const plain = await mount();
-    expect(heading(plain)).toBe("Reopen bill");
-    setLocale("es");
-    const spanish = await mount({ placeName: "Table 3" });
-    expect(heading(spanish)).toBe("Reabrir cuenta en Table 3");
   });
 });

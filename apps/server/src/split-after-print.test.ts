@@ -2054,7 +2054,7 @@ describe("Reopen bill on a bill its party left unpaid", () => {
     expect(partyOfBill(reopened)).toEqual({ partyId: party.partyId, state: "open" });
   });
 
-  it("Find a bill says a departed bill's party closed only once it has", async () => {
+  it("Find a bill says a bill was left unpaid while its party is open and once it has closed", async () => {
     const party = await seat("Red wine bottle", TORTE);
     const second = await moveToNewBill(party, party.tabId, TORTE);
     await leaveUnpaid(party.partyId, party.tabId);
@@ -2064,13 +2064,10 @@ describe("Reopen bill on a bill its party left unpaid", () => {
     await leaveUnpaid(party.partyId, second);
     const closed = await read();
 
-    expect(open.json).toMatchObject({ collectionStatus: "left_without_paying" });
-    expect(open.json).not.toHaveProperty("partyClosed");
+    const left = { collectionStatus: "left_without_paying", onceLeftUnpaid: true };
+    expect(open.json).toMatchObject(left);
     expect(partyOfBill(second).state).not.toBe("open");
-    expect(closed.json).toMatchObject({
-      collectionStatus: "left_without_paying",
-      partyClosed: true,
-    });
+    expect(closed.json).toMatchObject(left);
   });
 
   it("reopens a departed bill whose party closed onto a free table, as a new party, crediting its receipt, with no kitchen job and no moved slip printed", async () => {
@@ -2132,7 +2129,7 @@ describe("Reopen bill on a bill its party left unpaid", () => {
 
     expect(read.json).toMatchObject({
       collectionStatus: "left_without_paying",
-      partyClosed: true,
+      onceLeftUnpaid: true,
       recipient: null,
       latestCustomer: "Acme SL",
     });

@@ -257,7 +257,13 @@ it("the bill's menu holds Discount the bill alone", async () => {
   find("[data-discount-bill]")!.click();
   expect(discount).toHaveBeenCalledExactlyOnceWith({
     kind: "discount",
-    target: { lineId: null, name: "Table 12", quantity: null, total: "20.00", unitTotal: null },
+    target: {
+      lineId: null,
+      name: "Table 12 · 15 Oct",
+      quantity: null,
+      total: "20.00",
+      unitTotal: null,
+    },
   });
 });
 
@@ -277,6 +283,30 @@ it("offers what is overpaid once, above its foot, with no Keep as tip for who ma
   expect(viewPayments).toHaveBeenCalledOnce();
   expect(refund).toHaveBeenCalledOnce();
 });
+
+it.each([
+  ["owes and holds no money", "40.00", "0.00", "40.00", "Total €40.00 Still to pay €40.00"],
+  ["owes the rest", "40.00", "15.00", "25.00", "Total €40.00 Paid €15.00 Still to pay €25.00"],
+  ["owes nothing, at €0.00", "0.00", "0.00", "0.00", undefined],
+])(
+  "says under its dishes what a bill owes, and keeps Close: %s",
+  async (_, total, received, outstanding, shown) => {
+    const balance: BillBalance = {
+      ...settled,
+      status: "open",
+      total,
+      received,
+      outstanding,
+      payments: [],
+    };
+    const { find } = await mount({
+      bill: bill([wine], { balance }),
+      close: { waiting: false, onPress() {} },
+    });
+    expect(find("[data-bill-totals]")?.textContent.replace(/\s+/g, " ").trim()).toBe(shown);
+    expect(find("[data-foot=reopened-close]")).not.toBeNull();
+  },
+);
 
 it("shows the discounts the bill holds, with nothing to take them off", async () => {
   const held: PendingDiscountView = {

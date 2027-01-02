@@ -1052,9 +1052,6 @@ export const en = {
   "find_bill.left": "Left without paying",
   "find_bill.reader_unanswered":
     "The card reader did not answer. The payment may have gone through.",
-  "find_bill.reopen_counter": "the counter",
-  "find_bill.reopen_at": "Reopen at",
-  "find_bill.reopen_no_tables": "No tables to choose from.",
   "find_page.staff": "Staff",
   "find_page.kind": "Kind",
   "find_page.unpaid": "Unpaid",
@@ -2946,18 +2943,13 @@ export const en = {
   "close_without_paying.approve_unpaid": "Record {amount} unpaid on {bill}.",
   "close_without_paying.approve_cancel": "Cancel {bill}.",
   "departure.left_unpaid": "Left unpaid",
-  "cancel_credit.keep": "Keep the bill",
   "cancel_credit.refused_payment_in_flight": "A card payment on this bill is pending.",
   "cancel_credit.done_action": "Done",
   "split.action": "Reopen bill",
   "split.title": "Reopen bill",
-  "split.title_named": "Reopen bill at {place}",
   "split.scope": "This cancels the existing receipt and reopens the bill.",
   "split.scope_full":
     "This cancels the invoice to {customer} and reopens the bill. The reopened bill, and each new bill you move its dishes to, starts as a full invoice to {customer}.",
-  "split.done_full":
-    "The invoice to {customer} is cancelled and the bill reopened. Cancellation invoice {number}.",
-  "split.done_full_unnumbered": "The invoice to {customer} is cancelled and the bill reopened.",
   "split.payment_scope": "This cancels receipt {number} and reopens the bill.",
   "split.payment_scope_full": "This cancels invoice {number} to {customer} and reopens the bill.",
   "split.confirm": "Reopen bill",
@@ -2979,10 +2971,6 @@ export const en = {
   "split.refused_payments": "This bill holds a payment, so it cannot be cancelled and credited.",
   "split.refused_not_at_table": "Only a table's bill can be reopened.",
   "split.refused_not_issued": "This bill has no receipt yet.",
-  "split.done":
-    "Receipt cancelled and the bill reopened. Move each guest's dishes to their own bill, then print each one.",
-  "split.done_paid": "Receipt cancelled. The bill is paid, with a new receipt.",
-  "split.done_paid_full": "Invoice to {customer} cancelled. The bill is paid, with a new invoice.",
   "split.credited_elsewhere": "This bill's receipt was already cancelled on another device.",
   "split.credited_elsewhere_full": "This bill's invoice was already cancelled on another device.",
   "refund_payout.no_drawer": "This device has no cash drawer assigned.",
@@ -4224,9 +4212,6 @@ export const es: Record<StringKey, string> = {
   "find_bill.left": "Se fueron sin pagar",
   "find_bill.reader_unanswered":
     "El lector de tarjetas no ha respondido. Es posible que el pago se haya completado.",
-  "find_bill.reopen_counter": "el mostrador",
-  "find_bill.reopen_at": "Reabrir en",
-  "find_bill.reopen_no_tables": "No hay mesas para elegir.",
   "find_page.staff": "Personal",
   "find_page.kind": "Tipo",
   "find_page.unpaid": "Sin pagar",
@@ -6113,19 +6098,13 @@ export const es: Record<StringKey, string> = {
   "close_without_paying.approve_unpaid": "Registrar {amount} sin pagar en {bill}.",
   "close_without_paying.approve_cancel": "Cancelar {bill}.",
   "departure.left_unpaid": "Sin pagar",
-  "cancel_credit.keep": "Mantener la cuenta",
   "cancel_credit.refused_payment_in_flight": "Hay un pago con tarjeta pendiente en esta cuenta.",
   "cancel_credit.done_action": "Hecho",
   "split.action": "Reabrir cuenta",
   "split.title": "Reabrir cuenta",
-  "split.title_named": "Reabrir cuenta en {place}",
   "split.scope": "Esto anula el ticket y reabre la cuenta.",
   "split.scope_full":
     "Esto anula la factura a {customer} y reabre la cuenta. La cuenta reabierta, y cada cuenta nueva a la que muevas sus platos, empieza como factura completa a {customer}.",
-  "split.done_full":
-    "Se ha anulado la factura a {customer} y se ha reabierto la cuenta. Factura de anulación {number}.",
-  "split.done_full_unnumbered":
-    "Se ha anulado la factura a {customer} y se ha reabierto la cuenta.",
   "split.payment_scope": "Esto anula el ticket {number} y reabre la cuenta.",
   "split.payment_scope_full": "Esto anula la factura {number} de {customer} y reabre la cuenta.",
   "split.confirm": "Reabrir cuenta",
@@ -6148,11 +6127,6 @@ export const es: Record<StringKey, string> = {
   "split.refused_payments": "Esta cuenta tiene un pago, así que no se puede cancelar ni abonar.",
   "split.refused_not_at_table": "Solo se puede reabrir la cuenta de una mesa.",
   "split.refused_not_issued": "Esta cuenta aún no tiene ticket.",
-  "split.done":
-    "Ticket anulado y cuenta reabierta. Pasa los platos de cada cliente a su propia cuenta y después imprime cada una.",
-  "split.done_paid": "Ticket anulado. La cuenta está pagada, con un ticket nuevo.",
-  "split.done_paid_full":
-    "Factura a {customer} anulada. La cuenta está pagada, con una factura nueva.",
   "split.credited_elsewhere": "El ticket de esta cuenta ya se anuló en otro dispositivo.",
   "split.credited_elsewhere_full": "La factura de esta cuenta ya se anuló en otro dispositivo.",
   "refund_payout.no_drawer": "Este dispositivo no tiene un cajón asignado.",

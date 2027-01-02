@@ -11,9 +11,6 @@ export const galicianFindBill = {
   "find_bill.left": "Marcharon sen pagar",
   "find_bill.reader_unanswered":
     "O lector de tarxetas non respondeu. Pode que o pagamento se completase.",
-  "find_bill.reopen_counter": "o Mostrador",
-  "find_bill.reopen_at": "Reabre en",
-  "find_bill.reopen_no_tables": "Non hai mesas para escoller.",
   "find_page.staff": "Persoal",
   "find_page.kind": "Tipo",
   "find_page.held": "Aparcado",
@@ -133,7 +130,6 @@ export const galicianFindBill = {
   "action.print_receipt": "Imprime o tícket",
   "action.reprint": "Imprime de novo",
   "cancel_credit.done_action": "Feito",
-  "cancel_credit.keep": "Conserva a conta",
   "cancel_credit.refused_payment_in_flight": "Nesta conta hai un pagamento con tarxeta pendente.",
   "customer_change.title": "Cambia o cliente",
   "document.print": "Imprime ou reimprime",
@@ -182,14 +178,10 @@ export const galicianFindBill = {
   "refund_ack.load_failed": "Non se puido abrir o xustificante da devolución.",
   "split.action": "Reabre a conta",
   "split.title": "Reabre a conta",
-  "split.title_named": "Reabre a conta en {place}",
   "split.confirm": "Reabre a conta",
   "split.scope": "Anúlase o tícket actual e reábrese a conta.",
   "split.scope_full":
     "Anúlase a factura a nome de {customer} e reábrese a conta. A conta reaberta e cada nova conta á que movas os pratos comezan como factura completa a nome de {customer}.",
-  "split.done_full":
-    "Anulouse a factura a nome de {customer} e reabriuse a conta. Factura de anulación {number}.",
-  "split.done_full_unnumbered": "Anulouse a factura a nome de {customer} e reabriuse a conta.",
   "split.payment_scope": "Anúlase o tícket {number} e reábrese a conta.",
   "split.payment_scope_full": "Anúlase a factura {number} a nome de {customer} e reábrese a conta.",
   "split.payment_unserved":
@@ -209,11 +201,6 @@ export const galicianFindBill = {
   "split.refused_payments": "A conta ten un pagamento. Non se pode anular nin facer un abono.",
   "split.refused_not_at_table": "Só se poden reabrir contas de mesa.",
   "split.refused_not_issued": "Esta conta aínda non ten tícket.",
-  "split.done":
-    "Anulouse o tícket e reabriuse a conta. Move os pratos de cada comensal á súa conta e imprime cada unha.",
-  "split.done_paid": "Anulouse o tícket. A conta está pagada e ten un tícket novo.",
-  "split.done_paid_full":
-    "Anulouse a factura a nome de {customer}. A conta está pagada e ten unha factura nova.",
   "split.credited_elsewhere": "O tícket desta conta xa se anulou noutro dispositivo.",
   "split.credited_elsewhere_full": "A factura desta conta xa se anulou noutro dispositivo.",
   "tender_refund.choose": "Pagamento orixinal",

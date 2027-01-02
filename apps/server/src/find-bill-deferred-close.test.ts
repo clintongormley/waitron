@@ -343,14 +343,17 @@ describe("GET /api/bills/:id's close facts on a placed Counter bill not yet invo
   });
 });
 
-describe("GET /api/bills/:id's party state", () => {
-  it("says a left-unpaid table bill's party has closed, which Reopen bill then needs a table for", async () => {
+describe("GET /api/bills/:id, whether the bill was ever left unpaid", () => {
+  it("says so of a table's full invoice left unpaid", async () => {
     const t = await deferredCloseVenue(store.db);
     const billId = await leftUnpaidFullInvoice(t);
 
     const read = await send(t.venue.app, t.venue.cookie, "GET", `/api/bills/${billId}`);
     expect(read.status).toBe(200);
-    expect(read.json).toMatchObject({ collectionStatus: "left_without_paying", partyClosed: true });
+    expect(read.json).toMatchObject({
+      collectionStatus: "left_without_paying",
+      onceLeftUnpaid: true,
+    });
   });
 
   it("leaves it out for an issued bill whose guests have not left", async () => {
@@ -370,7 +373,7 @@ describe("GET /api/bills/:id's party state", () => {
 
     const read = await send(t.venue.app, t.venue.cookie, "GET", `/api/bills/${party.tabId}`);
     expect(read.status).toBe(200);
-    expect(read.json).not.toHaveProperty("partyClosed");
+    expect(read.json).not.toHaveProperty("onceLeftUnpaid");
   });
 });
 
@@ -413,7 +416,7 @@ describe("GET /api/bills/:id on a printed bill holding money whose guests left i
     expect(read.status).toBe(200);
     expect(read.json).toMatchObject({
       collectionStatus: "left_without_paying",
-      partyClosed: true,
+      onceLeftUnpaid: true,
       paid: "5.00",
       stillOwed: "7.00",
       close: { total: "12.00" },
@@ -439,7 +442,7 @@ describe("GET /api/bills/:id on a printed bill holding money whose guests left i
     expect(read.status).toBe(200);
     expect(read.json).toMatchObject({
       collectionStatus: "left_without_paying",
-      partyClosed: true,
+      onceLeftUnpaid: true,
       stillOwed: "5.90",
       close: null,
     });
@@ -461,7 +464,7 @@ describe("GET /api/bills/:id on a printed bill holding money whose guests left i
     expect(read.status).toBe(200);
     expect(read.json).toMatchObject({
       collectionStatus: "left_without_paying",
-      partyClosed: true,
+      onceLeftUnpaid: true,
       paid: "5.00",
       stillOwed: "7.00",
       close: { total: "12.00" },
@@ -495,11 +498,14 @@ describe("GET /api/bills/:id on a printed bill holding money whose guests left i
       }),
     );
 
-    for (const billId of [seated.tabId, pending.tabId]) {
+    for (const [billId, onceLeftUnpaid] of [
+      [seated.tabId, undefined],
+      [pending.tabId, true],
+    ] as const) {
       const read = await send(t.venue.app, t.venue.cookie, "GET", `/api/bills/${billId}`);
       expect(read.status).toBe(200);
       expect(read.json).toMatchObject({ collectionStatus: null, close: null });
-      expect(read.json).not.toHaveProperty("partyClosed");
+      expect(read.json.onceLeftUnpaid).toBe(onceLeftUnpaid);
     }
   });
 });

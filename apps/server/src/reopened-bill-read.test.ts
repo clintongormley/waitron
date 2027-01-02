@@ -7,6 +7,7 @@ import { devices, floorZones, taxpayer } from "@waitron/db";
 import { menuItems } from "@waitron/menu";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { decimal, saleId as brandSaleId } from "@waitron/shared";
 import { handOverOrder } from "./working-order-counter.js";
 import { guestOf } from "./testing/customer-search.js";
 import { setProfileServiceAccess } from "@waitron/venue-service";
@@ -18,16 +19,21 @@ import {
   send,
   statusOf,
   strandedPending,
+  takeContribution,
   type Answer,
 } from "./testing/bill-venue.js";
 import {
   credit,
+  departed,
   onlyCounter,
   parked,
   placedIssuedBill,
   provisionOrderVenue,
   type OrderVenue,
 } from "./testing/order-venue.js";
+import { insertDeparture } from "./unpaid-departure.js";
+import { issueOrderInvoice } from "./testing/issue-order.js";
+import { placeOrder } from "./testing/order-writer-fixture.js";
 import { cookieOfPersonHolding } from "./testing/cancel-invoice-venue.js";
 import { CANCEL_REASON, cancelItemHttp, reasonIdOf } from "./testing/cancel-line.js";
 import { priceSetMenuDish, setMenuOnFullMenu } from "./testing/set-menu-bill-fixture.js";
@@ -789,7 +795,136 @@ it("keeps a reopened Counter order in Bills and out of both parked lists", async
   expect(ok(await get(`/api/bills/${counter}`))).toMatchObject({ offTable: { paidAt } });
 });
 
+it("says a Counter order was once left unpaid, and keeps its name, also once reopened and closed still owing", async () => {
+  const id = await parked(venue, TORTE);
+  // An order moved here from a table keeps that table's name.
+  venue.db.run(sql`update working_orders set label = 'Terrace 3' where id = ${id}`);
+  const trading = {
+    db: venue.db,
+    backend: venue.backend,
+    clock: venue.clock,
+    admission: testTradingAdmission(),
+  };
+  await placeOrder(trading, venue.cfg, id, venue.operatorId);
+  await issueOrderInvoice(trading, venue.cfg, id, venue.operatorId);
+  await inTx(venue, (tx) =>
+    insertDeparture(tx, id, brandSaleId(saleOf(id)), decimal("18.00"), {
+      partyId: null,
+      reason: "",
+      recordedBy: null,
+      authorizedBy: null,
+      source: "business_day_close",
+      deviceId: null,
+    }),
+  );
+  const row = async () => ok(await get(`/api/bills/${id}`));
+  const left = { label: "Terrace 3", partyId: null, onceLeftUnpaid: true };
+  expect(await row()).toMatchObject({ collectionStatus: "left_without_paying", ...left });
+  await reopen(id);
+  ok(await closeUnchanged(venue, id));
+  expect(await row()).toMatchObject({ collectionStatus: "left_without_paying", ...left });
+  expect((await openRowOf(id))?.bill).toMatchObject({ collectionStatus: "left_without_paying" });
+
+  await payInCash(venue, id, "18.00");
+  expect((await openRowOf(id))?.bill?.collectionStatus ?? null).toBeNull();
+});
+
+it.each([
+  [
+    "a table's printed bill",
+    async () => (await printed(venue, await seatedWith(venue, TORTE))).tabId,
+  ],
+  ["a Counter order with its receipt", () => placedIssuedBill(venue, TORTE)],
+])("does not say that %s was ever left unpaid", async (_, unpaid) => {
+  const row = ok(await get(`/api/bills/${await unpaid()}`));
+  expect(row).toMatchObject({ collectionStatus: "waiting_for_payment" });
+  expect(row).not.toHaveProperty("onceLeftUnpaid");
+});
+
 describe("a finished table's reopened bill in the lists", () => {
+  it("keeps its table's name in Bills once left unpaid, reopened and closed still owing", async () => {
+    const bill = await departed(venue, TORTE);
+    const row = async () => ok(await get(`/api/bills/${bill.tabId}`));
+    const name = nameOf(bill.tableId);
+    const left = { label: name, tables: [name], onceLeftUnpaid: true };
+    expect(await row()).toMatchObject({ collectionStatus: "left_without_paying", ...left });
+    ok(await reopenInPlace(venue, bill.tabId));
+    expect(await row()).toMatchObject({ offTable: { paidAt: null }, ...left });
+    ok(await closeUnchanged(venue, bill.tabId));
+    expect(await row()).toMatchObject({ collectionStatus: "left_without_paying", ...left });
+  });
+
+  const listedBills = async (path: string) =>
+    (
+      ok(await get(path)) as unknown as {
+        rows: { workingOrderId?: string; bill?: Record<string, unknown> }[];
+      }
+    ).rows.map((row): Record<string, unknown> => row.bill ?? row);
+  const statusIn = async (path: string, billId: string) =>
+    (await listedBills(path)).find((row) => row.workingOrderId === billId)?.collectionStatus;
+
+  it("lists a bill left unpaid with nothing served, once reopened, changed and left open, but no bill without dishes", async () => {
+    const empty = await seatedWith(venue);
+    const bill = await departed(venue, TORTE);
+    ok(await reopenInPlace(venue, bill.tabId));
+    ok(await discountDish(bill.tabId, TORTE, "4.00"));
+    const listed = {
+      workingOrderId: bill.tabId,
+      offTable: { paidAt: null },
+      stillOwed: "14.00",
+    };
+    expect((await openRowOf(bill.tabId))?.bill).toMatchObject(listed);
+    expect(await listedBills("/api/transactions?type=open&status=reopened")).toContainEqual(
+      expect.objectContaining(listed),
+    );
+    const { orderNumber } = ok(await get(`/api/bills/${bill.tabId}`)) as { orderNumber: number };
+    for (const q of [String(orderNumber), nameOf(bill.tableId), "14.00"])
+      expect(
+        await listedBills(`/api/transactions?type=all&preset=any&q=${encodeURIComponent(q)}`),
+        q,
+      ).toContainEqual(expect.objectContaining(listed));
+    expect(await statusOf(venue, empty.tabId)).toBe("open");
+    expect(await openRowOf(empty.tabId)).toBeUndefined();
+  });
+
+  it("says each bill of a finished table was left without paying again, and keeps the table's own state while it is open", async () => {
+    const bill = await seatedWith(venue, TORTE);
+    const beside = await seatedWith(venue, TORTE);
+    venue.db.run(sql`update working_orders set party_id = ${bill.partyId}, bill_number = 2
+      where id = ${beside.tabId}`);
+    const leave = async (billId: string) => ok(await steps.leaveUnpaid(bill.partyId, billId));
+    const reopenAndClose = async (billId: string) => {
+      await reopen(billId);
+      ok(await closeUnchanged(venue, billId));
+    };
+    await leave(bill.tabId);
+    await reopenAndClose(bill.tabId);
+    const listed = (billId: string) => statusIn("/api/transactions?type=open", billId);
+    expect(ok(await get(`/api/bills/${bill.tabId}`)).collectionStatus).toBe("waiting_for_payment");
+
+    await leave(bill.tabId);
+    await leave(beside.tabId);
+    for (const { tabId } of [bill, beside]) await reopenAndClose(tabId);
+    for (const { tabId } of [bill, beside]) expect(await listed(tabId)).toBe("left_without_paying");
+  });
+
+  it("says a part-paid bill was left without paying again, in Open and To pay, until it is paid", async () => {
+    const bill = await seatedWith(venue, TORTE);
+    await takeContribution(venue, bill.tabId, "5.00");
+    ok(await steps.leaveUnpaid(bill.partyId, bill.tabId));
+    const lists = ["/api/transactions?type=open", "/api/transactions?type=open&status=to-pay"];
+    const seen = () => Promise.all(lists.map((path) => statusIn(path, bill.tabId)));
+    const before = await seen();
+    expect(before).toEqual(["left_without_paying", "left_without_paying"]);
+    await reopen(bill.tabId);
+    ok(await closeUnchanged(venue, bill.tabId));
+    expect(await seen()).toEqual(before);
+
+    await payInCash(venue, bill.tabId, "13.00");
+    expect(await statusOf(venue, bill.tabId)).toBe("settled");
+    expect(await seen()).toEqual([undefined, undefined]);
+  });
+
   it("keeps its table and the time it was paid in Bills, alone in its row", async () => {
     const bill = await finished();
     const paidAt = settledAt(bill.tabId);

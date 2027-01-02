@@ -4147,7 +4147,7 @@ from the same file and use the table warning styles above.
 
 ### The table picker (till)
 
-`tablePicker(tables, pick, { empty, zones?, ownPartyId?, counter?, newOrder? })`
+`tablePicker(tables, pick, { empty, zones?, ownPartyId?, newOrder? })`
 (`apps/till/src/widgets/table-picker.ts`) returns the list only; the caller keeps its own frame
 (heading, Cancel or Back) and adds `tablePickerStyles` to its styles. For a new order, pass `zones` and
 `newOrder: { ownZoneId, query }` to search free tables by their displayed name. You get a grid
@@ -4157,9 +4157,8 @@ grouped by room, with the device’s room first. To count the same tables before
 By default the picker draws `tables` in the order given: pass them through `pickableTables(tables, zones)` to leave out free tables in zones that seat
 no guests and sort by name. `zones` marks a table in a closed zone; `ownPartyId` makes the acting
 party's tables read as theirs. `pick` is never called for a table that needs clearing or moving.
-`counter: { closed, pick }` draws The counter above the tables, and above the empty sentence when
-there are none, through `counterTarget(closed, pick)`, which a list drawing its own table rows
-(Move this bill) calls directly. Each tile names a table by its own name alone ("2", "B1"), with
+`counterTarget(closed, pick)` draws The counter for a list that draws its own table rows
+(Move this bill). Each tile names a table by its own name alone ("2", "B1"), with
 no word in front; a table held by another party with no name of its own reads "Seated", and a free table with a booking still due today "Booked for 21:00". `pickableTables` gives each
 table the soonest booking of any table it is joined to today, so pass it every table of each join; a list that does
 not use it (Move a delivery, a transfer's Destination) calls `withJoinedBookings(tables)`

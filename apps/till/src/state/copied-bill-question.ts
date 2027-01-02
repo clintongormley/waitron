@@ -253,18 +253,26 @@ export class CopiedBillQuestion {
 
   /** A refusal for a copied bill nobody has answered asks the question of the bill it names, or
    * else of `billId`; the action is sent again only when pressed again. After Keep as tip
-   * it asks whether the money was already refunded. True when it was that refusal. */
+   * it asks whether the money was already refunded. `known` is what the caller has read of a bill
+   * this till shows nowhere else. True when it was that refusal. */
   refused(
     error: unknown,
     billId?: string,
     surface: CopiedBillSurface = "table",
     action: "refused" | "tip" = "refused",
+    known: Partial<ShownBill> = {},
   ): boolean {
     const { code, workingOrderId } = (error ?? {}) as { code?: unknown; workingOrderId?: unknown };
     if (code !== "copied_bill.unanswered") return false;
     const named = typeof workingOrderId === "string" ? workingOrderId : billId;
     if (named === undefined) return false;
-    void this.#ask(named, surface, this.host.shown(named, surface), () => true, action);
+    void this.#ask(
+      named,
+      surface,
+      { ...this.host.shown(named, surface), ...known },
+      () => true,
+      action,
+    );
     return true;
   }
 

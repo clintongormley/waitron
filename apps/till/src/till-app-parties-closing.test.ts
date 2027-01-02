@@ -62,13 +62,15 @@ import {
   held,
 } from "../test/party-app-fixture.js";
 
-describe("till-app: reopening a bill left unpaid", () => {
+const payCapabilities = [...till.capabilities, "take-orders", "take-cash"];
+
+describe("till-app: reopening a printed bill for Pay's Split equally", () => {
+  usePressClock();
   const invoiced: PartyBill = {
     ...checkBill,
     status: "placed",
     receiptAvailable: true,
     invoiceNumber: "A/12",
-    leftUnpaid: true,
     correctives: [],
   };
   const cancelled: PartyBill = {
@@ -100,9 +102,18 @@ describe("till-app: reopening a bill left unpaid", () => {
       ?.textContent?.replace(/\s+/g, " ")
       .trim() ?? null;
 
-  const SPLIT_DONE =
-    "Receipt cancelled and the bill reopened. Move each guest's dishes to their own bill, then print each one.";
   const ALREADY_CANCELLED = "This bill's receipt was already cancelled on another device.";
+
+  /** The reopened bill is on screen, with nothing left asking about the printed one. */
+  async function expectReopened(el: TillApp): Promise<void> {
+    await expect.poll(() => tableOrder(el)!.orderId).toBe("wo-split");
+    await expect.poll(() => dialog(el)).toBeNull();
+    expect(banner(el)).toBeNull();
+  }
+  const sentWith = (over: object = {}) => [
+    "wo-check",
+    { signal: expect.any(AbortSignal), expectedRevision: invoiced.revision, ...over },
+  ];
 
   /** The server's side: `splitAfterPrint` cancels the bill and opens `wo-split`, unless it rejects. */
   function billServer(
@@ -112,10 +123,14 @@ describe("till-app: reopening a bill left unpaid", () => {
     let bills: PartyBill[] = first;
     return {
       getPartyBills: vi.fn(async () => bills),
+      getBillBalance: vi.fn(async (id: string) => {
+        const { status, total, outstanding } = bills.find((bill) => bill.workingOrderId === id)!;
+        return balanceOf({ workingOrderId: id, status, total, outstanding });
+      }),
       splitAfterPrint: vi.fn(async () => {
         await refuse();
         bills = [tabBill, cancelled, reopened];
-        return { billId: "wo-split", correctiveNumber: "R/3" };
+        return { billId: "wo-split" };
       }),
       splitBehindTheScenes: () => {
         bills = [tabBill, cancelled, reopened];
@@ -145,22 +160,22 @@ describe("till-app: reopening a bill left unpaid", () => {
   }
 
   async function openSplit(overrides: Record<string, unknown> = {}, handsOver = true) {
+    drafts.bills.add("wo-split");
     const mounted = await mountApp({
       getTill: vi.fn().mockResolvedValue({
         ...till,
-        capabilities: [...till.capabilities, ...(handsOver ? ["hand-over-orders"] : [])],
+        capabilities: [...payCapabilities, ...(handsOver ? ["hand-over-orders"] : [])],
       }),
       ...billServer(),
       ...overrides,
     });
-    await openPartyTable(mounted.el);
+    await openPartyTable(mounted.el, "t4", ["payment.take"]);
     const order = tableOrder(mounted.el)!;
     if (order.orderId !== "wo-check") await switchToBill(order, "wo-check");
     await flush(mounted.el);
-    order
-      .shadowRoot!.querySelector<HTMLElement>("[data-table-menu] [data-split-after-print]")!
-      .click();
-    await flush(mounted.el);
+    await openDialog(mounted.el, "share");
+    await expect.poll(() => dialog(mounted.el)).not.toBeNull();
+    await dialog(mounted.el)!.updateComplete;
     return mounted;
   }
 
@@ -169,7 +184,7 @@ describe("till-app: reopening a bill left unpaid", () => {
     await flush(el, 8);
   }
 
-  it("opens, splits, says the receipt is cancelled and opens the new bill", async () => {
+  it("asks first, then cancels the receipt and opens the new bill", async () => {
     const server = billServer();
     const { el } = await openSplit(server);
 
@@ -177,11 +192,8 @@ describe("till-app: reopening a bill left unpaid", () => {
     expect(server.splitAfterPrint).not.toHaveBeenCalled();
     await confirmSplit(el);
 
-    expect(server.splitAfterPrint.mock.calls).toEqual([
-      ["wo-check", { signal: expect.any(AbortSignal) }],
-    ]);
-    expect(doneText(el)).toBe(SPLIT_DONE);
-    await expect.poll(() => tableOrder(el)!.orderId).toBe("wo-split");
+    expect(server.splitAfterPrint.mock.calls).toEqual([sentWith()]);
+    await expectReopened(el);
   });
 
   /** The floor beside {@link billServer}'s bills: reopening moves the party to revision 4. */
@@ -196,12 +208,9 @@ describe("till-app: reopening a bill left unpaid", () => {
   it("the next command after a reopen carries the revision the reopen moved the party to", async () => {
     const server = billServer();
     const moveDishes = vi.fn().mockResolvedValue({ billId: "wo-third" });
-    drafts.bills.add("wo-split");
     const { el } = await openSplit({ ...server, getTablesState: floorOf(server), moveDishes });
     await confirmSplit(el);
-    await expect.poll(() => tableOrder(el)!.orderId).toBe("wo-split");
-    dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-cancel-credit-finished]")!.click();
-    await flush(el, 6);
+    await expectReopened(el);
 
     emit(tableOrder(el)!, "move-dishes", { lineIds: ["line-1"], toBillId: null });
     await flush(el, 6);
@@ -252,17 +261,14 @@ describe("till-app: reopening a bill left unpaid", () => {
         .shadowRoot!.querySelector("[data-cancel-credit-scope]")!
         .textContent!.replace(/\s+/g, " ")
         .trim(),
-    ).toBe("This cancels the existing receipt and reopens the bill.");
+    ).toBe("This cancels receipt A/12 and reopens the bill.");
     await confirmSplit(el);
 
-    expect(server.splitAfterPrint.mock.calls).toEqual([
-      ["wo-check", { signal: expect.any(AbortSignal) }],
-    ]);
-    expect(doneText(el)).toBe(SPLIT_DONE);
-    await expect.poll(() => tableOrder(el)!.orderId).toBe("wo-split");
+    expect(server.splitAfterPrint.mock.calls).toEqual([sentWith()]);
+    await expectReopened(el);
   });
 
-  it("when the split got no answer and the bills read again show a new bill, says it split", async () => {
+  it("when the split got no answer and the bills read again show a new bill, opens it", async () => {
     const server = billServer();
     server.splitAfterPrint.mockImplementationOnce(async () => {
       server.splitBehindTheScenes();
@@ -273,10 +279,10 @@ describe("till-app: reopening a bill left unpaid", () => {
     await confirmSplit(el);
 
     expect(server.splitAfterPrint).toHaveBeenCalledOnce();
-    expect(doneText(el)).toBe(SPLIT_DONE);
+    await expectReopened(el);
   });
 
-  it("a second press refused as no longer waiting, once the first split that got no answer has landed, says it split", async () => {
+  it("a second press refused as no longer waiting, once the first split that got no answer has landed, opens the new bill", async () => {
     const server = billServer();
     server.splitAfterPrint.mockRejectedValueOnce(new TypeError("Failed to fetch"));
     server.splitAfterPrint.mockImplementationOnce(async () => {
@@ -290,10 +296,10 @@ describe("till-app: reopening a bill left unpaid", () => {
     await confirmSplit(el);
 
     expect(server.splitAfterPrint).toHaveBeenCalledTimes(2);
-    expect(doneText(el)).toBe(SPLIT_DONE);
+    await expectReopened(el);
   });
 
-  it("a split refused as no longer waiting, because the bill was cancelled and credited elsewhere, does not say it split", async () => {
+  it("a split refused as no longer waiting, because the bill was cancelled and credited elsewhere, says so", async () => {
     const server = billServer();
     server.splitAfterPrint.mockImplementationOnce(async () => {
       server.cancelledElsewhere();
@@ -303,12 +309,11 @@ describe("till-app: reopening a bill left unpaid", () => {
 
     await confirmSplit(el);
 
-    expect(doneText(el)).not.toContain("Move each guest");
     expect(doneText(el)).toBe(ALREADY_CANCELLED);
     expect(tableOrder(el)!.orderId).not.toBe("wo-split");
   });
 
-  it("a split refused as no longer waiting, because the party's only bill was cancelled and credited elsewhere and an empty bill opened in its place, does not say it split", async () => {
+  it("a split refused as no longer waiting, because the party's only bill was cancelled and credited elsewhere and an empty bill opened in its place, says so", async () => {
     const server = billServer(async () => {}, [invoiced]);
     server.splitAfterPrint.mockImplementationOnce(async () => {
       server.cancelledElsewhereLeavingEmptyBill();
@@ -360,10 +365,10 @@ describe("till-app: reopening a bill left unpaid", () => {
       expectedPartyRevision: expect.any(Number),
     });
     expect(server.splitAfterPrint).toHaveBeenCalledTimes(2);
-    expect(doneText(el)).toBe(SPLIT_DONE);
+    await expectReopened(el);
   });
 
-  it("on a device that does not hand orders over, offers no Mark served and says where to mark them", async () => {
+  it("on a device that does not hand orders over, names them in one line and offers nothing to press", async () => {
     const server = billServer(async () => {
       throw {
         code: "bill.unserved_dishes",
@@ -377,9 +382,10 @@ describe("till-app: reopening a bill left unpaid", () => {
 
     expect(dialog(el)!.refusal?.dishes).toEqual(unserved);
     expect(dialog(el)!.canMarkServed).toBe(false);
-    const box = dialog(el)!.shadowRoot!.querySelector("[data-split-unserved]")!;
-    expect(box.textContent).toContain(t("split.unserved_no_mark"));
-    expect(box.querySelector("[data-split-mark-served]")).toBeNull();
+    expect(bottom(el)).toBe(
+      "This bill cannot be reopened because these dishes are not marked served: Steak and Tarta.",
+    );
+    expect(dialog(el)!.shadowRoot!.querySelector("[data-split-unserved]")).toBeNull();
   });
 
   it("says Mark served's refusal and splits nothing more", async () => {
@@ -434,12 +440,11 @@ describe("till-app: reopening a bill left unpaid", () => {
     await flush(el, 8);
 
     expect(server.splitAfterPrint.mock.calls).toEqual([
-      ["wo-check", { signal: expect.any(AbortSignal) }],
-      ["wo-check", { signal: expect.any(AbortSignal), stopUnserved: true }],
+      sentWith(),
+      sentWith({ stopUnserved: true }),
     ]);
     expect(api.markServed).not.toHaveBeenCalled();
-    expect(doneText(el)).toBe(SPLIT_DONE);
-    await expect.poll(() => tableOrder(el)!.orderId).toBe("wo-split");
+    await expectReopened(el);
   });
 
   it("Stop these dishes and reopen refused below a payment with its own receipt keeps the dishes and their buttons, saying why", async () => {
@@ -505,7 +510,7 @@ describe("till-app: reopening a bill left unpaid", () => {
     expect(bottom(el)).toBe("The €5.00 off the Steak is more than the dish costs.");
   });
 
-  it("when Stop these dishes and reopen got no answer and a smaller new bill appeared, says it reopened", async () => {
+  it("when Stop these dishes and reopen got no answer and a smaller new bill appeared, opens it", async () => {
     const server = unservedServer(true, async () => {
       server.stoppedBehindTheScenes();
       throw new TypeError("Failed to fetch");
@@ -516,7 +521,7 @@ describe("till-app: reopening a bill left unpaid", () => {
     await flush(el, 8);
 
     expect(server.splitAfterPrint).toHaveBeenCalledTimes(2);
-    expect(doneText(el)).toBe(SPLIT_DONE);
+    await expectReopened(el);
   });
 
   it("a Stop these dishes and reopen that got no answer does not take an empty new bill for its own", async () => {
@@ -558,7 +563,7 @@ describe("till-app: reopening a bill left unpaid", () => {
     expect(doneText(el)).toBe(ALREADY_CANCELLED);
   });
 
-  it("when Stop these dishes and reopen got no answer and its new bill holds nothing to pay, says it reopened", async () => {
+  it("when Stop these dishes and reopen got no answer and its new bill holds nothing to pay, opens it", async () => {
     const server = unservedServer(true, async () => {
       server.stoppedToNothingBehindTheScenes();
       throw new TypeError("Failed to fetch");
@@ -568,7 +573,7 @@ describe("till-app: reopening a bill left unpaid", () => {
     stopButton(el)!.click();
     await flush(el, 8);
 
-    expect(doneText(el)).toBe(SPLIT_DONE);
+    await expectReopened(el);
   });
 
   it("a refusal of Stop these dishes and reopen is said as a reopen's is", async () => {
@@ -4682,6 +4687,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
 });
 
 describe("till-app: a full invoice left unpaid, naming a customer", () => {
+  usePressClock();
   const recipient = {
     taxId: "B12345678",
     legalName: "Acme SL",
@@ -4698,21 +4704,6 @@ describe("till-app: a full invoice left unpaid, naming a customer", () => {
     leftUnpaid: true,
     correctives: [],
   };
-  const credited: PartyBill = {
-    ...fullInvoice,
-    billNumber: null,
-    status: "abandoned",
-    outstanding: "0.00",
-    correctives: ["FR/4"],
-  };
-  const reopened: PartyBill = {
-    ...checkBill,
-    workingOrderId: "wo-split",
-    billNumber: 3,
-    invoiceType: "F1",
-    recipient,
-    reopenedFrom: "wo-check",
-  };
   const dialog = (el: TillApp) =>
     el.shadowRoot!.querySelector<TillCancelCreditDialog>("till-cancel-credit-dialog");
   const said = (el: TillApp, selector: string) =>
@@ -4721,20 +4712,15 @@ describe("till-app: a full invoice left unpaid, naming a customer", () => {
   const menuItem = (el: TillApp, selector: string) =>
     tableOrder(el)!.shadowRoot!.querySelector<HTMLElement>(`[data-table-menu] ${selector}`);
 
-  function server(printed: PartyBill = fullInvoice) {
-    let bills: PartyBill[] = [tabBill, printed];
-    return {
-      getPartyBills: vi.fn(async () => bills),
-      splitAfterPrint: vi.fn(async () => {
-        bills = [tabBill, credited, reopened];
-        return { billId: "wo-split", correctiveNumber: "FR/4" };
-      }),
-    };
-  }
-
   async function openBill(printed: PartyBill = fullInvoice) {
-    const mounted = await mountApp(server(printed));
-    await openPartyTable(mounted.el);
+    const mounted = await mountApp({
+      getTill: vi.fn().mockResolvedValue({ ...till, capabilities: payCapabilities }),
+      getPartyBills: vi.fn().mockResolvedValue([tabBill, printed]),
+      getBillBalance: vi
+        .fn()
+        .mockResolvedValue(balanceOf({ workingOrderId: "wo-check", status: "placed" })),
+    });
+    await openPartyTable(mounted.el, "t4", ["payment.take"]);
     const order = tableOrder(mounted.el)!;
     if (order.orderId !== "wo-check") await switchToBill(order, "wo-check");
     await flush(mounted.el);
@@ -4753,29 +4739,21 @@ describe("till-app: a full invoice left unpaid, naming a customer", () => {
     expect(menuItem(el, "[data-split-after-print]")).not.toBeNull();
   });
 
-  it("Reopen bill names the customer, and when done the corrective invoice's number it was answered", async () => {
-    const { el } = await openBill();
-    menuItem(el, "[data-split-after-print]")!.click();
-    await flush(el);
+  it.each([
+    ["the customer", {}, "Acme SL"],
+    [
+      "the customer it was moved to",
+      { latestCustomer: "Lighthouse Supplies SA" },
+      "Lighthouse Supplies SA",
+    ],
+  ])("Pay's Split equally names %s before it reopens the bill", async (_, moved, customer) => {
+    const { el } = await openBill({ ...fullInvoice, ...moved });
+    await openDialog(el, "share");
+    await expect.poll(() => dialog(el)).not.toBeNull();
+    await dialog(el)!.updateComplete;
 
     expect(said(el, "[data-cancel-credit-scope]")).toBe(
-      "This cancels the invoice to Acme SL and reopens the bill. The reopened bill, and each new bill you move its dishes to, starts as a full invoice to Acme SL.",
-    );
-    dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-cancel-credit-confirm]")!.click();
-    await flush(el, 8);
-
-    expect(said(el, "[data-cancel-credit-done]")).toBe(
-      "The invoice to Acme SL is cancelled and the bill reopened. Cancellation invoice FR/4.",
-    );
-  });
-
-  it("Reopen bill on a moved invoice names the customer it was moved to", async () => {
-    const { el } = await openBill({ ...fullInvoice, latestCustomer: "Lighthouse Supplies SA" });
-    menuItem(el, "[data-split-after-print]")!.click();
-    await flush(el);
-
-    expect(said(el, "[data-cancel-credit-scope]")).toBe(
-      "This cancels the invoice to Lighthouse Supplies SA and reopens the bill. The reopened bill, and each new bill you move its dishes to, starts as a full invoice to Lighthouse Supplies SA.",
+      `This cancels invoice F/7 to ${customer} and reopens the bill.`,
     );
   });
 });

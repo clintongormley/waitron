@@ -45,8 +45,6 @@ export interface TablePickerOptions {
   zones?: readonly FloorZone[] | undefined;
   /** The acting party, whose tables read as theirs. */
   ownPartyId?: string | undefined;
-  /** The till's counter, drawn first by {@link counterTarget}. */
-  counter?: { closed: boolean; pick: () => void } | undefined;
 }
 
 /** The counter as a place to take a bill: "The counter", hinted "Closed" while its zone is. */
@@ -64,7 +62,7 @@ export function counterTarget(closed: boolean, pick: () => void): TemplateResult
 export function tablePicker(
   tables: readonly TableState[],
   pick: (table: TableState) => void,
-  { empty, zones, ownPartyId, counter, newOrder }: TablePickerOptions,
+  { empty, zones, ownPartyId, newOrder }: TablePickerOptions,
 ): TemplateResult {
   if (newOrder) {
     const found = pickableTables(tables, zones ?? [], newOrder);
@@ -80,10 +78,8 @@ export function tablePicker(
       })}
     </div>`;
   }
-  if (tables.length === 0 && counter === undefined) return emptyReadMessage(empty);
+  if (tables.length === 0) return emptyReadMessage(empty);
   return html`<div class="table-picker">
-    ${counter === undefined ? nothing : counterTarget(counter.closed, counter.pick)}
-    ${tables.length === 0 ? emptyReadMessage(empty) : nothing}
     ${tables.map((table) =>
       tableTarget(
         table,

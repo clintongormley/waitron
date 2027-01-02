@@ -199,9 +199,6 @@ export const basqueRefunds = {
   "find_bill.left": "Ordaindu gabe joan ziren",
   "find_bill.reader_unanswered":
     "Txartel-irakurgailuak ez du erantzun. Baliteke ordainketa gauzatu izana.",
-  "find_bill.reopen_counter": "mostradorea",
-  "find_bill.reopen_at": "Non ireki berriro",
-  "find_bill.reopen_no_tables": "Ez dago mahairik aukeratzeko.",
   "find_page.staff": "Langilea",
   "find_page.kind": "Mota",
   "find_page.held": "Aparkatuta",

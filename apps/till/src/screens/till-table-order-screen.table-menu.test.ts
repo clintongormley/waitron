@@ -1495,15 +1495,15 @@ describe("Table and bill actions", () => {
     expect(split).toEqual([{ workingOrderId: "wo-2" }]);
   });
 
-  it("a presented bill its guests left unpaid offers Reopen bill", async () => {
-    const left = partyBill("wo-2", 2, "54.00", {
-      status: "placed",
-      receiptAvailable: true,
-      leftUnpaid: true,
-    });
-    const el = await mountScreen({ bills: [left] });
+  it.each([
+    ["not paid since", { status: "placed" as const }],
+    ["paid since", { status: "settled" as const, outstanding: "0.00" }],
+  ])("a bill its guests left unpaid, %s, offers Reopen bill at one press", async (_, over) => {
+    const left = { receiptAvailable: true, leftUnpaid: true, ...over };
+    const el = await mountScreen({ bills: [partyBill("wo-2", 2, "54.00", left)] });
 
-    expect(item(el, "[data-split-after-print]")).not.toBeNull();
+    const row = item(el, "[data-split-after-print]")!.querySelector("wt-menu-row")!;
+    expect(row.hasAttribute("chevron")).toBe(false);
   });
 
   it("offers a person who may not take payment no Reopen bill, and still Close without paying", async () => {
@@ -1919,7 +1919,6 @@ describe("Table and bill actions", () => {
       ["a paid bill of someone who takes no payments", paid, false],
       ["a bill closed as a deferred payment", { ...paid, deferred: true as const }, true],
       ["a paid bill with no receipt", { ...paid, receiptAvailable: false }, true],
-      ["a paid bill once recorded as left unpaid", { ...paid, leftUnpaid: true }, true],
       ["an open bill", partyBill("wo-2", 2, "54.00"), true],
     ])("offers no Reopen bill on %s", async (_, bill, takesPayment) => {
       const el = await mountScreen({ bills: [bill], takesPayment });

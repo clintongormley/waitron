@@ -623,7 +623,7 @@ export class TillFindBillScreen extends LitElement {
     if (opened === undefined) return;
     await this.updateComplete;
     const button = this.renderRoot.querySelector<HTMLElement>(
-      `button[data-transaction="${CSS.escape(opened)}"]`,
+      `button[data-transaction="${CSS.escape(opened)}"], button[data-bill="${CSS.escape(opened.replace("bill:", ""))}"]`,
     );
     if (button === null) return;
     button.scrollIntoView({ block: "center" });

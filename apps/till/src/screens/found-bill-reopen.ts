@@ -1,37 +1,34 @@
-import { html, nothing, type LitElement, type TemplateResult } from "lit";
-import type { TillApi } from "../api/client.js";
+import type { BillReopening } from "../api/orders-api.js";
 import type { BillLookupRow, FoundBillClose, FoundCancelRevision } from "../api/find-bill-api.js";
 import type { BillRow } from "../api/find-bill-types.js";
-import type { BillEditExpected, BillEditState } from "../api/order-types.js";
-import type { FloorZone, TableState } from "../api/floor-api.js";
+import type { BillEditState } from "../api/order-types.js";
+import { READ_LIMIT_MS } from "../api/till-request.js";
 import type { CapabilityFlag } from "../layout.js";
 import { expectedEditOf, foundBillEdit } from "../state/bill-edit.js";
 import { refusalOf } from "../state/bill-payment.js";
+import type { ShownBill } from "../state/copied-bill-question.js";
 import { foundDeferredOffer } from "../state/deferred-close.js";
-import { TABLE_REQUEST_LIMIT_MS, limited } from "../state/draft-sync.js";
-import { shownName } from "../state/floor-today.js";
-import { t } from "../i18n/t.js";
-import type { OpenTableDetail } from "../state/floor-job-actions.js";
 import type { WholePayment } from "../state/till-app-types.js";
+import { withinLimit } from "../state/write-answer.js";
+import type { FindBillReopenView } from "../widgets/find-bill-dialog.js";
+import type { OverrideConfirmDetail } from "../widgets/supervisor-override-dialog.js";
+import { openParty } from "./find-bill-open.js";
+import type { FoundBillOpeningHost } from "./found-bill-opening-host.js";
 import {
-  cancelCreditRefusalOf,
-  splitWords,
-  type CancelCreditContinue,
-  type CancelCreditRefusal,
-} from "../widgets/cancel-credit-dialog.js";
-import "../widgets/cancel-credit-dialog.js";
-import type { FindBillReopenPick, FindBillReopenView } from "../widgets/find-bill-dialog.js";
-import { writeWithClosedZone, type LateSendPrompt } from "../widgets/late-send-prompts.js";
-import { otherPartyRead, seatedRead } from "../widgets/table-targets.js";
+  notReopenedWords,
+  reopenApproval,
+  reopenApprovalWindow,
+  sendReopening,
+  type ReopenApproval,
+} from "./reopen-approval.js";
 
 type FoundRead = BillRow & {
   billNumber?: number;
   edit: BillEditState | null;
   close: FoundBillClose | null;
-  partyClosed?: true;
   cancellable?: FoundCancelRevision;
+  onceLeftUnpaid?: true;
   failedCountedCard?: string;
-  latestCustomer?: string;
 };
 
 /** Find a bill's collection window for the bill `row` read: what it shows and offers. */
@@ -44,6 +41,13 @@ function foundCollectionBill(
     permissions: readonly string[];
   },
 ): BillLookupRow {
+  const cancels =
+    row.cancellable !== undefined &&
+    row.edit !== null &&
+    pending === undefined &&
+    device.capabilities.includes("take-orders")
+      ? { edit: expectedEditOf(row.edit), revisions: row.cancellable }
+      : undefined;
   return (
     pending?.bill ?? {
       workingOrderId: row.workingOrderId,
@@ -67,240 +71,163 @@ function foundCollectionBill(
         capabilities: device.capabilities,
         unanswered: pending !== undefined,
       }),
-      // Reopen bill asks for Take payments, as on the bill menu; naming its place, the device's
-      // take-orders, as Move bill does.
-      reopenElsewhere:
-        row.partyClosed === true &&
-        row.cancellable === undefined &&
+      cancels,
+      reopens:
+        row.onceLeftUnpaid === true &&
+        row.collectionStatus !== null &&
+        cancels === undefined &&
         pending === undefined &&
-        device.permissions.includes("payment.take") &&
-        device.capabilities.includes("take-orders")
-          ? { customer: row.latestCustomer ?? row.recipient?.legalName ?? null }
-          : undefined,
-      cancels:
-        row.cancellable !== undefined &&
-        row.edit !== null &&
-        pending === undefined &&
-        device.capabilities.includes("take-orders")
-          ? { edit: expectedEditOf(row.edit), revisions: row.cancellable }
-          : undefined,
+        device.permissions.includes("payment.take"),
     }
   );
 }
 
-export interface FoundBillReopenHost {
-  api(): TillApi;
-  session(): unknown;
-  /** The bill the collection window shows; null while it is closed. */
-  shown(): BillLookupRow | null;
-  /** Closes the collection window, by a step back in the till's history where it took one. */
-  closeWindow(): void;
-  /** Reads the floor and its zones again. */
-  readFloor(): void;
-  refreshTables(): Promise<boolean>;
-  presentLateSend(prompt: LateSendPrompt): void;
-  openTable(detail: OpenTableDetail): Promise<void>;
-  /** The till's counter zone; "" on a till without a counter. */
-  counterZone(): string;
-  /** Opens the bill on the Counter, as Find a bill opens an unfinished Counter order; shows its
-   * receipt instead when `paid`, the reopen having issued it and settled the bill. */
-  openCounterBill(billId: string, paid: boolean): Promise<void>;
+/** Where the box has the reopened bill; `here` when this till reopened it. */
+interface Reopened {
+  here: boolean;
+  atTable: boolean;
+  partyId: string | null;
 }
 
-interface Asking {
-  id: number;
-  bill: BillLookupRow;
-  /** The table tapped, or the counter of the zone the till serves. */
-  place: TableState | { counterZone: string };
-  busy: boolean;
-  refusal: CancelCreditRefusal | null;
-}
+const reopenedElsewhere = ({ atTable, bill }: Extract<BillReopening, { reopened: true }>) => ({
+  here: false,
+  atTable,
+  partyId: bill.partyId,
+});
 
-/** Reopen bill from Find a bill's collection window: the counter and the tables, then the bill
- * menu's question naming the place tapped, whose Reopen bill files at once. */
+/** Reopen bill in Bills' collection window: the bill opens again as itself, at its table while that
+ * still holds it, else on its own screen. */
 export class FoundBillReopen {
-  #asking: Asking | null = null;
-  #refusal: string | null = null;
-  #asks = 0;
-  #view: { view: FindBillReopenView; counterZone: string } | null = null;
+  #approval: ReopenApproval | undefined;
+  #row?: FoundRead;
+  #revision: number | undefined;
+  /** What the window shows; another object after every change, so it draws itself again. */
+  view!: FindBillReopenView;
 
-  constructor(
-    private readonly element: LitElement,
-    readonly host: FoundBillReopenHost,
-  ) {}
+  constructor(private readonly host: FoundBillOpeningHost) {
+    this.reset();
+  }
 
-  /** What the collection window draws for Reopen bill, from the floor as last read. The same
-   * object while its inputs are unchanged, so an app render does not redraw the window. */
-  view(tables: readonly TableState[], zones: readonly FloorZone[]): FindBillReopenView {
-    const counterZone = this.host.counterZone();
-    const last = this.#view;
-    if (
-      last?.view.tables === tables &&
-      last.view.zones === zones &&
-      last.view.refusal === this.#refusal &&
-      last.counterZone === counterZone
-    )
-      return last.view;
-    const view = {
-      tables,
-      zones,
-      refusal: this.#refusal,
-      ...(counterZone === ""
-        ? {}
-        : { counter: { closed: zones.some((zone) => zone.id === counterZone && zone.closed) } }),
-    };
-    this.#view = { view, counterZone };
-    return view;
+  #show(busy: boolean, failure = ""): FindBillReopenView {
+    this.view = { busy, failure, press: () => void this.#press() };
+    this.host.update();
+    return this.view;
   }
 
   /** The collection window opening on the bill `row` read: nothing asked before carries over. */
-  collection(...shown: Parameters<typeof foundCollectionBill>): BillLookupRow {
+  collection(row: FoundRead): BillLookupRow {
     this.reset();
-    return foundCollectionBill(...shown);
+    this.#row = row;
+    const h = this.host;
+    return foundCollectionBill(row, h.unansweredWholePayments.get(row.workingOrderId), {
+      fullInvoices: h.placement.fullInvoices(),
+      capabilities: h.capabilities(),
+      permissions: h.permissions(),
+    });
   }
 
   /** The window closed: nothing asked carries over. */
   reset(): void {
-    this.#asking = null;
-    this.#refusal = null;
+    this.#approval = undefined;
+    this.#show(false);
   }
 
-  /** The collection window's Reopen bill tile was pressed, or a place tapped. */
-  onWindow(event: CustomEvent<FindBillReopenPick | null>): void {
-    event.stopPropagation();
-    if (event.detail === null) {
-      this.#refusal = null;
-      this.host.readFloor();
-    } else {
-      const bill = this.host.shown();
-      if (bill === null || this.#asking !== null) return;
-      this.#asking = {
-        id: ++this.#asks,
-        bill,
-        place:
-          "table" in event.detail ? event.detail.table : { counterZone: this.host.counterZone() },
-        busy: false,
-        refusal: null,
-      };
-    }
-    this.element.requestUpdate();
-  }
-
-  #close(): void {
-    if (this.#asking?.busy) return;
-    this.#asking = null;
-    this.element.requestUpdate();
-  }
-
-  async #send(stopUnserved?: true): Promise<void> {
-    const open = this.#asking;
-    if (open === null || open.busy) return;
-    this.#asking = { ...open, busy: true, refusal: null };
-    this.element.requestUpdate();
-    const [api, session] = [this.host.api(), this.host.session()];
-    const live = () => api === this.host.api() && session === this.host.session();
-    const current = () =>
-      this.#asking?.id === open.id &&
-      this.host.shown()?.workingOrderId === open.bill.workingOrderId &&
-      live();
+  async #press(approver?: OverrideConfirmDetail): Promise<void> {
+    const h = this.host;
+    const billId = h.findingBill() ? h.collectionBill()?.workingOrderId : undefined;
+    if (billId === undefined || this.view.busy) return;
+    if (this.#approval) this.#approval = { ...this.#approval, error: null };
+    const shown = this.#show(true);
+    const [api, session] = [h.api(), h.operatorSession()];
+    const live = () => h.isConnected() && api === h.api() && session === h.operatorSession();
+    const current = () => this.view === shown && live();
     try {
-      const { place } = open;
-      const expectedEdits = "id" in place ? await this.#destinationEdits(api, place) : [];
-      if (!current()) return;
-      const answer = await writeWithClosedZone(
-        (closedZoneId) =>
-          limitedRequest((signal) =>
-            api.splitAfterPrint(open.bill.workingOrderId, {
-              signal,
-              ...(stopUnserved ? { stopUnserved } : {}),
-              to:
-                "id" in place ? { tableId: place.id } : { counter: { zoneId: place.counterZone } },
-              revisions: {
-                ...("id" in place ? otherPartyRead(seatedRead(place), null) : {}),
-                expectedEdits,
-                ...(closedZoneId === undefined ? {} : { closedZoneId }),
-              },
-            }),
-          ),
-        (prompt) => this.host.presentLateSend(prompt),
-        current,
-      );
-      if (!current()) return;
-      if (answer === undefined) {
-        this.#asking = { ...open, busy: false };
-        return;
-      }
-      if ("id" in place) await this.host.refreshTables();
-      if (!current()) return;
-      this.reset();
-      this.element.requestUpdate();
-      await this.#closeWindow();
-      if (!live()) return;
-      if ("id" in place)
-        await this.host.openTable({ tableId: place.id, seated: true, billId: answer.billId });
-      else await this.host.openCounterBill(answer.billId, answer.invoice !== undefined);
+      const at = await this.#reopen(billId, current, approver);
+      if (at && current()) await this.#open(billId, at, live);
     } catch (error) {
-      if (!current()) return;
-      const refusal = refusalOf(error);
-      const shown = cancelCreditRefusalOf(error, refusal, stopUnserved ? open.refusal : null);
-      // Refusals the question words, and a stop's refusal keeping its dishes, stay in it; one about
-      // the place sends the person back to the window, whose tiles read the floor afresh.
-      if (splitWords(refusal.code) || shown.dishes !== undefined)
-        this.#asking = { ...open, busy: false, refusal: shown };
-      else {
-        this.#asking = null;
-        this.#refusal = refusal.code;
-      }
-    } finally {
-      this.element.requestUpdate();
+      if (current()) await this.#refused(billId, error, live, current, approver);
     }
   }
 
-  /** Closes the collection window, waiting for its step back in the till's history. */
-  async #closeWindow(): Promise<void> {
-    this.host.closeWindow();
-    // The confirmation's step can arrive before the collection window's.
-    while (this.host.shown() !== null)
+  #read(billId: string): Promise<BillReopening | undefined> {
+    const api = this.host.api();
+    return withinLimit((signal) => api.getBillReopening(billId, { signal }), READ_LIMIT_MS);
+  }
+
+  /** Undefined, with nothing sent, once `current` ends while the bill is being read. */
+  async #reopen(
+    billId: string,
+    current: () => boolean,
+    approver?: OverrideConfirmDetail,
+  ): Promise<Reopened | undefined> {
+    const found = await this.#read(billId);
+    if (!current()) return undefined;
+    if (!found) throw new TypeError("no answer");
+    if (found.reopened) return reopenedElsewhere(found);
+    this.#revision = found.revision;
+    const bill = await sendReopening(this.host.api(), billId, found.revision, approver);
+    return bill.atTable === false
+      ? { here: true, atTable: false, partyId: null }
+      : { here: true, atTable: true, partyId: bill.partyId };
+  }
+
+  async #open(billId: string, at: Reopened, live: () => boolean): Promise<void> {
+    const h = this.host;
+    this.reset();
+    h.navigation().dismissPay("counter");
+    // The PIN window's step back can arrive before the collection window's.
+    while (h.findingBill())
       await new Promise((done) => globalThis.addEventListener("popstate", done, { once: true }));
+    if (!live()) return;
+    if (at.atTable) await openParty(h, at.partyId!, live, billId);
+    else h.openReopenedBill(billId, at.here);
   }
 
-  /** The edit state of the bills of the party seated at `table`, which the move sends as read. */
-  async #destinationEdits(api: TillApi, table: TableState): Promise<BillEditExpected[]> {
-    if (table.party === null) return [];
-    const { billEdits } = await limitedRequest((signal) =>
-      api.listDrafts(table.party!.id, { signal }),
+  /** What "Has this table paid?" shows and sends of the bill, as Bills read it: the question's own
+   * read finds only open bills. */
+  #copied(): Partial<ShownBill> {
+    const row = this.#row!;
+    return {
+      order: row,
+      label: row.label ?? String(row.orderNumber),
+      sent: { revision: this.#revision!, expectedEdit: foundBillEdit(row) ?? null },
+    };
+  }
+
+  async #refused(
+    billId: string,
+    error: unknown,
+    live: () => boolean,
+    current: () => boolean,
+    approver?: OverrideConfirmDetail,
+  ): Promise<void> {
+    const h = this.host;
+    if (h.copiedBills().refused(error, billId, "found", "refused", this.#copied()))
+      return this.reset();
+    const asked = await reopenApproval(h.api(), error, approver, this.#approval?.approvers);
+    if (!current()) return;
+    if (!("refused" in asked)) {
+      this.#approval = asked;
+      return void this.#show(false);
+    }
+    const { code } = refusalOf(asked.refused);
+    let known = true;
+    if (code === "network" || code === "bill.reopened") {
+      const found = await this.#read(billId).catch(() => undefined);
+      if (!current()) return;
+      if (found?.reopened) return this.#open(billId, reopenedElsewhere(found), live);
+      known = found !== undefined;
+    }
+    this.#approval = undefined;
+    this.#show(false, notReopenedWords(code, known));
+  }
+
+  render() {
+    return reopenApprovalWindow(
+      this.#approval,
+      this.view.busy,
+      (approver) => void this.#press(approver),
+      () => this.reset(),
     );
-    return billEdits
-      .map(expectedEditOf)
-      .sort((a, b) => (a.billId < b.billId ? -1 : a.billId > b.billId ? 1 : 0));
-  }
-
-  render(): TemplateResult | typeof nothing {
-    const open = this.#asking;
-    if (open === null) return nothing;
-    return html`<till-cancel-credit-dialog
-      .invoiceNumber=${open.bill.invoiceNumber}
-      .customer=${open.bill.reopenElsewhere?.customer ?? null}
-      .placeName=${"id" in open.place ? shownName(open.place) : t("find_bill.reopen_counter")}
-      .refusal=${open.refusal}
-      .busy=${open.busy}
-      @cancel-credit-continue=${(event: CustomEvent<CancelCreditContinue>) => {
-        event.stopPropagation();
-        void this.#send(event.detail.stopUnserved);
-      }}
-      @cancel-credit-close=${(event: Event) => {
-        event.stopPropagation();
-        this.#close();
-      }}
-    ></till-cancel-credit-dialog>`;
-  }
-}
-
-async function limitedRequest<T>(request: (signal: AbortSignal) => Promise<T>): Promise<T> {
-  const limit = limited(TABLE_REQUEST_LIMIT_MS);
-  try {
-    return await request(limit.signal);
-  } finally {
-    limit.done();
   }
 }

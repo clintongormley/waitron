@@ -68,7 +68,6 @@ function draw(
     picked?: TableState[];
     newOrder?: { ownZoneId: string; query: string };
     empty?: string;
-    counter?: { closed: boolean; pick: () => void };
   } = {},
 ): HTMLElement {
   host = document.createElement("div");
@@ -78,7 +77,6 @@ function draw(
       empty: options.empty ?? "Nothing here.",
       zones: options.zones,
       newOrder: options.newOrder,
-      counter: options.counter,
     }),
     host,
   );
@@ -172,41 +170,6 @@ describe("tablePicker", () => {
     const empty = root.querySelectorAll(".empty-read-message");
     expect(empty).toHaveLength(1);
     expect(empty[0]!.textContent!.trim()).toBe("No tables to choose from.");
-  });
-});
-
-describe("tablePicker's counter row", () => {
-  it("draws The counter first, above the tables, and tapping it picks the counter", () => {
-    let counterPicks = 0;
-    const picked: TableState[] = [];
-    const root = draw([tableRow("t2", "Table 2")], {
-      picked,
-      counter: { closed: false, pick: () => counterPicks++ },
-    });
-
-    expect(tiles(root).map(({ id, label, hint }) => ({ id, label, hint }))).toEqual([
-      { id: "counter", label: "The counter", hint: "" },
-      { id: "t2", label: "Table 2", hint: "Free" },
-    ]);
-    root.querySelector<HTMLElement>('[data-target="counter"]')!.click();
-    expect(counterPicks).toBe(1);
-    expect(picked).toEqual([]);
-  });
-
-  it("marks a closed counter Closed, and keeps it above the empty-list sentence when there is no table", () => {
-    const root = draw([], {
-      empty: "No tables to choose from.",
-      counter: { closed: true, pick: () => {} },
-    });
-
-    expect(tiles(root)).toEqual([expect.objectContaining({ id: "counter", hint: "Closed" })]);
-    const empty = root.querySelectorAll(".empty-read-message");
-    expect(empty).toHaveLength(1);
-    expect(empty[0]!.textContent!.trim()).toBe("No tables to choose from.");
-    expect(
-      root.querySelector('[data-target="counter"]')!.compareDocumentPosition(empty[0]!) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
   });
 });
 

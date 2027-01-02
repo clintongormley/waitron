@@ -813,41 +813,33 @@ it("asks when Close as paid later on a table's bill is refused for an unanswered
   expect(answers()).toEqual([["wo-4", expect.objectContaining({ expectedRevision: 5 })]]);
 });
 
-it("asks when Reopen bill is refused for an unanswered copied bill", async () => {
-  const { el, order } = await openMarked({
-    getPartyBills: vi
-      .fn()
-      .mockResolvedValue([
-        billOf({ status: "placed", receiptAvailable: true, invoiceNumber: "A/1", revision: 5 }),
+it.each([
+  ["a printed bill", false],
+  ["a bill left unpaid", true],
+])(
+  "asks when Reopen bill on %s is refused for an unanswered copied bill",
+  async (_, leftUnpaid) => {
+    const { el, order } = await openMarked({
+      getPartyBills: vi.fn().mockResolvedValue([
+        billOf({
+          status: "placed",
+          receiptAvailable: true,
+          invoiceNumber: "A/1",
+          revision: 5,
+          leftUnpaid,
+        }),
       ]),
-    reopenBill: vi.fn().mockRejectedValue(unanswered("wo-4")),
-  });
-  emit(order, "split-after-print-bill", { workingOrderId: "wo-4" });
-  await vi.waitFor(() => expect(sheet(el)).not.toBeNull());
-  await flush(el);
-  expect(api.reopenBill).toHaveBeenCalledOnce();
-  expect(tableOrder(el).busy).toBe(false);
-  expect(saysUnanswered(el)).toBe(false);
-  expect(sheet(el)!.bill).toEqual({ label: "Bill 1", invoiceNumber: "A/1" });
-});
-
-it("asks when reopening a bill left unpaid is refused for an unanswered copied bill, and closes that window", async () => {
-  const printed = { status: "placed", receiptAvailable: true, invoiceNumber: "A/1" } as const;
-  const bill = billOf({ ...printed, revision: 5, leftUnpaid: true });
-  const { el, order } = await openMarked({
-    getPartyBills: vi.fn().mockResolvedValue([bill]),
-    splitAfterPrint: vi.fn().mockRejectedValue(unanswered("wo-4")),
-  });
-  emit(order, "split-after-print-bill", { workingOrderId: "wo-4" });
-  await flush(el);
-  const reopening = () => el.shadowRoot!.querySelector("till-cancel-credit-dialog");
-  reopening()!.shadowRoot!.querySelector<HTMLElement>("[data-cancel-credit-confirm]")!.click();
-  await vi.waitFor(() => expect(sheet(el)).not.toBeNull());
-  expect(api.splitAfterPrint).toHaveBeenCalledOnce();
-  expect(reopening()).toBeNull();
-  expect(saysUnanswered(el)).toBe(false);
-  expect(sheet(el)!.bill).toEqual({ label: "Bill 1", invoiceNumber: "A/1" });
-});
+      reopenBill: vi.fn().mockRejectedValue(unanswered("wo-4")),
+    });
+    emit(order, "split-after-print-bill", { workingOrderId: "wo-4" });
+    await vi.waitFor(() => expect(sheet(el)).not.toBeNull());
+    await flush(el);
+    expect(api.reopenBill).toHaveBeenCalledOnce();
+    expect(tableOrder(el).busy).toBe(false);
+    expect(saysUnanswered(el)).toBe(false);
+    expect(sheet(el)!.bill).toEqual({ label: "Bill 1", invoiceNumber: "A/1" });
+  },
+);
 
 it("an answer that arrives after the person signed out opens nothing to pay", async () => {
   const activity = {

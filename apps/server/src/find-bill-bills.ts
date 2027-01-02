@@ -48,7 +48,6 @@ type RawBill = {
   party_id: string | null;
   bill_name: string | null;
   departed_tables: string | null;
-  party_state?: string | null;
   place?: string | null;
   zone_id: string | null;
   zone_name: string | null;
@@ -149,7 +148,8 @@ async function findBillsRelation(
     from bill_reopenings rb where rb.working_order_id = wo.id and rb.corrective_sale_id is not null),0)`;
   const liveTotal = liveTotalSql(off, sql`wo.id`);
   const reopened = sql`exists(select 1 from bill_reopenings r where r.working_order_id = wo.id and r.closed_at is null)`;
-  // A received payment leaves a bill its guests left in collection, where Reopen bill is.
+  const onceLeft = sql`exists(select 1 from unpaid_departures ever where ever.working_order_id = wo.id)`;
+  // A received payment leaves a bill its guests left in collection.
   const outOfCollection = sql`exists(select 1 from bill_payments bp where bp.working_order_id = f.id
           and (bp.state = 'pending'
             or (bp.state = 'received' and f.collection_candidate = 'waiting_for_payment')))`;
@@ -157,10 +157,10 @@ async function findBillsRelation(
     select key as id, value ->> 'total' as total, value ->> 'owed' as owed
     from json_each(${await reopenedMoney(tx, off, inZones, workingOrderId)})
   ), facts as (
-    select wo.id, (wo.reopened_from is not null or ${reopened}) as reopened, wo.collected_at, cs.cancelled_at as collection_cancelled_at, cs.wanted_at, cs.name as guest_name, wo.trusted_opened_at, case when wo.source = 'customer' and s.id is null and not ${fromTable} then wo.revision end as copy_revision, wo.opened_at, wo.order_number, wo.bill_number, wo.party_id, p.state as party_state, p.bill_requested_at,
-      case when ud.id is null then wo.bill_name else coalesce(wo.bill_name, wo.label) end as bill_name,
+    select wo.id, (wo.reopened_from is not null or ${reopened}) as reopened, wo.collected_at, cs.cancelled_at as collection_cancelled_at, cs.wanted_at, cs.name as guest_name, wo.trusted_opened_at, case when wo.source = 'customer' and s.id is null and not ${fromTable} then wo.revision end as copy_revision, wo.opened_at, wo.order_number, wo.bill_number, wo.party_id, p.bill_requested_at,
+      case when ${onceLeft} then coalesce(wo.bill_name, wo.label) else wo.bill_name end as bill_name, ${onceLeft} as once_left_unpaid,
       wo.delivery_table_id,
-      case when ud.id is not null or (p.state = 'closed' and ${reopened}) then
+      case when ud.id is not null or p.state = 'closed' then
         coalesce(p.table_names, ${recordedTableNamesSql(sql`wo.party_id`)}) end as departed_tables,
       wo.status as order_status,
       wo.invoice_type, wo.recipient_tax_id, wo.recipient_legal_name, wo.recipient_identifier_type,
@@ -194,7 +194,8 @@ async function findBillsRelation(
       case when wo.status = 'placed' and s.id is not null
         and not exists(select 1 from sale_voids v where v.sale_id = s.id)
         and not exists(select 1 from sale_settlements ss where ss.sale_id = s.id)
-        then case when ud.id is null then 'waiting_for_payment' else 'left_without_paying' end
+        then case when ud.id is not null or (${onceLeft} and coalesce(p.state, 'closed') = 'closed')
+          then 'left_without_paying' else 'waiting_for_payment' end
         else null end as collection_candidate
     from working_orders wo
     left join reopened_money pay on pay.id = wo.id
@@ -408,6 +409,7 @@ export async function openCandidates(
     left join order_drafts d on d.bill_id = r.id and d.state = 'open'
     left join persons p on p.id = d.owner_id
     where r.item_count > 0 or d.id is not null or r.departed_at is not null or r.collection_status is not null
+      or exists(select 1 from bill_reopenings br where br.working_order_id = r.id and br.closed_at is null)
     order by r.opened_at desc, r.id desc`);
   const projected = await projectBills(tx, rows, now);
   return projected.map((bill, i) => {
@@ -512,8 +514,8 @@ export async function restoredCardIds(tx: Transaction, billId: string): Promise<
   return rows.map(({ id }) => id);
 }
 
-/** One bill, with `partyClosed` when its guests left it unpaid and its party has since closed: the
- * one bill Reopen bill takes onto a table or the counter. */
+/** One bill, with `onceLeftUnpaid` when it was ever recorded as left unpaid, even if it has been
+ * reopened since. */
 export async function readFindBill(
   tx: Transaction,
   workingOrderId: string,
@@ -525,7 +527,7 @@ export async function readFindBill(
     pendingReader?: true;
     restoredCardIds?: string[];
     billNumber?: number;
-    partyClosed?: true;
+    onceLeftUnpaid?: true;
     latestCustomer?: string;
     latestCustomerTaxId?: string;
   }
@@ -534,12 +536,14 @@ export async function readFindBill(
     RawBill & {
       failed_card: number | null;
       pending_reader: number;
+      once_left_unpaid: number;
       bill_number: number | null;
       latest_customer: string | null;
       latest_customer_tax_id: string | null;
     }
   >(
-    sql`${await findBillsRelation(tx, await readPendingOff(tx, { bills: [workingOrderId] }), inZones, workingOrderId)} select ${selection}, r.party_state, r.bill_number,
+    sql`${await findBillsRelation(tx, await readPendingOff(tx, { bills: [workingOrderId] }), inZones, workingOrderId)} select ${selection}, r.bill_number,
+       r.once_left_unpaid,
       exists(select 1 from bill_payments bp where bp.working_order_id = r.id
         and bp.state = 'pending' and bp.method = 'card'
         and (bp.reader_choice is not null or bp.applied >= r.owing_cents)) as pending_reader,
@@ -562,6 +566,7 @@ export async function readFindBill(
   const projected = {
     ...(await projectBills(tx, rows, now))[0]!,
     ...(cards.length ? { restoredCardIds: cards } : {}),
+    ...(rows[0]!.once_left_unpaid ? { onceLeftUnpaid: true as const } : {}),
     ...(rows[0]!.bill_number !== null ? { billNumber: rows[0]!.bill_number } : {}),
   };
   const { latest_customer: latestCustomer, latest_customer_tax_id: latestCustomerTaxId } = rows[0]!;
@@ -572,11 +577,5 @@ export async function readFindBill(
       ? projected
       : { ...projected, latestCustomer, latestCustomerTaxId }),
   };
-  if (rows[0]!.pending_reader) return { ...bill, pendingReader: true };
-  const partyState = rows[0]!.party_state;
-  return bill.collectionStatus === "left_without_paying" &&
-    partyState != null &&
-    partyState !== "open"
-    ? { ...bill, partyClosed: true }
-    : bill;
+  return rows[0]!.pending_reader ? { ...bill, pendingReader: true } : bill;
 }

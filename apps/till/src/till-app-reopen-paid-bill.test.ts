@@ -135,8 +135,12 @@ it("reopens a paid bill that owes again from the order's foot, at one press", as
   expectReopenedHere(el);
 });
 
-it("reopens a printed, unpaid bill at one press, asking nothing and cancelling no receipt", async () => {
-  const { el, api } = await openBill(printed);
+it.each([
+  ["printed, unpaid", printed],
+  ["left unpaid", { ...printed, leftUnpaid: true }],
+  ["left unpaid and since paid", { ...paid, leftUnpaid: true }],
+])("reopens a %s bill at one press, asking nothing and cancelling no receipt", async (_, bill) => {
+  const { el, api } = await openBill(bill);
   expect(reopenRow(el)!.querySelector("wt-menu-row")!.hasAttribute("chevron")).toBe(false);
 
   await pressReopen(el);
@@ -181,16 +185,6 @@ it("closes the PIN window and asks whether the table paid when the box refuses a
   await expect.poll(() => el.shadowRoot!.querySelector("till-copied-bill-dialog")).not.toBeNull();
   expect(pinWindow(el)).toBeNull();
   expect(errorWords(el)).toBe("");
-});
-
-it("a bill recorded as left unpaid still opens the old window", async () => {
-  const { el, api } = await openBill({ ...printed, leftUnpaid: true });
-  expect(reopenRow(el)!.querySelector("wt-menu-row")!.hasAttribute("chevron")).toBe(true);
-
-  await pressReopen(el);
-
-  expect(el.shadowRoot!.querySelector("till-cancel-credit-dialog")).not.toBeNull();
-  expect(api.reopenBill).not.toHaveBeenCalled();
 });
 
 it("reopens an earlier day's bill once someone with the right gives their PIN", async () => {

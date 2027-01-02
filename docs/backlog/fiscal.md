@@ -1499,7 +1499,12 @@ The [plan](../superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md) h
   the receipt is from before a restore, a takeover by the spare or a change of producer, as the old box may have
   cancelled or credited it already.
 - A bill left unpaid, then reopened and closed still owing, is off the unpaid list until the next night leaves it again
-  (A2529). A **paid** bill that a refund left owing is never left unpaid by the night that frees its table
+  (A2529). In **Bills** it has a row of its own that says "Left without paying", also with a part payment, once its
+  table has finished or when it has no table; while its table is open, the table's own state shows. If none of its
+  dishes was marked served, it is not listed while a card payment on it has no answer; the payment is in **Payments**
+  (run). A Counter order is also back on the Counter's waiting list until that night
+  (`apps/server/src/reopen-left-unpaid.readers.test.ts`, "keeps a reopened Counter order waiting at the Counter").
+  A **paid** bill that a refund left owing is never left unpaid by the night that frees its table
   (A2759). Reopened and closed unchanged on a freed table, it is under **Paid** in **Bills**, not among the unpaid, and
   **Reopen bill** still takes the money (run).
 - A Counter order holding money closes the same way; an unpaid one is cancelled, unless a dish was cancelled
@@ -1609,7 +1614,7 @@ a second receipt would file the meal twice. What to know (run):
   `bill.corrected_twice` names the receipt._
 - _**One dish taken off on both boxes, on `main` too: the correction is filed twice, and Alerts says so (A2469).** Staff can
   meet it with **Reopen bill** on a printed or paid bill at its table, on a paid bill's receipt in **Bills** once the table has
-  finished, or when a card declined, or cancelled, in **Pay for items**
+  finished, on a bill left unpaid in **Bills**, or when a card declined, or cancelled, in **Pay for items**
   leaves a printed bill reopened (only the **Pay for items** way was run, on `main`, 26 December 2026).
   Both boxes then take the same 10.00 dish off that 30.00 bill, and the old
   box's records come back late. Taking 20.00 in cash, or refunding 10.00, on this box leaves the agency with 10.00
@@ -1618,7 +1623,8 @@ a second receipt would file the meal twice. What to know (run):
   record a printed 30.00 bill as unpaid. After an emergency switch **Reopen bill** credits its receipt on this box,
   though the old box had already credited it after the last copy: 30.00, −30.00, −30.00 once its records are back.
   The same happens when **Split equally** or **An amount** in Pay reopens a printed 30.00 bill on both
-  boxes: 30.00 paid, 0.00 at the agency, and `bill.corrected_twice` names it (`old-box-twice.test.ts`)._
+  boxes: 30.00 paid, 0.00 at the agency, and `bill.corrected_twice` names it (`old-box-twice.test.ts`).
+  Since A2529 (1 January 2027) the till's **Reopen bill** itself credits nothing, so only the ways in Pay do this._
 - _**A booking's payment refunded on both boxes around an emergency switch (A2546).** A closed bill of 7.00 is
   3.00 over in a booking's payment. The old box gives the 3.00 back, and the new box, which has not seen that
   refund, gives it back again: 4.00 is held and filed for a 7.00 meal, and the venue has lost 3.00. When the new
@@ -1748,7 +1754,7 @@ cancellation; and once the bill's dishes were copied to a new bill (**Reopen bil
 
 **A bill a person recorded as unpaid is not cancelled (the watcher's decision of 2026-12-16, not the owner's;
 same entry).** Close without paying refuses it (`bill.nothing_outstanding`).
-**Reopen bill** credits its receipt.
+**Reopen bill** opens the same bill again and files nothing (A2529).
 _2026-12-27 (A2397): one the day close left unpaid can be cancelled, with **Cancel bill** in **Bills**,
 while it holds no money and no dish is marked served; see "The day close closes every bill" above._
 
@@ -1897,8 +1903,12 @@ for goodwill money back: the owner's "Add it" (O6, lane L `questions.md`, "WATCH
 
 _2026-12-29 (A1950, Task 3.8's first slice): **Reopen bill** in the ⋮ of a printed, unpaid bill now opens
 the same bill and files nothing; for an earlier day's bill it needs **Issue corrective receipts and
-invoices**, or the PIN of someone who has it. What follows still holds for a bill left unpaid, for **Split
+invoices**, or the PIN of someone who has it. What follows still holds for **Split
 equally** and **An amount** in Pay, and for **Pay for items**' three copy cases._
+
+_2027-01-01 (A2529): a bill left unpaid is reopened the same way, from its table or from **Bills**. The till no
+longer names a table or the counter for a reopened bill; the box's route still accepts one (`reopenOnto`,
+`apps/server/src/split-after-print.ts`), which nothing in the till sends._
 
 The owner's answer of 18 November allows either a correction or a cancellation (question 2 of the
 [19 November sheet](../compliance/2026-11-19-adviser-meeting.md)). **Reopen bill** on a table's

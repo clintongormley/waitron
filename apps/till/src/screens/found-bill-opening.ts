@@ -3,6 +3,7 @@ import { failedTillRead } from "../state/first-read.js";
 import type { ReopenedBillSession } from "../state/reopened-bill-session.js";
 import * as bills from "./find-bill-open.js";
 import { orderLabelFor } from "../state/counter-paid-settlement.js";
+import { FoundBillReopen } from "./found-bill-reopen.js";
 import { ReceiptReopen } from "./receipt-reopen.js";
 import * as collection from "./found-bill-refresh.js";
 import { closedBillHistory, waitingForSumUp, waitingLabel } from "../widgets/bill-payments-list.js";
@@ -18,6 +19,7 @@ import type { FullInvoiceOpen } from "./till-receipt-full-invoice.js";
 import { cardMessage, type RecordedCard, type FoundBillError } from "../state/found-bill-pay.js";
 import type { FindBillCloseDetail } from "../widgets/find-bill-dialog.js";
 import { printAgainToggled } from "../print-again-history.js";
+import { isReopenedBillKind } from "../navigation.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { compareDecimal, decimal } from "@waitron/shared";
 import { moneyPlus } from "../state/bill-payment.js";
@@ -56,9 +58,11 @@ export class FoundBillOpening {
   #history?: ReturnType<typeof closedBillHistory>;
 
   readonly reopen: ReceiptReopen;
+  readonly #foundReopen: FoundBillReopen;
 
   constructor(private readonly host: FoundBillOpeningHost) {
     this.reopen = new ReceiptReopen(host);
+    this.#foundReopen = new FoundBillReopen(host);
   }
 
   startRead() {
@@ -115,8 +119,8 @@ export class FoundBillOpening {
     });
   }
 
-  openParty(partyId: string, current: () => boolean) {
-    return bills.openParty(this.host, partyId, current);
+  openParty(partyId: string, current: () => boolean, billId?: string) {
+    return bills.openParty(this.host, partyId, current, billId);
   }
 
   openPaidReceipt(detail: Parameters<typeof collection.openPaidReceipt>[2]) {
@@ -504,7 +508,8 @@ export class FoundBillOpening {
   }
 
   findBillBody(...sources: bills.BillSources): TemplateResult | typeof nothing {
-    if (this.host.drill?.kind !== "find-bill" && this.host.historicalReceipt === null)
+    const kind = this.host.drill?.kind;
+    if (kind !== "find-bill" && !isReopenedBillKind(kind) && this.host.historicalReceipt === null)
       return nothing;
     const snapshot = bills.billSnapshot(this.host, sources);
     return html`<till-find-bill-screen
@@ -847,7 +852,7 @@ export class FoundBillOpening {
     bills.findBill(this.host, this);
   }
   closeWindow(detail: FindBillCloseDetail | null) {
-    this.host.foundReopen().reset();
+    this.#foundReopen.reset();
     this.host.setFoundSlip(null);
     this.host.navigation().dismissPay("counter");
     if (detail && "deferred" in detail)
@@ -873,13 +878,8 @@ export class FoundBillOpening {
     waiting = false,
   ) {
     const h = this.host;
-    const pending = h.unansweredWholePayments.get(row.workingOrderId);
     this.#collectionObservation = collection.observeCollection(h, row, waiting);
-    const bill = h.foundReopen().collection(row, pending, {
-      fullInvoices: h.placement.fullInvoices(),
-      capabilities: h.capabilities(),
-      permissions: h.permissions(),
-    });
+    const bill = this.#foundReopen.collection(row);
     if (restored?.length) bill.restoredCards = restored;
     h.setCollectionBill(bill);
     h.setFindBillError(cardMessage(recorded));
@@ -912,14 +912,14 @@ export class FoundBillOpening {
         .takesCash=${h.takesCash()}
         .takesManualCard=${h.capabilities().includes("hand-keyed-card-payment")}
         .takesReaderCard=${h.capabilities().includes("integrated-card-payment")}
-        .busy=${h.findBillBusy()}
+        .busy=${h.findBillBusy() || this.#foundReopen.view.busy}
         .paymentSending=${sending}
         .cardUnanswered=${this.observation?.waiting || !!bill?.restoredCards || (bill !== null && h.unknownCardOutcome.has(bill.workingOrderId)) || (!sending && bill !== null && h.paymentChecks().billPaymentHeld(bill.workingOrderId))}
         .error=${this.foundWindowError()}
         .paymentSlip=${collection.foundSlipAction(h)}
-        .reopen=${h.foundReopen().view(h.opening.tables(), h.zones())}
+        .reopen=${this.#foundReopen.view}
       ></till-find-bill-dialog
-      >${h.foundReopen().render()}`;
+      >${this.#foundReopen.render()}`;
   }
   ticketBody(message: unknown) {
     const h = this.host;

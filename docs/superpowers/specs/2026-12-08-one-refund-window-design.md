@@ -217,7 +217,7 @@ refused (watcher-cleared, 14 and 15 Dec). Then:
 - **A bill recorded as an unpaid departure** is not reopened (today's `bill.left_unpaid`,
   `apps/server/src/bill-reopen-state.ts:23`) until lane L's queued item that makes it reopenable
   lands; frame 8's ⋮ hides Reopen bill once the departure is recorded. _2027-01-01 (A2529): the box
-  now reopens such a bill in place; the till follows in PR 2b._
+  now reopens such a bill in place, and the till's ⋮ menu and Bills offer it._
 - **Full invoices** (O18): reopening one follows the 28 November design for amounts (D1: amounts
   changed, no dish moved → R1 "S") and splits as a receipt does: dishes moved to another bill → bill
   1's invoice corrected down by substitution to the same customer, R4 "S" for a split alone and R1

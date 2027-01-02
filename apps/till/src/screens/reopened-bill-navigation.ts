@@ -74,7 +74,7 @@ export class ReopenedBillNavigation {
     app.app.addController({ hostDisconnected: () => this.session?.stop() });
   }
 
-  /** `here`, from the bill's table or receipt: whether this till reopened it. */
+  /** `here`: whether this till reopened it; absent when the bill is opened from the list. */
   open(billId: string, here?: boolean): void {
     const navigation = this.app.navigation();
     if (here !== undefined) {
@@ -120,7 +120,7 @@ export class ReopenedBillNavigation {
         const operator = app.bill.operatorSession;
         const current = () => operator === app.bill.operatorSession && app.app.isConnected;
         this.#toBills();
-        void app.opening().openParty(at.partyId, current);
+        void app.opening().openParty(at.partyId, current, billId);
       },
     });
     this.session = opened;

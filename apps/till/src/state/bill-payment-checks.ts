@@ -67,7 +67,7 @@ type Actions = Pick<
   | "api"
   | "activeTabId"
   | "partyBills"
-  | "shadowRoot"
+  | "renderRoot"
   | "operatorSession"
   | "orderVisit"
   | "billPayingNow"
@@ -464,8 +464,8 @@ export class BillPaymentChecks {
         : t(unknown ? "bill_pay.reader_not_held_unknown" : "bill_pay.reader_not_held"),
     );
     // Opened now, not on the re-read's answer, which may never come.
-    this.actions
-      .shadowRoot!.querySelector<TillBillPayDialog | TillPresentedPayDialog>(sheet)
+    this.actions.renderRoot
+      .querySelector<TillBillPayDialog | TillPresentedPayDialog>(sheet)
       ?.openEquipmentRow();
     await this.host.equipmentFlow.readEquipmentBounded();
   }

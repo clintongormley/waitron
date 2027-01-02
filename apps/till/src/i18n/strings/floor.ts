@@ -73,10 +73,6 @@ export const catalanFloor = {
   "find_page.cancelled_invoice": "Anul·lada",
   "first_read.failed": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   "inherit.suffix": "heretat",
-  "split.done_full":
-    "S’ha anul·lat la factura ({customer}) i s’ha tornat a obrir el compte. Factura d’anul·lació {number}.",
-  "split.done_full_unnumbered":
-    "S’ha anul·lat la factura ({customer}) i s’ha tornat a obrir el compte.",
   "split.payment_scope": "S’anul·la el tiquet {number} i es torna a obrir el compte.",
   "split.payment_scope_full":
     "S’anul·la la factura {number} ({customer}) i es torna a obrir el compte.",

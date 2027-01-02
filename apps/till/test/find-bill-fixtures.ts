@@ -49,6 +49,7 @@ export const leftUnpaid = {
     stillOwed: "52.00",
     total: "52.00",
   }),
+  onceLeftUnpaid: true as true | undefined,
   edit: {
     billId: "wo-52",
     editorId: null,

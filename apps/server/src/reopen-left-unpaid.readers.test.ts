@@ -147,6 +147,7 @@ it("keeps a reopened Counter order waiting at the Counter", async () => {
   await bill.leave("first");
   expect(await waiting()).toBe(false);
   await bill.reopen();
+  expect(await waiting()).toBe(false);
   await bill.closeAgain();
   expect(await waiting()).toBe(true);
   await bill.leave("second");

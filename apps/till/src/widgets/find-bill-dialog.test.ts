@@ -358,12 +358,15 @@ describe("Find a bill", () => {
           bill: { workingOrderId: "wo-1", revision: 8, total: "30.00" },
           expectedEdit: null,
         } as BillLookupRow["deferred"],
-        reopenElsewhere: { customer: null },
+        reopens: true,
       });
       el.cardUnanswered = true;
       await el.updateComplete;
       const sent: { type: string; detail: unknown }[] = [];
-      for (const type of ["find-bill-close", "find-bill-reopen", "find-bill-open-pay"])
+      const reopen = () => sent.push({ type: "reopen", detail: null });
+      el.reopen = { busy: false, failure: "", press: reopen };
+      await el.updateComplete;
+      for (const type of ["find-bill-close", "find-bill-open-pay"])
         el.addEventListener(type, (event) =>
           sent.push({ type, detail: (event as CustomEvent).detail }),
         );

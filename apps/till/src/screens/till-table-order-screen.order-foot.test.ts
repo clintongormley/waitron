@@ -339,11 +339,6 @@ describe("A2759 Reopen bill in the foot of a closed bill that still owes", () =>
     expect(buttons(el).map(([kind]) => kind)).toEqual(["finish"]);
   });
 
-  it("is not drawn for a bill recorded as left unpaid", async () => {
-    const { el } = await opened(390, shown({ bills: [{ ...owing, leftUnpaid: true }] }));
-    expect(foot(el, "reopen")).toBeNull();
-  });
-
   it("is drawn for someone who takes payments and no orders", async () => {
     const { el } = await opened(390, shown({ draftStore: null, bills: [owing, other] }));
     expect(buttons(el)).toEqual([["reopen", "Reopen bill", "primary"]]);

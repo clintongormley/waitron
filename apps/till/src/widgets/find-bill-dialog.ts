@@ -22,6 +22,7 @@ import { baseStyles, focusFirstInvalid, formMessageStyles, type WtDialog } from 
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-icon.js";
+import "@waitron/ui/src/components/wt-spinner.js";
 import type { BillLookupRow } from "../api/find-bill-api.js";
 import type { Tender } from "../api/payments-api.js";
 import { clockUnusableText, currentLocale, overLimitText, t } from "../i18n/t.js";
@@ -31,7 +32,6 @@ import { ignoreEarlyPress } from "./reason-steps.js";
 import { trackDialog } from "./track-dialog.js";
 import { PHONE_WIDTH } from "./chooser-styles.js";
 import { MediaQueryController } from "@waitron/ui";
-import { pickableTables, tablePicker, tablePickerStyles } from "./table-picker.js";
 import {
   payNotice,
   payNoticeStyles,
@@ -39,25 +39,17 @@ import {
   paymentSlipStyles,
   type PaymentSlipAction,
 } from "./pay-equipment.js";
-import type { FloorZone, TableState } from "../api/floor-api.js";
 
 /** What the collection window closed to: a receipt to make a full invoice, the pay-later window, or
  * the Cancel bill screen. */
 export type FindBillCloseDetail = { saleId: string } | { deferred: true } | { cancels: true };
 
-/** `find-bill-reopen`'s detail: the table, or the counter, Reopen bill was asked to take the bill
- * to; null when the places were asked for. */
-export type FindBillReopenPick = { table: TableState } | { counter: true };
-
+/** Reopen bill, as its last press left it. */
 export interface FindBillReopenView {
-  tables: readonly TableState[];
-  zones: readonly FloorZone[];
-  refusal: string | null;
-  /** The till's counter, listed first; absent on a till without one. */
-  counter?: { closed: boolean };
+  busy: boolean;
+  failure: string;
+  press(): void;
 }
-
-const NO_REOPEN: FindBillReopenView = { tables: [], zones: [], refusal: null };
 
 export interface FindBillPayDetail {
   workingOrderId: string;
@@ -72,7 +64,6 @@ export class TillFindBillDialog extends LitElement {
     firstReadNoticeStyles,
     paymentRowStyles,
     approvalStepStyles,
-    tablePickerStyles,
     paymentSlipStyles,
     payNoticeStyles,
     formMessageStyles,
@@ -130,6 +121,9 @@ export class TillFindBillDialog extends LitElement {
         flex-direction: column;
         gap: var(--wt-space-1);
       }
+      [data-reopen-bill] wt-spinner {
+        margin-inline: calc((var(--wt-menu-row-icon-size) - var(--wt-font-size-sm)) / 2);
+      }
       .actions {
         display: flex;
         flex-direction: column;
@@ -156,12 +150,12 @@ export class TillFindBillDialog extends LitElement {
   @property({ attribute: false }) error?: FoundBillError;
   /** A reader payment on the bill for less than it owed, whose slip Waitron prints. */
   @property({ attribute: false }) paymentSlip?: PaymentSlipAction;
-  /** The floor Reopen bill lists, and why the app's reopen was refused: the window then shows its
-   * body with that refusal. */
-  @property({ attribute: false }) reopen: FindBillReopenView = NO_REOPEN;
-  /** Reopen bill's places are shown in place of the body. */
-  @state() private choosingPlace = false;
-  @state() private shownReopenRefusal: string | null = null;
+  @property({ attribute: false }) reopen: FindBillReopenView = {
+    busy: false,
+    failure: "",
+    press() {},
+  };
+  @state() private shownReopenFailure = "";
   @property({ attribute: false }) api!: TillApi;
   @state() private card?: number;
   @state() private outcome?: "received" | "failed";
@@ -176,10 +170,7 @@ export class TillFindBillDialog extends LitElement {
   readonly #phone = new MediaQueryController(this, PHONE_WIDTH);
 
   override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("reopen") && this.reopen.refusal !== changed.get("reopen")?.refusal) {
-      this.shownReopenRefusal = this.reopen.refusal;
-      if (this.reopen.refusal !== null) this.choosingPlace = false;
-    }
+    if (changed.has("reopen")) this.shownReopenFailure = this.reopen.failure;
     if (changed.has("bill") && this.bill !== null && this.bill !== this.selected)
       this.#select(this.bill);
   }
@@ -258,7 +249,7 @@ export class TillFindBillDialog extends LitElement {
   #pay(): void {
     const bill = this.selected;
     if (!this.isConnected || !this.active || bill === null || this.busy) return;
-    this.shownReopenRefusal = null;
+    this.shownReopenFailure = "";
     if (bill.restoredCards) {
       this.refusedPay = true;
       return;
@@ -422,19 +413,15 @@ export class TillFindBillDialog extends LitElement {
       ${trackDialog()}
       ?data-behind-pay=${this.behindPay}
       .open=${this.active}
-      .heading=${this.choosingPlace ? t("find_bill.reopen_at") : bill.label || this.#reference(bill) || t("floor.unsent_bill_unnumbered")}
+      .heading=${bill.label || this.#reference(bill) || t("floor.unsent_bill_unnumbered")}
       .dismissible=${!this.busy && !this.unconfirmed}
       @wt-close=${this.#closed}
     >
-      ${this.choosingPlace ? this.#places() : this.#sheet(bill, amount, saleId, deferred)}
+      ${this.#sheet(bill, amount, saleId, deferred)}
     </wt-dialog>`;
   }
 
-  #pickReopen(detail: FindBillReopenPick): void {
-    if (this.isConnected && this.active && !this.busy) this.#emit("find-bill-reopen", detail);
-  }
-
-  #openPlaces(): void {
+  #reopen(): void {
     if (
       !this.isConnected ||
       !this.active ||
@@ -444,40 +431,11 @@ export class TillFindBillDialog extends LitElement {
       this.cardUnanswered
     )
       return;
-    this.choosingPlace = true;
-    this.shownReopenRefusal = null;
-    this.#emit("find-bill-reopen", null);
-  }
-
-  #places() {
-    const { counter } = this.reopen;
-    return html`<div class="body">
-      ${tablePicker(
-        pickableTables(this.reopen.tables, this.reopen.zones),
-        (table) => this.#pickReopen({ table }),
-        {
-          empty: t("find_bill.reopen_no_tables"),
-          zones: this.reopen.zones,
-          counter:
-            counter === undefined
-              ? undefined
-              : { closed: counter.closed, pick: () => this.#pickReopen({ counter: true }) },
-        },
-      )}
-      <wt-form-actions ?stacked=${this.#phone.matches}>
-        <wt-button
-          slot="cancel"
-          variant="secondary"
-          data-reopen-back
-          @click=${() => (this.choosingPlace = false)}
-          >${t("action.back")}</wt-button
-        >
-      </wt-form-actions>
-    </div>`;
+    this.reopen.press();
   }
 
   #sheet(bill: BillLookupRow, amount: string, saleId: string | undefined, deferred: boolean) {
-    const reopen = bill.reopenElsewhere !== undefined && (!this.unconfirmed || this.cardUnanswered);
+    const reopen = bill.reopens === true && (!this.unconfirmed || this.cardUnanswered);
     const cancels = bill.cancels !== undefined && !this.unconfirmed && !this.cardUnanswered;
     const tables = tablesTitle(bill.tables);
     const place = [tables === bill.label ? null : tables, bill.partyName].filter(Boolean).join(" ");
@@ -543,12 +501,16 @@ export class TillFindBillDialog extends LitElement {
                       data-reopen-bill
                       size="row"
                       check-position="none"
-                      chevron
                       .label=${t("split.action")}
-                      .disabled=${this.busy || this.paymentSending || this.unconfirmed || this.cardUnanswered}
-                      @click=${() => this.#openPlaces()}
-                      ><wt-icon slot="leading" name="menu-map"></wt-icon
-                    ></wt-choice-tile>`
+                      .busy=${this.reopen.busy}
+                      .disabled=${(this.busy && !this.reopen.busy) || this.paymentSending || this.unconfirmed || this.cardUnanswered}
+                      @click=${() => this.#reopen()}
+                      >${
+                        this.reopen.busy
+                          ? html`<wt-spinner slot="leading" size="sm" decorative></wt-spinner>`
+                          : html`<wt-icon slot="leading" name="menu-undo"></wt-icon>`
+                      }</wt-choice-tile
+                    >`
               }
               ${
                 !cancels
@@ -570,8 +532,8 @@ export class TillFindBillDialog extends LitElement {
       <wt-form-actions
         ?stacked=${this.#phone.matches}
         .error=${
-          this.shownReopenRefusal !== null
-            ? codeMessage(this.shownReopenRefusal)
+          this.shownReopenFailure !== ""
+            ? this.shownReopenFailure
             : !this.#payable(bill) && !deferred
               ? codeMessage("device.forbidden_action")
               : this.#errorText(bill)
@@ -590,7 +552,7 @@ export class TillFindBillDialog extends LitElement {
             ? html`<wt-button
                 data-pay
                 variant="primary"
-                .loading=${this.busy || !!this.invoiceLookup}
+                .loading=${(this.busy && !this.reopen.busy) || !!this.invoiceLookup}
                 .disabled=${this.busy}
                 @click=${() => this.#pay()}
                 ${ignoreEarlyPress()}
