@@ -484,7 +484,7 @@
   "src/till-app-customer-change.test.ts": 9.3,
   "src/till-app-deferred-close.test.ts": 22.8,
   "src/till-app-device-management.test.ts": 59.1,
-  "src/till-app-device-zones.test.ts": 78.2,
+  "src/till-app-device-zones.test.ts": 238.1,
   "src/till-app-dining.test.ts": 7.7,
   "src/till-app-discounts-check.test.ts": 16.2,
   "src/till-app-discounts-refusals.test.ts": 7.4,
