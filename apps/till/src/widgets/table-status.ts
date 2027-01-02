@@ -2,7 +2,7 @@ import type { OrderAlert } from "../state/order-alerts.js";
 import { alertWords } from "./order-alert.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { baseStyles } from "@waitron/ui";
+import { baseStyles, buttonRowStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-icon-button.js";
@@ -137,11 +137,9 @@ export const tableWarningBandStyles = css`
   .table-warning-band wt-icon {
     flex: none;
   }
+  ${buttonRowStyles}
   .table-warning-answers {
-    display: flex;
-    flex-wrap: wrap;
     flex-basis: 100%;
-    gap: var(--wt-space-2);
   }
   .table-warning-band > span:has(wt-icon) + .table-warning-answers {
     padding-inline-start: calc(var(--wt-font-size-sm) + var(--wt-space-2));
@@ -245,7 +243,7 @@ function warningAnswers({ table, warning, pending, offline }: WarningTarget, lab
     ? warningReplies(warning)
     : [{ answer: "acknowledge", warning }];
   const name = ordinary ? warningLabel(warning) : label;
-  return html`<div class="table-warning-answers">
+  return html`<div class="table-warning-answers button-row">
     ${replies.map((reply) => warningAnswerButton(table, reply, name, pending, offline))}
   </div>`;
 }

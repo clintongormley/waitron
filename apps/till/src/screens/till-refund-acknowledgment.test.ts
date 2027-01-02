@@ -104,10 +104,13 @@ describe.each(["light", "dark"] as const)("refund acknowledgment %s", (theme) =>
   );
 });
 it("emits separate read, reprint and Back actions, and disables duplicate print/read while busy", async () => {
+  await page.viewport(1280, 844);
   const { el } = await mount();
   const backButton = el.shadowRoot!.querySelector("[data-back-to-find-bill]")!;
   expect(backButton.parentElement!.firstElementChild).toBe(backButton);
   expectButtonEdges(backButton);
+  const card = el.shadowRoot!.querySelector("article")!.getBoundingClientRect();
+  expect(backButton.parentElement!.getBoundingClientRect().right).toBeCloseTo(card.right, 0);
   const print = vi.fn(),
     original = vi.fn(),
     back = vi.fn();

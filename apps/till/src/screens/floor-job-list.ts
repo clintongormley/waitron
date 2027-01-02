@@ -158,7 +158,8 @@ function tableRow(
         )}</span
       >
     </button>
-    ${button === nothing ? nothing : html`<div class="floor-job-answers">${button}</div>`} ${extra}
+    ${button === nothing ? nothing : html`<div class="floor-job-answers button-row">${button}</div>`}
+    ${extra}
   </li>`;
 }
 
@@ -565,9 +566,6 @@ export const floorJobListStyles = css`
     grid-template-columns: minmax(0, 1fr);
   }
   .floor-job-answers {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--wt-space-2);
     padding: 0 var(--wt-space-3) var(--wt-space-2);
   }
   .floor-job-open {
@@ -614,7 +612,9 @@ export const floorJobListStyles = css`
   }
   .floor-job-guest {
     --job-color: var(--wt-color-warning);
-    flex-direction: column;
+    display: flex;
+    flex-flow: column wrap;
+    gap: var(--wt-space-2);
     align-items: flex-start;
   }
   .floor-job-table + .floor-job-answers,

@@ -327,11 +327,13 @@ describe("till-floor-screen: a table's order warning", () => {
         );
         if (locale === "es" && width === 320) {
           expect(checked!.top).toBeGreaterThanOrEqual(snooze!.bottom);
-          expect(checked!.left).toBeCloseTo(snooze!.left, 0);
         } else {
           expect(checked!.top).toBeCloseTo(snooze!.top, 0);
           expect(checked!.left).toBeGreaterThan(snooze!.right);
         }
+        const row = answersOf(el, "t1")[0]!.parentElement!;
+        const inset = parseFloat(getComputedStyle(row).paddingRight);
+        expect(checked!.right + inset).toBeCloseTo(row.getBoundingClientRect().right, 0);
         const alone = answersOf(el, "t2")[0]!.getBoundingClientRect();
         expect(alone.left).toBeCloseTo(snooze!.left, 1);
         expect(alone.height).toBeCloseTo(snooze!.height, 1);

@@ -692,6 +692,7 @@ ${formLine("Request unsuccessful, please try again.")}
         `<p class="button-row"><button class="secondary">Stop</button>
 <button class="danger">Move</button></p>`,
         `<form class="box-form"><button type="submit">Try again</button></form>`,
+        `<form class="box-form button-row"><button>Stop</button><button>Start again</button></form>`,
       ]) {
         const line = formLine("Request unsuccessful, please try again.", "line");
         const form = buttons.startsWith("<form")
@@ -703,6 +704,7 @@ ${formLine("Request unsuccessful, please try again.")}
           const row = (await page.locator(".button-row").boundingBox())!;
           const last = (await page.locator("button").last().boundingBox())!;
           expect(last.x + last.width).toBeCloseTo(row.x + row.width);
+          if (buttons.startsWith("<form")) expect(row.width).toBeCloseTo(drawn.width);
         }
         for (const button of await page.locator(".box-form button").all())
           expect((await button.boundingBox())!.y - (drawn.y + drawn.height), buttons).toBe(12);

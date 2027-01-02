@@ -26,6 +26,10 @@ export const tillAppStyles = css`
   }
 
   ${buttonRowStyles}
+  [data-device-zones-empty] .zone-recovery-actions {
+    max-width: var(--wt-form-max-width);
+    margin-inline: auto;
+  }
 
   .zone-recovery-actions wt-button::part(button) {
     min-block-size: calc(var(--wt-tap-min) + var(--wt-space-1));

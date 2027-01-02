@@ -328,6 +328,7 @@ overflow-wrap: anywhere;
 .box-form [id$="-error"] { margin-top: var(--wt-space-1); }
 .box-form button { margin-top: var(--wt-space-4); }
 ${BUTTON_ROW_STYLE}
+.box-form.button-row { max-width: none; }
 .box-form.button-row, .box-form .button-row { margin-block-start: var(--wt-space-4); }
 .button-row button { margin-top: 0; }
 @media (forced-colors: active) {

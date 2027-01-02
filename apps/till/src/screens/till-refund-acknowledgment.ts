@@ -60,6 +60,7 @@ export class TillRefundAcknowledgment extends LitElement {
       }
       ${buttonRowStyles}
       .actions {
+        max-width: var(--wt-form-max-width);
         margin-block-end: var(--wt-space-4);
       }
     `,
