@@ -14,16 +14,7 @@ afterEach(() => {
 
 function routing(overrides: Partial<RoutingView> = {}): RoutingView {
   return {
-    stationTimes: [
-      {
-        stationId: "old",
-        status: { open: false, why: "switched_off" },
-
-        fallbackStationId: "kitchen",
-        today: null,
-        closedSendsTo: "kitchen",
-      },
-    ],
+    stationTimes: [],
     periods: [],
     todayEnds: null,
     clockReadable: true,
@@ -51,22 +42,11 @@ function routing(overrides: Partial<RoutingView> = {}): RoutingView {
     stations: [
       { id: "kitchen", name: "Kitchen", active: true, colour: "orange" },
       { id: "bar", name: "Bar", active: true, colour: "blue" },
-      { id: "old", name: "Old kitchen", active: false, colour: "brown" },
     ],
     canMakeDefault: true,
     ...overrides,
   };
 }
-
-const disabledTarget = routing({
-  cells: [
-    {
-      row: { kind: "category", categoryId: "drinks" },
-      zoneId: "inside",
-      target: { kind: "station", stationId: "old" },
-    },
-  ],
-});
 
 const storedOnlyNoCategory = routing({
   products: [{ id: "mojito", name: "Mojito", categoryId: "cocktails" }],
@@ -151,24 +131,19 @@ const COLOURS = [
 
 /**
  * One station per colour in `COLOURS`: category `c<i>` sends Every zone to station `s<i>` with a
- * Lunch line to the next station, and its product inherits both. One cell carries a refusal and
- * another a disabled station.
+ * Lunch line to the next station, and its product inherits both. One cell carries a refusal.
  */
 const everyColour = routing({
   periods: flaggedLine.periods.map((period) => ({ ...period, productIds: ["p0"] })),
   categories: COLOURS.map((_, i) => ({ id: `c${i}`, name: `Category ${i}`, parentId: null })),
   products: COLOURS.map((_, i) => ({ id: `p${i}`, name: `Product ${i}`, categoryId: `c${i}` })),
   defaultStationId: "s0",
-  stations: [
-    ...COLOURS.map((colour, i) => ({
-      id: `s${i}`,
-      name: `Station ${colour}`,
-      active: true,
-      colour,
-    })),
-    { id: "old", name: "Old kitchen", active: false, colour: "brown" as const },
-  ],
-  stationTimes: [{ ...routing().stationTimes[0]!, fallbackStationId: "s0", closedSendsTo: "s0" }],
+  stations: COLOURS.map((colour, i) => ({
+    id: `s${i}`,
+    name: `Station ${colour}`,
+    active: true,
+    colour,
+  })),
   cells: [
     ...COLOURS.map((_, i) => ({
       row: { kind: "category" as const, categoryId: `c${i}` },
@@ -184,7 +159,7 @@ const everyColour = routing({
     {
       row: { kind: "category", categoryId: "c3" },
       zoneId: "inside",
-      target: { kind: "station", stationId: "old" },
+      target: { kind: "no_preparation" },
     },
   ],
 });
@@ -242,11 +217,6 @@ const states: Record<
   "read-only default": { model: routing({ canMakeDefault: false }) },
   repair: { model: routing({ defaultStationId: null }) },
   "repair, read-only": { model: routing({ defaultStationId: null, canMakeDefault: false }) },
-  "disabled target": { model: disabledTarget },
-  "disabled target, editor open": {
-    model: disabledTarget,
-    open: 'td[data-row="c:drinks"][data-zone="inside"]',
-  },
   "search with matches": { model: mockupTree, search: { query: "mo", marks: 1 } },
   "search matching an uncategorised product": {
     model: routing(),
@@ -451,12 +421,6 @@ describe.each(["light", "dark"] as const)("a hovered routing cell (%s)", (theme)
       routing(),
       'td[data-row="p:bread"][data-zone="terrace"]',
       ".station.differs",
-    ],
-    [
-      "the disabled-station warning",
-      disabledTarget,
-      'td[data-row="c:drinks"][data-zone="inside"]',
-      '[data-test="disabled-target"]',
     ],
   ])("keeps %s at 4.5:1 against the hover", async (_, model, cellSelector, textSelector) => {
     const { td, cell, text } = await hoverable(model, cellSelector, textSelector);

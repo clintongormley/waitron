@@ -454,8 +454,8 @@ describe("devices inherit their profile's one screen", () => {
       expect(await shown(deviceId)).toEqual([
         expect.objectContaining({
           kind: "pass",
-          stations: [{ id: venue.grill, name: "Grill", available: true, switchedOff: false }],
-          zones: [{ id: venue.dining, name: "Dining room", available: true, switchedOff: false }],
+          stations: [{ id: venue.grill, name: "Grill", available: true }],
+          zones: [{ id: venue.dining, name: "Dining room", available: true }],
           showNonPassStations: false,
         }),
       ]);
@@ -463,7 +463,7 @@ describe("devices inherit their profile's one screen", () => {
       expect(await shown(deviceId)).toEqual([
         expect.objectContaining({
           kind: "station",
-          stations: [{ id: venue.cold, name: "Cold", available: true, switchedOff: false }],
+          stations: [{ id: venue.cold, name: "Cold", available: true }],
           zones: null,
         }),
       ]);

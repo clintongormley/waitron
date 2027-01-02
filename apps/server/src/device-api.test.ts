@@ -1448,7 +1448,6 @@ describe("Device API — the device-guarded routes", () => {
       id: string;
       name: string;
       available: boolean;
-      switchedOff?: boolean;
       today?: { why: string };
       queue?: { items: { id: string }[]; tableShortNames?: string[] }[];
       notices?: { id: string }[];
@@ -1511,10 +1510,10 @@ describe("Device API — the device-guarded routes", () => {
         id: cold,
         name: "Cold",
         available: false,
-        switchedOff: true,
         today: { why: "switched_off" },
         notices: [{ id: notice }],
       });
+      expect(off).not.toHaveProperty("switchedOff");
       expect(queued(off!)).toEqual([items[1]]);
       expect(
         await suite.db.select().from(ticketItems).where(eq(ticketItems.id, items[1]!)),
@@ -1536,7 +1535,6 @@ describe("Device API — the device-guarded routes", () => {
         id: cold,
         name: "Cold",
         available: false,
-        switchedOff: true,
         today: { why: "switched_off" },
         notices: [{ id: notice }],
       });
@@ -1603,7 +1601,7 @@ describe("Device API — the device-guarded routes", () => {
       await switchStationOff(cold);
 
       const off = await printersDown();
-      expect(off).toMatchObject({ switchedOff: true, printersDown: [{ printerId }] });
+      expect(off).toMatchObject({ available: false, printersDown: [{ printerId }] });
       expect(queued(off!)).toEqual([items[1]]);
     });
 
@@ -1644,7 +1642,7 @@ describe("Device API — the device-guarded routes", () => {
       await switchStationOff(cold);
       const rows = await read(app, jar);
       expect(rows.map(({ name }) => name)).toEqual(["Éclairs", "Kitchen"]);
-      expect(rows[0]).toMatchObject({ id: cold, available: false, switchedOff: true });
+      expect(rows[0]).toMatchObject({ id: cold, available: false });
       expect(queued(rows[0]!)).toEqual([items[1]]);
     });
 
@@ -1684,7 +1682,7 @@ describe("Device API — the device-guarded routes", () => {
       const waiting = await read(app, jar);
       expect(waiting.map((entry) => entry.id)).not.toContain(pastry.id);
       const off = waiting.find((entry) => entry.id === cold);
-      expect(off).toMatchObject({ name: "Cold", available: false, switchedOff: true });
+      expect(off).toMatchObject({ name: "Cold", available: false });
       expect(queued(off!)).toEqual([items[1]]);
       expect((await advance(app, jar, items[1]!, "preparing")).status).toBe(204);
 
@@ -1809,7 +1807,6 @@ describe("Device API — the device-guarded routes", () => {
             id: cold.id,
             name: "Cold",
             available: true,
-            switchedOff: false,
           },
         ],
         zones: null,
@@ -4444,7 +4441,6 @@ describe("a device's approved profiles and switching its active one", () => {
               id: grill.id,
               name: "Grill",
               available: true,
-              switchedOff: false,
             },
           ],
           zones: null,
@@ -4498,7 +4494,6 @@ describe("a device's approved profiles and switching its active one", () => {
         id: deli.id,
         name: "Deli",
         available: true,
-        switchedOff: false,
       });
       expect(await deliSlot(picked.deviceId)).toEqual(await deliSlot(kept.deviceId));
     });

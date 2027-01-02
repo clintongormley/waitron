@@ -191,7 +191,6 @@ export const catalanKitchen = {
   "station_today.sent_stay":
     "Els plats ja enviats i els que s’hi han afegit a mà es queden en aquesta pantalla.",
   "station_today.started_stay": "Els plats començats es queden aquí.",
-  "station_today.switched_off": "Desactivada.",
   "station_today.unfinished_choice": "Plats pendents",
   "station_today.unfinished_many": "{count} plats pendents",
   "station_today.unfinished_one": "1 plat pendent",
@@ -467,7 +466,6 @@ export const galicianKitchen = {
   "station_today.sent_stay":
     "Os pratos xa enviados e os que se engadiron á man quedan nesta pantalla.",
   "station_today.started_stay": "Os pratos que xa se empezaron a preparar quedan aquí.",
-  "station_today.switched_off": "Desactivada.",
   "station_today.unfinished_choice": "Pratos pendentes",
   "station_today.unfinished_many": "{count} pratos pendentes",
   "station_today.unfinished_one": "1 prato pendente",
@@ -687,7 +685,6 @@ export const basqueKitchen = {
   "station_today.sent_stay":
     "Bidalitako platerak pantaila honetan geratuko dira. Eskuz hona esleitutakoak ere hemen geratuko dira.",
   "station_today.started_stay": "Prestatzen hasitako platerak hemen geratuko dira.",
-  "station_today.switched_off": "Desaktibatuta.",
   "station_today.unfinished_choice": "Amaitu gabeko platerak",
   "station_today.unfinished_many": "Amaitu gabeko {count} plater",
   "station_today.unfinished_one": "Amaitu gabeko plater bat",

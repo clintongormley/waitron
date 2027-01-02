@@ -141,7 +141,6 @@ export interface ScreenSlot {
   id: string;
   name: string;
   available: boolean;
-  switchedOff: boolean;
 }
 /** A device's kitchen screen as the server reads it back. */
 export interface ResolvedKitchenScreen {

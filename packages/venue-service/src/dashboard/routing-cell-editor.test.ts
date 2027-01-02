@@ -372,25 +372,6 @@ it.each(["en", "es"] as const)(
   },
 );
 
-it("shows a stored switched-off or unknown station as a disabled choice", async () => {
-  const el = await mount({ target: { kind: "station", stationId: "off" } });
-  expect(one<Combobox>(el, "[name=target]")!.options).toContainEqual({
-    value: "station:off",
-    label: "Off (Disabled)",
-    disabled: true,
-    fixed: true,
-  });
-  const gone = await mount({
-    periods: [{ periodId: "lunch", target: { kind: "station", stationId: "gone" } }],
-  });
-  expect(lineTargets(gone)[0]!.options).toContainEqual({
-    value: "station:gone",
-    label: "station:gone",
-    disabled: true,
-    fixed: true,
-  });
-});
-
 it("drops a line's period the model no longer lists, without counting it as a change", async () => {
   const el = await mount({
     periods: [

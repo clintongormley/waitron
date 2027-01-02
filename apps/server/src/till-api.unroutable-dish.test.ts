@@ -1120,7 +1120,7 @@ describe("paying a pay-first order, or an open counter order in a zone that send
   ] as const)(
     "checks unsent dishes on pay for $mode only when payment sends them",
     async ({ mode, sends }) => {
-      const made = await strandedDish(`Question ${mode}`);
+      const { dish: made } = await routedDish(`Question ${mode}`);
       await inTx(v, (tx) =>
         offerProducts(tx, {
           zone: "counter",
@@ -1316,7 +1316,7 @@ describe("paying a pay-first order, or an open counter order in a zone that send
   });
 
   it("offers the parked portion but omits the sent table portion at Counter Pay", async () => {
-    const made = await strandedDish("Shared soup");
+    const { dish: made } = await routedDish("Shared soup");
     const id = randomUUID();
     const item = { menuItemId: made.counterOffer, quantity: "1" };
     await writeJson("POST", "/api/working-orders", {
@@ -1344,7 +1344,7 @@ describe("paying a pay-first order, or an open counter order in a zone that send
   });
 
   it("reloads None, accepts a changed answer on retry and refuses a later replacement", async () => {
-    const made = await strandedDish("Replay meal");
+    const { dish: made } = await routedDish("Replay meal");
     const id = randomUUID();
     const headers = { "content-type": "application/json", cookie: session };
     const lines = [{ menuItemId: made.counterOffer, quantity: "1" }];
@@ -1386,7 +1386,8 @@ describe("paying a pay-first order, or an open counter order in a zone that send
   });
 
   it("asks a new sale that names no zone in the zone its new orders start in", async () => {
-    const made = await strandedDish("Zoneless question", "weight");
+    const made = await dish("Zoneless question", null, "weight");
+    await routeTo(made.productId, await station("Grill"));
     const response = await app.request("/api/sale-preview", {
       method: "POST",
       headers: { "content-type": "application/json", cookie: session },
@@ -1484,7 +1485,7 @@ describe("paying a pay-first order, or an open counter order in a zone that send
       expect(await question.json()).toMatchObject({
         numbered: true,
         sends: true,
-        needsPreparation: true,
+        needsPreparation: false,
       });
     }
     const paid = await payCash(await enrolTill(), id);

@@ -8,7 +8,7 @@ import { stationDeleteCopy, stationDeleteError } from "./station-delete-copy.js"
 
 afterEach(() => setLocale("en"));
 
-it.each(["en", "es"] as const)("names the station and No preparation in %s", (locale) => {
+it.each(["en", "es", "eu-ES"] as const)("labels both destinations in %s", (locale) => {
   setLocale(locale);
   const words = VENUE_SERVICE_STRINGS[locale];
   const impact: StationDeleteImpact = {
@@ -27,7 +27,6 @@ it.each(["en", "es"] as const)("names the station and No preparation in %s", (lo
           zoneName: "Terrace",
           from: { kind: "station", stationId: "bar" },
           to: { kind: "no_preparation" },
-          toNoReplacement: false,
         },
       ],
     },
@@ -41,6 +40,9 @@ it.each(["en", "es"] as const)("names the station and No preparation in %s", (lo
   expect(host.querySelector("wt-disclosure")?.heading).toBe(
     "Bar → " + words["prep.no_preparation"],
   );
+  const preview = impact.routes!;
+  render(routingMoveList({ ...preview, moves: [{ ...preview.moves[0]!, to: null }] }), host);
+  expect(host.querySelector("wt-disclosure")?.heading).toBe("Bar → " + words["routing.no_station"]);
 });
 
 it.each([

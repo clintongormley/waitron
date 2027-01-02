@@ -827,7 +827,7 @@ export class PrepStationsScreen extends LitElement {
     return format("prep.station_closed_today", {
       station: times.closedSendsTo
         ? this.#stationName(times.closedSendsTo)
-        : t("prep.station_no_replacement"),
+        : t("routing.no_station"),
     });
   }
   #closeStationAction() {

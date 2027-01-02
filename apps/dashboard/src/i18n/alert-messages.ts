@@ -1697,16 +1697,16 @@ export const ALERT_MESSAGES: Readonly<
     "gl-ES": `Devolvéronse {moneyBack:money} a un cliente, pero non se puido emitir o documento. Non volvas devolver os cartos. Nun punto de venda, abre «Contas», escolle a devolución en «Abertas». Se aparece «Remata», prémeo. Se non, segue o que se indica e preme alí «Comproba de novo».${MORE_GL}`,
   },
   "route.dish_not_sent": {
-    en: "Dishes from paid order {orderNumber} could not be sent to a prep station: {dishes}. Dishes can be left without a destination if a station is closed without a replacement or no default station is active.",
-    es: "No se pudieron enviar a una estación de preparación estos platos del pedido pagado {orderNumber}: {dishes}. Los platos pueden quedarse sin destino si una estación está cerrada sin sustituta o no hay ninguna estación predeterminada activa.",
+    en: "Dishes from paid order {orderNumber} could not be sent to a prep station: {dishes}. Dishes can be left without a destination if no default station is active.",
+    es: "No se pudieron enviar a una estación de preparación estos platos del pedido pagado {orderNumber}: {dishes}. Los platos pueden quedarse sin destino si no hay ninguna estación predeterminada activa.",
     "eu-ES":
-      "Ordaindutako {orderNumber}. eskaerako plater hauek ezin izan dira partidara bidali: {dishes}. Platerak helmugarik gabe gera daitezke partida bat ordezkorik gabe ixten bada edo partida lehenetsi aktiborik ez badago.",
+      "Ordaindutako {orderNumber}. eskaerako plater hauek ezin izan dira partidara bidali: {dishes}. Platerak helmugarik gabe gera daitezke partida lehenetsi aktiborik ez badago.",
     "gl-ES":
-      "Non se puideron enviar a ningunha estación de preparación os seguintes pratos do pedido pagado {orderNumber}: {dishes}. Os pratos poden quedar sen destino cando unha estación está pechada e non ten substituta ou cando a estación predeterminada non está activa.",
+      "Non se puideron enviar a ningunha estación de preparación os seguintes pratos do pedido pagado {orderNumber}: {dishes}. Os pratos poden quedar sen destino cando a estación predeterminada non está activa.",
     "ca-ES":
-      "No s’han pogut enviar a cap estació de preparació aquests plats de la comanda pagada {orderNumber}: {dishes}. Els plats poden quedar-se sense destinació si una estació està tancada i no té substituta o si no hi ha cap estació predeterminada activa.",
+      "No s’han pogut enviar a cap estació de preparació aquests plats de la comanda pagada {orderNumber}: {dishes}. Els plats poden quedar-se sense destinació si no hi ha cap estació predeterminada activa.",
     "ca-ES-valencia":
-      "No s’han pogut enviar a cap estació de preparació estos plats de la comanda pagada {orderNumber}: {dishes}. Els plats poden quedar-se sense destinació si una estació està tancada i no té substituta o si no hi ha cap estació predeterminada activa.",
+      "No s’han pogut enviar a cap estació de preparació estos plats de la comanda pagada {orderNumber}: {dishes}. Els plats poden quedar-se sense destinació si no hi ha cap estació predeterminada activa.",
     variants: {
       paidOnOldBox: {
         mode: "replace",
@@ -1735,28 +1735,28 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "route.released_at_closed_station": {
-    en: "Order {orderNumber}: Waitron sent {dishes} to {station}, which is closed or disabled. Later affected dishes may be missing from this alert.",
-    es: "Pedido {orderNumber}: Waitron envió {dishes} a {station}, que está cerrada o deshabilitada. Puede haber más platos afectados que no aparezcan en esta alerta.",
+    en: "Order {orderNumber}: Waitron sent {dishes} to {station}, which is closed. Later affected dishes may be missing from this alert.",
+    es: "Pedido {orderNumber}: Waitron envió {dishes} a {station}, que está cerrada. Puede haber más platos afectados que no aparezcan en esta alerta.",
     "eu-ES":
-      "{orderNumber}. eskaera. Waitronek plater hauek bidali ditu itxita edo desaktibatuta dagoen «{station}» partidara: {dishes}. Baliteke ondorengo plater batzuk abisu honetan ez agertzea.",
+      "{orderNumber}. eskaera. Waitronek plater hauek bidali ditu itxita dagoen «{station}» partidara: {dishes}. Baliteke ondorengo plater batzuk abisu honetan ez agertzea.",
     "gl-ES":
-      "Pedido {orderNumber}: Waitron enviou {dishes} a {station}, que está pechada ou desactivada. Pode haber máis pratos afectados que non figuren neste aviso.",
+      "Pedido {orderNumber}: Waitron enviou {dishes} a {station}, que está pechada. Pode haber máis pratos afectados que non figuren neste aviso.",
     "ca-ES":
-      "Comanda {orderNumber}: Waitron ha enviat {dishes} a {station}, que està tancada o desactivada. Pot haver-hi més plats afectats que no apareguin en aquest avís.",
+      "Comanda {orderNumber}: Waitron ha enviat {dishes} a {station}, que està tancada. Pot haver-hi més plats afectats que no apareguin en aquest avís.",
     "ca-ES-valencia":
-      "Comanda {orderNumber}: Waitron ha enviat {dishes} a {station}, que està tancada o desactivada. Pot haver-hi més plats afectats que no apareguen en este avís.",
+      "Comanda {orderNumber}: Waitron ha enviat {dishes} a {station}, que està tancada. Pot haver-hi més plats afectats que no apareguen en este avís.",
   },
   "route.waiting_at_closed_station": {
-    en: "Order {orderNumber}: the pass is still waiting to send {dishes} to {station}, which is closed or disabled. Later affected dishes may be missing from this alert. The pass’s Fire sends side dishes to {station}.",
-    es: "Pedido {orderNumber}: el pase aún tiene pendiente enviar {dishes} a {station}, que está cerrada o deshabilitada. Puede haber más platos afectados que no aparezcan en esta alerta. La acción «Marchar» del pase envía las guarniciones a {station}.",
+    en: "Order {orderNumber}: the pass is still waiting to send {dishes} to {station}, which is closed. Later affected dishes may be missing from this alert. The pass’s Fire sends side dishes to {station}.",
+    es: "Pedido {orderNumber}: el pase aún tiene pendiente enviar {dishes} a {station}, que está cerrada. Puede haber más platos afectados que no aparezcan en esta alerta. La acción «Marchar» del pase envía las guarniciones a {station}.",
     "eu-ES":
-      "{orderNumber}. eskaera. Pasea oraindik zain dago plater hauek itxita edo desaktibatuta dagoen «{station}» partidara bidaltzeko: {dishes}. Baliteke ondorengo plater batzuk abisu honetan ez agertzea. Pasean prestatzen hasteko agintzean, osagarriak «{station}» partidara bidaltzen dira.",
+      "{orderNumber}. eskaera. Pasea oraindik zain dago plater hauek itxita dagoen «{station}» partidara bidaltzeko: {dishes}. Baliteke ondorengo plater batzuk abisu honetan ez agertzea. Pasean prestatzen hasteko agintzean, osagarriak «{station}» partidara bidaltzen dira.",
     "gl-ES":
-      "Pedido {orderNumber}: o pase aínda ten que enviar {dishes} a {station}, que está pechada ou desactivada. Pode haber máis pratos afectados que non figuren neste aviso. No pase, «Envía agora» envía as gornicións a {station}.",
+      "Pedido {orderNumber}: o pase aínda ten que enviar {dishes} a {station}, que está pechada. Pode haber máis pratos afectados que non figuren neste aviso. No pase, «Envía agora» envía as gornicións a {station}.",
     "ca-ES":
-      "Comanda {orderNumber}: el passe encara ha d’enviar {dishes} a {station}, que està tancada o desactivada. Pot haver-hi més plats afectats que no apareguin en aquest avís. Al passe, «Envia ara» envia les guarnicions a {station}.",
+      "Comanda {orderNumber}: el passe encara ha d’enviar {dishes} a {station}, que està tancada. Pot haver-hi més plats afectats que no apareguin en aquest avís. Al passe, «Envia ara» envia les guarnicions a {station}.",
     "ca-ES-valencia":
-      "Comanda {orderNumber}: el passe encara ha d’enviar {dishes} a {station}, que està tancada o desactivada. Pot haver-hi més plats afectats que no apareguen en este avís. Al passe, «Envia ara» envia les guarnicions a {station}.",
+      "Comanda {orderNumber}: el passe encara ha d’enviar {dishes} a {station}, que està tancada. Pot haver-hi més plats afectats que no apareguen en este avís. Al passe, «Envia ara» envia les guarnicions a {station}.",
   },
   "agent.silent": {
     en: "Print agent “{agent}” has gone quiet — it has not checked in for several minutes. Printing may be affected.",

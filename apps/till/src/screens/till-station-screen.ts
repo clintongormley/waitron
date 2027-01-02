@@ -67,7 +67,6 @@ import {
   renderStationStatus,
   renderStationUnavailable,
   type StationBoardHost,
-  worked,
 } from "./till-station-board.js";
 import { tillStationScreenStyles } from "./till-station-screen-styles.js";
 
@@ -462,16 +461,12 @@ export class TillStationScreen extends LitElement {
     // A refused bump also reloads the board. Keep the error until the stations change.
     const ids = (list: readonly { id: string }[]) => list.map((station) => station.id).join("\n");
     if (ids(stations) !== ids(this.deviceStations)) this.bumpErrorCode = undefined;
-    this.#forgetUnlisted(stations.flatMap((station) => (worked(station) ? station.notices : [])));
-    this.deviceStations = stations.map((station) =>
-      worked(station)
-        ? {
-            ...station,
-            printersDown: station.printersDown ?? [],
-            notices: this.#unacknowledged(station.notices),
-          }
-        : station,
-    );
+    this.#forgetUnlisted(stations.flatMap((station) => station.notices));
+    this.deviceStations = stations.map((station) => ({
+      ...station,
+      printersDown: station.printersDown ?? [],
+      notices: this.#unacknowledged(station.notices),
+    }));
     this.#readSucceeded(request);
     if (answer.canControl !== undefined) {
       this.#canControl = answer.canControl;
@@ -673,9 +668,10 @@ export class TillStationScreen extends LitElement {
     }
     this.#acknowledged.add(noticeId);
     this.notices = this.notices.filter((notice) => notice.id !== noticeId);
-    this.deviceStations = this.deviceStations.map((station) =>
-      worked(station) ? { ...station, notices: this.#unacknowledged(station.notices) } : station,
-    );
+    this.deviceStations = this.deviceStations.map((station) => ({
+      ...station,
+      notices: this.#unacknowledged(station.notices),
+    }));
     if (this.deviceMode) this.#publishDeviceStation();
   }
 

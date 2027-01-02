@@ -166,7 +166,6 @@ const burgerFallback = () => ({
       zoneName: expect.any(String),
       from: { kind: "station", stationId: grill },
       to: { kind: "station", stationId: bar },
-      toNoReplacement: false,
     })),
   ),
 });

@@ -435,7 +435,6 @@ it("a real pointer drop previews a product's station change before moving it", a
         zoneName: "Patio",
         from: { kind: "station", stationId: "bar" },
         to: { kind: "station", stationId: "kitchen" },
-        toNoReplacement: false,
       },
     ],
     stations: [
@@ -579,7 +578,6 @@ it("previews a mixed drop in Food before moving the selected group", async () =>
     zoneName: "Patio",
     from: { kind: "station", stationId: "bar" },
     to: { kind: "station", stationId: "kitchen" },
-    toNoReplacement: false,
   } as const;
   resolvePreview({
     zoneCount: 2,
@@ -6196,7 +6194,6 @@ it("previews the current folder move, ignores replaced reads and waits before co
     zoneName: "Patio",
     from: { kind: "station", stationId: "bar" },
     to: { kind: "station", stationId: "kitchen" },
-    toNoReplacement: false,
   } as const;
   reads[1]!({
     zoneCount: 2,
@@ -6336,7 +6333,6 @@ it("shows grey shapes while a destination's preview loads, never the previous de
     zoneName: null,
     from: null,
     to: { kind: "station" as const, stationId: "kitchen" },
-    toNoReplacement: false,
   };
   vi.mocked(el.api.previewProductItemsRouting)
     .mockResolvedValueOnce({
@@ -6371,7 +6367,6 @@ it("keeps the preview and Move when the same destination is picked again", async
         zoneName: null,
         from: null,
         to: { kind: "station", stationId: "kitchen" },
-        toNoReplacement: false,
       },
     ],
     stations: [{ id: "kitchen", name: "Kitchen" }],
@@ -6467,7 +6462,6 @@ it("retries a failed folder preview without saving and lets a refused destinatio
         zoneName: null,
         from: null,
         to: { kind: "station", stationId: "kitchen" },
-        toNoReplacement: false,
       },
     ],
     stations: [{ id: "kitchen", name: "Kitchen" }],

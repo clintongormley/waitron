@@ -1108,17 +1108,12 @@ describe("the alerts at phone width", () => {
 
   it("gives an alert's words the whole row in normal weight, without breaking a word", async () => {
     setLocale("ca-ES");
-    const { shown } = await mountPhone([
-      {
-        ...open,
-        code: "route.released_at_closed_station",
-        params: { orderNumber: 42, dishes: "Chips", station: "Upstairs bar" },
-        area: "kitchen",
-      },
-    ]);
+    const code = "route.released_at_closed_station";
+    const params = { orderNumber: 42, dishes: "Chips", station: "Upstairs bar" };
+    const { shown } = await mountPhone([{ ...open, code, params, area: "kitchen" }]);
     const row = shown[0]!;
     const words = rowPart(row, "words");
-    expect(words.textContent).toContain("desactivada.");
+    expect(words.textContent).toContain(alertMessage(code, params, "ca-ES"));
     expect(brokenWords(words)).toEqual([]);
     const top = phonePart(row, "phone-row-top");
     const rowBox = row.getBoundingClientRect();

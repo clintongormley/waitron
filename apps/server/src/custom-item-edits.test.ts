@@ -545,7 +545,6 @@ describe("the kitchen checks and a custom line", () => {
     );
     const [stored] = await linesOf(v, id);
     await deactivatePastry(v);
-    await switchOffDefault(v);
     const hiddenProducts = () =>
       v.venue.db.all<{ key: string }>(
         sql`select custom_item_key as key from products where custom_item_key is not null`,
@@ -587,7 +586,6 @@ describe("the kitchen checks and a custom line", () => {
     const id = await park(v, [custom("Stored at Pastry", "5.00", { makeAt: v.stationId })]);
     const [stored] = await linesOf(v, id);
     await deactivatePastry(v);
-    await switchOffDefault(v);
 
     for (const [line, expected] of [
       [resent(stored!, { makeAt: v.stationId }), true],
@@ -604,7 +602,6 @@ describe("the kitchen checks and a custom line", () => {
     const v = await counterVenue();
     const other = await inTx(v.venue, (tx) => createStation(tx, { name: "Terrace bar" }));
     await deactivatePastry(v);
-    await switchOffDefault(v);
     const productRows = () =>
       v.venue.db.all<{ id: string }>(sql`select id from products order by id`);
     const before = productRows();
@@ -628,7 +625,6 @@ describe("the kitchen checks and a custom line", () => {
   it("checks a custom dish switched to takeaway before asking for its rate", async () => {
     const v = await counterVenue();
     await deactivatePastry(v);
-    await switchOffDefault(v);
     const basket = {
       zoneId: v.zoneId,
       dining: "takeaway",
@@ -697,7 +693,7 @@ describe("the kitchen checks and a custom line", () => {
         id,
       );
       expect(sale.status, JSON.stringify(sale.json)).toBe(200);
-      expect(sale.json.needsPreparation).toBe(how === "off");
+      expect(sale.json.needsPreparation).toBe(false);
     });
   }
 });

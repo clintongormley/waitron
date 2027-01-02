@@ -20,7 +20,11 @@ import type {
   StationQueueGroup,
   TillApi,
 } from "../api/client.js";
-import type { DevicePassBoard, DeviceStationScreen, Station } from "../api/kitchen-api.js";
+import type {
+  DevicePassBoard,
+  DeviceWorkedStation as DeviceStation,
+  Station,
+} from "../api/kitchen-api.js";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { emptiedScreenGuidance, lostSlotLine } from "../kitchen-screen-notice.js";
 import type { ColumnState } from "../state/kitchen-columns.js";
@@ -32,15 +36,7 @@ import {
 import type { MergedQueueGroup } from "../widgets/station-queue.js";
 import { kitchenCards, thousandthsToMake } from "../state/kitchen-cards.js";
 import { stationWorkLabel } from "../widgets/dish-format.js";
-import {
-  stationSummary,
-  stationTabs,
-  type StationTab,
-  type TabStation,
-} from "../widgets/station-tabs.js";
-
-type DeviceStation = DeviceStationScreen["stations"][number];
-type WorkedStation = TabStation;
+import { stationSummary, stationTabs, type StationTab } from "../widgets/station-tabs.js";
 
 export interface StationBoardHost {
   textScale?: number;
@@ -55,9 +51,7 @@ export type ChipError = string | { id: string; open: boolean; panel: TemplateRes
 
 export function currentChipError(error: ChipError | undefined, stations: DeviceStation[]) {
   if (!error || typeof error === "string") return error;
-  return stations.some(
-    (station) => station.id === error.id && worked(station) && station.today.open === error.open,
-  )
+  return stations.some((station) => station.id === error.id && station.today.open === error.open)
     ? error
     : undefined;
 }
@@ -120,12 +114,8 @@ export function renderStationPicker(view: {
     )}`;
 }
 
-export const worked = (station: DeviceStation): station is WorkedStation =>
-  station.available || station.switchedOff;
-
-const drawsQueue = (station: DeviceStation): station is WorkedStation =>
-  station.available ||
-  (worked(station) && (station.queue.length > 0 || station.notices.length > 0));
+const drawsQueue = (station: DeviceStation) =>
+  station.available || station.queue.length > 0 || station.notices.length > 0;
 
 function relatedGroups(groups: StationQueueGroup[], host: StationBoardHost): StationQueueGroup[] {
   const watched = host.relatedStations;
@@ -142,7 +132,7 @@ function relatedGroups(groups: StationQueueGroup[], host: StationBoardHost): Sta
   );
 }
 
-function selectedStation(stations: WorkedStation[], selected?: string): WorkedStation | undefined {
+function selectedStation(stations: DeviceStation[], selected?: string): DeviceStation | undefined {
   return stations.find(({ id }) => id === selected) ?? stations[0];
 }
 
@@ -203,7 +193,7 @@ export function renderStationDevice(view: {
     choices &&
     new Map(
       choices.flatMap(({ station, role }) =>
-        worked(station) && (role === "watch" || (acrossTabs && role === "control"))
+        role === "watch" || (acrossTabs && role === "control")
           ? [[station.id, station.colour]]
           : [],
       ),
@@ -301,7 +291,7 @@ function renderDeviceStationBoards(
 
 function tabbedBody(
   stations: DeviceStation[],
-  drawn: WorkedStation[],
+  drawn: DeviceStation[],
   host: DeviceBoardHost,
   status: TemplateResult,
   tab: StationTab,
@@ -325,13 +315,13 @@ function tabbedBody(
   return showTabs ? stationTabs(drawn, tab, queue, select) : queue;
 }
 
-const mergedName = (stations: WorkedStation[]) =>
+const mergedName = (stations: DeviceStation[]) =>
   conjunctionList(
     stations.map((station) => station.name),
     currentLocale(),
   );
 
-const stationNames = (stations: WorkedStation[]) =>
+const stationNames = (stations: DeviceStation[]) =>
   new Map(stations.map((station) => [station.id, station.name]));
 
 function stationWarnings(stations: DeviceStation[]): TemplateResult[] {
@@ -349,9 +339,7 @@ function mergedBody(
   status: TemplateResult,
   externalHeader: boolean,
 ): TemplateResult {
-  const available = stations.filter(
-    (station): station is WorkedStation & { available: true } => station.available,
-  );
+  const available = stations.filter((station) => station.available);
   const drawn = stations.filter(drawsQueue);
   // A stable sort, so two orders queued at the same moment keep their stations' order.
   const queue: MergedQueueGroup[] = drawn
@@ -394,7 +382,7 @@ function mergedBody(
 /** The station's state today, and closing or reopening it for today. */
 function stationToday(
   host: DeviceBoardHost,
-  station: WorkedStation,
+  station: DeviceStation,
   slot?: "lead" | "station-action" | "chip",
   nameAction = false,
 ): TemplateResult {
@@ -472,7 +460,7 @@ export function renderStationQueue(
 }
 
 /** A station's name and today's control, for its board's header row. */
-function named(host: DeviceBoardHost, station: WorkedStation): TemplateResult {
+function named(host: DeviceBoardHost, station: DeviceStation): TemplateResult {
   return html`<h2 class="station-name" slot="lead">${station.name}</h2>
     ${stationToday(host, station, "lead")}`;
 }

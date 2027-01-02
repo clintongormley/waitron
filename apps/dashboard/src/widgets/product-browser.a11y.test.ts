@@ -136,7 +136,6 @@ describe.each(["light", "dark"] as const)("menu browser (%s)", (theme) => {
                   zoneName: null,
                   from: { kind: "station", stationId: "bar" },
                   to: { kind: "no_preparation" },
-                  toNoReplacement: false,
                 },
               ],
               stations: [{ id: "bar", name: "Bar" }],

@@ -2,17 +2,11 @@ import { tabEdges, tabMarkStyles } from "@waitron/ui/src/tab-marks.js";
 import { thousandthsToDecimal } from "@waitron/shared";
 import type { TabItem } from "@waitron/ui";
 import { css, html, nothing, type TemplateResult } from "lit";
-import type { StationQueueGroup } from "../api/client.js";
-import type { DeviceStationScreen } from "../api/kitchen-api.js";
+import type { DeviceWorkedStation } from "../api/kitchen-api.js";
 import { fill, t } from "../i18n/t.js";
 import { kitchenCards, stationWarning, thousandthsToMake } from "../state/kitchen-cards.js";
 import { quantityText, stationWorkLabel } from "./dish-format.js";
 import { ageAccentClasses, forgottenFlashStyles } from "./kitchen-board-parts.js";
-
-export type TabStation = Extract<
-  DeviceStationScreen["stations"][number],
-  { queue: StationQueueGroup[] }
->;
 
 export const stationTabsStyles = css`
   .station-tabs {
@@ -31,12 +25,12 @@ export const stationTabsStyles = css`
 `;
 
 export interface StationTab {
-  station: TabStation;
+  station: DeviceWorkedStation;
   now: number;
   externalHeader: boolean;
 }
 
-export function stationSummary(station: TabStation, cards = kitchenCards(station.queue)) {
+export function stationSummary(station: DeviceWorkedStation, cards = kitchenCards(station.queue)) {
   const toMake = thousandthsToMake(cards);
   return {
     count: quantityText(thousandthsToDecimal(toMake)),
@@ -47,7 +41,7 @@ export function stationSummary(station: TabStation, cards = kitchenCards(station
 }
 
 export function stationTabs(
-  stations: TabStation[],
+  stations: DeviceWorkedStation[],
   tab: StationTab,
   queue: TemplateResult,
   select: (id: string) => void,

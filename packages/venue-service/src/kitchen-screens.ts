@@ -222,18 +222,17 @@ export async function addProfileKitchenScreen(
 interface Place {
   readonly id: string;
   readonly name: string;
-  readonly active: boolean;
 }
 
 async function placesHere(tx: Transaction): Promise<{ stations: Place[]; zones: Place[] }> {
   const stations = await tx
-    .select({ id: kitchenStations.id, name: kitchenStations.name, active: kitchenStations.active })
+    .select({ id: kitchenStations.id, name: kitchenStations.name })
     .from(kitchenStations)
     .where(eq(kitchenStations.active, true))
     .orderBy(asc(kitchenStations.name), asc(kitchenStations.id));
   stations.sort((a, b) => compareStationNames(a.name, b.name) || a.id.localeCompare(b.id));
   const zones = await tx
-    .select({ id: floorZones.id, name: floorZones.name, active: floorZones.active })
+    .select({ id: floorZones.id, name: floorZones.name })
     .from(floorZones)
     .where(eq(floorZones.active, true))
     .then((rows) => rows.sort(compareNamedLabels));
@@ -276,12 +275,7 @@ async function resolveDevices(
   const slotsOf = (places: readonly Place[], ids: readonly string[] | null): ScreenSlot[] =>
     places
       .filter((place) => ids === null || ids.includes(place.id))
-      .map((place) => ({
-        id: place.id,
-        name: place.name,
-        available: place.active,
-        switchedOff: !place.active,
-      }));
+      .map((place) => ({ ...place, available: true }));
   return new Map(
     targets.map((device) => {
       const offered = offeredByProfile.get(device.profileId) ?? {};

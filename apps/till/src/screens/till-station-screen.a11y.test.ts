@@ -426,6 +426,22 @@ describe.each(["light", "dark"] as const)(
   },
 );
 
+const today = (why: "open" | "switched_off") => ({
+  open: why === "open",
+  isDefault: false,
+  sendsTo: null,
+  why,
+});
+const emptyStation = (id: string, name: string) => ({
+  id,
+  name,
+  available: false,
+  today: today("switched_off"),
+  queue: [],
+  notices: [],
+  printersDown: [],
+});
+
 describe.each(["light", "dark"] as const)(
   "till-station-screen device mode station tabs a11y (%s theme)",
   (theme) => {
@@ -449,7 +465,7 @@ describe.each(["light", "dark"] as const)(
                 { printerId: "p-1", printerName: "Epson", since: "2026-08-17T18:14:00Z" },
               ],
             },
-            { id: "st-deli", name: "Deli", available: false },
+            emptyStation("st-deli", "Deli"),
             {
               id: "st-2",
               name: "Bar",
@@ -484,12 +500,6 @@ describe.each(["light", "dark"] as const)(
     });
 
     it("has no violations with a station switched off on its own page still holding its dishes", async () => {
-      const today = (why: "open" | "switched_off") => ({
-        open: why === "open",
-        isDefault: false,
-        sendsTo: null,
-        why,
-      });
       const api = deviceStubApi({
         getDeviceStationScreen: vi.fn().mockResolvedValue({
           stations: [
@@ -506,7 +516,6 @@ describe.each(["light", "dark"] as const)(
               id: "st-deli",
               name: "Deli",
               available: false,
-              switchedOff: true,
               today: today("switched_off"),
               queue: groups,
               notices,
@@ -535,10 +544,7 @@ describe.each(["light", "dark"] as const)(
     it("has no violations with no station left available", async () => {
       const api = deviceStubApi({
         getDeviceStationScreen: vi.fn().mockResolvedValue({
-          stations: [
-            { id: "st-deli", name: "Deli", available: false },
-            { id: "st-2", name: "Bar", available: false },
-          ],
+          stations: [emptyStation("st-deli", "Deli"), emptyStation("st-2", "Bar")],
         }),
       });
       const { el, host } = await mountWidget<TillStationScreen>(
@@ -576,7 +582,7 @@ describe.each(["light", "dark"] as const)(
                 { printerId: "p-1", printerName: "Epson", since: "2026-08-17T18:14:00Z" },
               ],
             },
-            { id: "st-deli", name: "Deli", available: false },
+            emptyStation("st-deli", "Deli"),
             {
               id: "st-2",
               name: "Bar",

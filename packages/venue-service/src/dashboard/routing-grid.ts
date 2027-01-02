@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing, type TemplateResult } from "lit";
+import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { ref } from "lit/directives/ref.js";
@@ -17,7 +17,6 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
 import {
   cellKey,
-  followFallbacks,
   rowKey,
   targetKey,
   zoneKey,
@@ -29,7 +28,6 @@ import {
   type GridRow,
   type RouteTarget,
   type RoutingRow,
-  type RoutingRules,
   type RoutingSelectionRules,
   type RoutingView,
   type SelectedCell,
@@ -467,7 +465,6 @@ export class RoutingGrid extends LitElement {
   readonly #fade = new OverflowFade(this);
   #lookups: RoutingLookups | null = null;
   #rules: RoutingSelectionRules | null = null;
-  #fallbackRules: RoutingRules | null = null;
   #cells: ReadonlyMap<string, RoutingModelCell> = new Map();
   #products = new Map<string, GridProduct>();
   #categories = new Map<string, GridCategory>();
@@ -496,7 +493,6 @@ export class RoutingGrid extends LitElement {
     const model = this.model;
     const lookups = (this.#lookups = routingLookups(model));
     this.#rules = lookups.rules;
-    this.#fallbackRules = null;
     this.#cells = lookups.cells;
     this.#products = new Map(model.products.map((product) => [product.id, product]));
     this.#categories = new Map(model.categories.map((category) => [category.id, category]));
@@ -568,9 +564,7 @@ export class RoutingGrid extends LitElement {
   #targetText(target: RouteTarget | null): string {
     if (target === null) return t("routing.no_station");
     if (target.kind === "no_preparation") return t("prep.no_preparation");
-    const station = this.#station(target.stationId);
-    const name = station?.name ?? target.stationId;
-    return station?.active === false ? format("routing.disabled_station", { station: name }) : name;
+    return this.#station(target.stationId)?.name ?? target.stationId;
   }
 
   #categoryOf(row: RoutingRow): string | null {
@@ -588,33 +582,6 @@ export class RoutingGrid extends LitElement {
       before: format("routing.cell_before", { row, zone }),
       after: format("routing.cell_after", { state }),
     };
-  }
-
-  #disabledStationId(target: RouteTarget | null): string | undefined {
-    return target?.kind === "station" && this.#station(target.stationId)?.active !== true
-      ? target.stationId
-      : undefined;
-  }
-
-  #replacementFor(stationId: string): RouteTarget | null {
-    this.#fallbackRules ??= {
-      ...this.#rules!,
-      timing: new Map(this.model!.stationTimes.map((times) => [times.stationId, { today: null }])),
-    };
-    const { stationId: receiver } = followFallbacks(this.#fallbackRules, stationId, null);
-    return receiver === null ? null : { kind: "station", stationId: receiver };
-  }
-
-  #disabledNotice(stationId: string): string {
-    const disabled = format("routing.disabled_target", {
-      station: this.#station(stationId)?.name ?? stationId,
-    });
-    const replacement = this.#replacementFor(stationId);
-    const outcome =
-      replacement === null
-        ? t("prep.no_replacement_ask")
-        : format("prep.work_goes_to", { station: this.#targetText(replacement) });
-    return `${disabled} ${outcome}`;
   }
 
   #rowName(entry: GridRow): string {
@@ -660,7 +627,6 @@ export class RoutingGrid extends LitElement {
       : html`<span class="cell-error" data-test="cell-error">${message}</span>`;
   }
 
-  /** `notes` are drawn inside the link, so the whole cell stays the target and they join its name. */
   #link(
     address: CellAddress,
     spoken: Spoken,
@@ -668,9 +634,8 @@ export class RoutingGrid extends LitElement {
     style: CellStyle,
     station: string,
     lines: readonly PeriodLineText[],
-    notes: readonly (TemplateResult | null)[] = [],
   ) {
-    const shownNotes = notes.filter((note) => note !== null);
+    const error = this.#error(address);
     const blank = style === "blank";
     const look = {
       set: "",
@@ -697,7 +662,7 @@ export class RoutingGrid extends LitElement {
               : html`<span class="warning" data-test="period-flag">${line.flagText}</span>`
           }`;
       })}
-      ${shownNotes.length === 0 ? nothing : html`<span class="notes">${shownNotes}</span>`}
+      ${error === null ? nothing : html`<span class="notes">${error}</span>`}
     `;
     return itemEditLink({
       test: "routing-cell",
@@ -726,12 +691,6 @@ export class RoutingGrid extends LitElement {
     const shown = waiting === undefined ? (own?.target ?? null) : waiting.target;
     const periodLines = this.#periodLines(entry.row, zone.id, waiting, selected);
     const period = this.period;
-    // An inherited cell's period lines are the deciding cell's, not this cell's to warn about.
-    const setHere =
-      period === null || periodLines.inherited
-        ? shown
-        : stationDuring(periodLines.lines, period, shown);
-    const disabled = this.#disabledStationId(setHere);
     const target =
       period === null
         ? (shown ?? inherited)
@@ -763,14 +722,7 @@ export class RoutingGrid extends LitElement {
             : period !== null && targetKey(target) !== targetKey(every)
               ? "differs"
               : "blank";
-    const content = this.#link(address, spoken, shown, style, text, lines, [
-      this.#error(address),
-      disabled === undefined
-        ? null
-        : html`<span class="warning" data-test="disabled-target"
-            >${this.#disabledNotice(disabled)}</span
-          >`,
-    ]);
+    const content = this.#link(address, spoken, shown, style, text, lines);
     return { saved, colour: this.#colourOf(target), content };
   }
 
@@ -803,7 +755,6 @@ export class RoutingGrid extends LitElement {
           "set",
           this.#targetText(target),
           [],
-          [this.#error(address)],
         ),
       };
     }
@@ -902,22 +853,10 @@ export class RoutingGrid extends LitElement {
         ? this.#cells.get(cellKey(selected.decidedBy.address))
         : undefined;
     const target = own?.target ?? selected.target;
-    const disabled = this.#disabledStationId(target);
-    const disabledFallback = this.#disabledStationId(selected.target);
-    const receiver =
-      disabledFallback === undefined ? selected.target : this.#replacementFor(disabledFallback);
     const fallback =
-      receiver === null
+      selected.target === null
         ? { station: null }
-        : {
-            station: this.#targetText(receiver),
-            reason:
-              disabledFallback === undefined
-                ? this.#source(address, selected)
-                : format("routing.editor_reason_disabled", {
-                    station: this.#station(disabledFallback)?.name ?? disabledFallback,
-                  }),
-          };
+        : { station: this.#targetText(selected.target), reason: this.#source(address, selected) };
 
     return {
       address,
@@ -930,7 +869,6 @@ export class RoutingGrid extends LitElement {
       periods: own === undefined ? (deciding?.periods ?? []) : own.periods,
       inherited: own === undefined,
       fallback,
-      ...(disabled === undefined ? {} : { disabledNotice: this.#disabledNotice(disabled) }),
     };
   }
 

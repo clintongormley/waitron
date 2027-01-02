@@ -41,11 +41,7 @@ export function mountDeviceStationReads(app: Hono, deps: DeviceApiDeps, log: Log
           ).map(({ id, colour }) => [id, colour]),
         );
         const shown = [];
-        for (const { id, name, available, switchedOff } of slots) {
-          if (!available && !switchedOff) {
-            shown.push({ id, name, available, switchedOff });
-            continue;
-          }
+        for (const { id, name, available } of slots) {
           const state = states.get(id);
           if (state === undefined) throw new AppError("station.not_found", { stationId: id });
           const destination = state.sendsTo === null ? undefined : states.get(state.sendsTo);
@@ -54,7 +50,6 @@ export function mountDeviceStationReads(app: Hono, deps: DeviceApiDeps, log: Log
             name,
             colour: colours.get(id)!,
             available,
-            ...(available ? {} : { switchedOff }),
             today: {
               open: state.open,
               isDefault: state.isDefault,
@@ -89,9 +84,7 @@ export function mountDeviceStationReads(app: Hono, deps: DeviceApiDeps, log: Log
       return c.json(
         await deps.db.withWriteLock(async () => {
           const screen = await stationScreenOf(deps.db, c, device);
-          const stations = screen.stations.filter(
-            ({ id, available, switchedOff }) => (available || switchedOff) && requested.has(id),
-          );
+          const stations = screen.stations.filter(({ id }) => requested.has(id));
           const board = await readScopedPassBoard(
             deps.db,
             { stationIds: stations.map(({ id }) => id), zoneIds: null },

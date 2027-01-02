@@ -326,7 +326,6 @@ export class TillStationToday extends LitElement {
   }
   #line(): string {
     const s = this.station!;
-    if (!s.active) return t("station_today.switched_off");
     if (s.isDefault) return t("station_today.default");
     if (s.open) return t("station_today.open");
     const destination = this.stations.find((d) => d.id === s.sendsTo)?.name;
@@ -364,8 +363,8 @@ export class TillStationToday extends LitElement {
   }
   override render() {
     const station = this.station;
-    if (!station) return nothing;
-    const canChange = station.active && !station.isDefault;
+    if (!station?.active) return nothing;
+    const canChange = !station.isDefault;
     const action = this.nameAction
       ? t(station.open ? "station_today.dialog_heading" : "station_today.open_named").replace(
           "{station}",
