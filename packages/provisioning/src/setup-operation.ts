@@ -83,7 +83,7 @@ function parseState(raw: string): SetupOperationState | null {
 export function createSetupOperationStore(
   stateDir: string,
   options: { coordinator?: FirstSetupCoordinator; guard?: () => Promise<void> } = {},
-): SetupOperationStore & { dropLeftoverRestore(): Promise<boolean> } {
+): SetupOperationStore & { dropRestoreOrJoinAtFirstStep(): Promise<boolean> } {
   const statePath = join(stateDir, SETUP_OPERATION_FILE);
   let active = false;
 
@@ -102,9 +102,10 @@ export function createSetupOperationStore(
     read,
     /** Only for a start that holds the venue folder and has run any saved restore: nothing else can
      * finish this one. A `provision` stays, as it saves the venue before it leaves `started`. */
-    async dropLeftoverRestore() {
+    async dropRestoreOrJoinAtFirstStep() {
       const left = await read().catch(() => null);
-      if (left?.kind !== "restore" || left.phase !== "started") return false;
+      if ((left?.kind !== "restore" && left?.kind !== "adopt") || left.phase !== "started")
+        return false;
       await unlink(statePath);
       return true;
     },

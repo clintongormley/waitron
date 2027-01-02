@@ -884,7 +884,7 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
 
 ### Replication, failover and the cloud
 
-- **A2817. Simpler adding and removing of a spare box, and nine faults (owner, 2027-01-02).** A power cut can block a box for good; pressing Join again is refused; the new box joins only while its page is
+- **A2817. Simpler adding and removing of a spare box (owner, 2027-01-02).** Pressing Join again is refused; the new box joins only while its page is
   open; Remove takes two presses. See the [design](superpowers/specs/2027-01-02-a2817-simpler-spare-box-design.md).
 
 - **A2581. Keep the Cloud connection when you go live.** Built on the box. Before Waitron Cloud
