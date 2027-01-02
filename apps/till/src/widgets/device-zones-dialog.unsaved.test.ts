@@ -128,7 +128,7 @@ it.each(["navigation", "signout"] as LeaveReason[])(
     expect(app.writes).toBe(0);
   },
 );
-it("a saved snapshot retires its warning before a refresh can fail", async () => {
+it("a saved choice clears the unsaved changes warning", async () => {
   const { app, form } = await mount();
   expect(app.leave.coordinator.isDirty()).toBe(true);
   form.acceptSaved({

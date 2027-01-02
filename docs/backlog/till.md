@@ -1178,7 +1178,7 @@ Update, 20 December 2026 (A2084). Tables opens All zones. Choose zones is under 
 
 The last valid save wins, even if a zone was renamed while Choose zones was open. The box
 checks the current profile and its permitted zones. If a card payment blocks the save, you see
-the card payment message. The till waits for outstanding work to finish before applying a saved choice.
+the card payment message. The till waits for outstanding work to finish before changing the zones on screen.
 
 Within a service-period occurrence, each device and zone remembers its last selected menu across
 operators and restarts. Lunch → Drinks stays on Drinks until the next occurrence, including a

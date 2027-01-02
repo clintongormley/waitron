@@ -336,6 +336,7 @@ describe("the device's zone preferences", () => {
             profile: [409, "device_zones.changed"],
           }[change];
           expect(response).toMatchObject({ status, json: { error: { code } } });
+          if (change === "scope") expect(response.json.error.params.field).toBe("selectedZoneIds");
         }
         expect(await count(f)).toBe(change === "selection" ? 1 : 0);
         expect(await suite.db.select().from(payments)).toEqual(paymentsBefore);

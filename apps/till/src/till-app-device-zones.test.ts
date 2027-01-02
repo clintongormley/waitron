@@ -427,6 +427,7 @@ describe("live device zones", () => {
       ? refusedSave(409, "device.payment_in_progress", {})
       : vi.fn().mockResolvedValue(selection(["bar"], "bar"));
     const { el } = await mount(selection(["bar", "shop"], "bar"), { setDeviceZones });
+    counter(el)!.store.addProduct(counter(el)!.products[0]!, "1");
     const dialog = await openZones(el);
     await userEvent.click(
       dialog.shadowRoot!.querySelector<HTMLInputElement>('input[name="shown-zone"][value="shop"]')!,
