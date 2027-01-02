@@ -300,13 +300,11 @@ describe("till-app: Pay's Invoice printer row", () => {
 
   it("accepts a sticker for this invoice alone when the profile cannot set a receipt printer", async () => {
     const { el, api } = await openPayWithPortable({
-      getTill: vi
-        .fn()
-        .mockResolvedValue({
-          ...orderTakingTill,
-          fullInvoices: true,
-          capabilities: ["take-orders", "take-cash"],
-        }),
+      getTill: vi.fn().mockResolvedValue({
+        ...orderTakingTill,
+        fullInvoices: true,
+        capabilities: ["take-orders", "take-cash"],
+      }),
     });
     await tapPortable(el);
     expect(deliveriesSent(api)).toEqual([{ medium: "receipt", printerId: PRINTER_ID }]);
@@ -315,6 +313,7 @@ describe("till-app: Pay's Invoice printer row", () => {
       t("equipment.scan_not_available"),
     );
   });
+
   it("moves this invoice to a printer whose NFC sticker is tapped, then picks the sticker up", async () => {
     const { el, api } = await openPayWithPortable();
     await tapPortable(el);
