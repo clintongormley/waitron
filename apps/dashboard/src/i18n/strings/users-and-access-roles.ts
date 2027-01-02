@@ -1,4 +1,4 @@
-import { NO_ACCESS_ROLE_NAMES } from "@waitron/shared";
+import { PERMISSION_LABELS, NO_ACCESS_ROLE_NAMES } from "@waitron/shared";
 import type { StringKey } from "../strings.js";
 
 export const catalanUsersAndAccessRoles = {
@@ -27,95 +27,65 @@ export const catalanUsersAndAccessRoles = {
   "access_roles.limited":
     "Només pots canviar o copiar un rol si tens tots els permisos que concedeix.",
   "access_roles.actions": "Accions del rol",
-  "permission.payments.providers.manage": "Gestiona els proveïdors de pagament",
+  ...PERMISSION_LABELS["ca-ES"],
   "permission.payments.providers.manage.help":
     "Activa o desactiva un proveïdor de pagaments amb targeta a Mòduls. Per obrir Mòduls també et cal el permís «Gestiona els dispositius i les impressores», que permet connectar i desconnectar els proveïdors.",
-  "permission.payment.take": "Cobra pagaments",
   "permission.payment.take.help":
     "Accepta pagaments i retorna’ls a la targeta, cobra els comptes a la caixa, reobre un compte imprès o pagat, o tanca un compte per cobrar-lo més tard. El dispositiu també ha de permetre el mètode de pagament.",
-  "permission.sale.void": "Anul·la vendes",
   "permission.sale.void.help":
     "Anul·la una venda registrada o fes servir «Tanca sense cobrar» en un compte: registra el que s’ha servit com a sense pagar o cancel·la el compte si no s’hi ha servit res. Si això corregeix o abona un rebut o una factura impresos, cal el permís «Emet rebuts i factures rectificatius». Altres membres del personal et poden demanar que ho aprovis amb el PIN.",
-  "permission.sale.refund": "Fes devolucions en efectiu",
   "permission.sale.refund.help":
     "Efectiu per un pagament amb targeta, devolucions en efectiu d’un pagament cobrat un altre dia i devolucions fetes en un terminal de targetes independent. També cal per registrar una devolució feta fora de Waitron, per retornar el pagament d’una reserva i per consultar o registrar a Comprova els pagaments amb targeta una devolució amb targeta pendent del proveïdor.",
-  "permission.sale.rectify": "Emet rebuts i factures rectificatius",
   "permission.sale.rectify.help":
     "Autoritza a emetre un rebut o una factura rectificatius. En un rebut de caixa, pot caldre aquest permís si el retorn per plats o per cortesia supera l’import que correspon als plats cancel·lats. Si la factura és completa i identifica el client, pot caldre per qualsevol retorn per plats o per cortesia. Retornar el pagament requereix un altre permís.",
-  "permission.order.custom_item": "Afegeix articles personalitzats",
   "permission.order.custom_item.help":
     "Cobra un article que no és a la carta. Introdueix-ne el nom i el preu a la caixa. Si no tens permís, pots demanar a algú que el tingui que hi introdueixi el seu PIN.",
-  "permission.adjustment.apply": "Aplica descomptes",
   "permission.adjustment.apply.help":
     "Aplica descomptes a articles o comptes dins dels límits del motiu seleccionat i del compte. Si els superes, demana el PIN a algú amb el permís «Aprova descomptes».",
-  "permission.adjustment.approve": "Aprova descomptes",
   "permission.adjustment.approve.help":
     "Aplica descomptes més enllà dels límits del motiu o del compte, treu el càrrec d’un plat que la cuina ja ha començat o servit i aprova les dues coses per a altres persones amb el teu PIN. El motiu seleccionat continua determinant quines accions pots fer.",
-  "permission.report.view": "Consulta els informes",
   "permission.report.view.help":
     "Consulta els informes de vendes, ajustos i diferències de pagament després d’un traspàs al tauler. A Comandes i a Cerca un client pots consultar tot l’historial.",
-  "permission.report.export": "Exporta els informes",
   "permission.report.export.help":
     "Descarrega les exportacions per a comptabilitat, les diferències de pagament, les factures i el registre horari de la resta del personal. A Comandes pots enviar factures per correu. Allà i a Cerca un client pots veure les adreces que s’han fet servir. També pots obrir les pàgines de la declaració de l’IVA i d’enviament fiscal.",
-  "permission.fiscal.view": "Consulta els registres fiscals",
   "permission.fiscal.view.help":
     "Consulta les dades del certificat fiscal i els avisos fiscals. Per instal·lar o substituir un certificat et calen els permisos «Gestiona les còpies de seguretat, les actualitzacions i els certificats» i «Canvia la configuració del local».",
-  "permission.invoice.inspect": "Consulta les factures per a Hisenda",
   "permission.invoice.inspect.help":
     "Cerca, obre, descarrega i imprimeix totes les factures emeses pel local, per a Hisenda. Si és l’únic permís que tens, només veuràs Factures i la configuració del teu compte.",
-  "permission.fiscal.remedy": "Corregeix els enviaments fiscals",
   "permission.fiscal.remedy.help":
     "Autoritza les accions correctives de la pàgina d’enviament fiscal. Per obrir-la també et cal el permís «Exporta els informes». També pots acceptar els registres fiscals retornats en un traspàs entre servidors.",
-  "permission.personal_data.export": "Exporta les dades personals",
   "permission.personal_data.export.help":
     "Descarrega una còpia de les dades d’una altra persona del personal des d’Usuaris, o les dades d’un client des de Cerca un client.",
-  "permission.person.manage": "Gestiona les dades del personal",
   "permission.person.manage.help":
     "Edita noms i dades de contacte a Usuaris. Per canviar el PIN, l’accés, les invitacions o l’estat del compte d’una altra persona també et cal el permís «Gestiona els permisos del personal» i tots els permisos que tingui. Per canviar-li el correu també et cal «Canvia el correu electrònic d’altres persones».",
-  "permission.person.admin": "Gestiona els permisos del personal",
   "permission.person.admin.help":
     "Crea i edita rols d’accés. A Usuaris pots assignar-los o retirar-los. Només pots canviar o assignar un rol si tens tots els permisos que concedeix.",
-  "permission.person.email": "Canvia el correu electrònic d’altres persones",
   "permission.person.email.help":
     "Canvia el correu d’una altra persona a Usuaris. Et calen «Gestiona les dades del personal», «Gestiona els permisos del personal» i tots els permisos que tingui la persona. El sistema avisa l’adreça anterior.",
-  "permission.schedule.manage": "Gestiona els torns",
   "permission.schedule.manage.help":
     "Planifica i publica els torns, gestiona els contractes, els perfils de regles, els rols de personal i qui els té, i tramita els canvis de torn i les absències. També pots canviar les dades de planificació del personal a Usuaris. Consulta les hores i els dies de vacances pendents de cada persona.",
-  "permission.workforce.correct": "Corregeix el registre horari",
   "permission.workforce.correct.help":
     "Revisa les incidències d’assistència, proposa canvis o respon-hi i aprova les jornades acabades. Per aprovar les teves hores també et cal el permís «Aprova el teu registre horari».",
-  "permission.staff_pay.manage": "Consulta i canvia els salaris i el cost de personal",
   "permission.staff_pay.manage.help":
     "Consulta i canvia els salaris als contractes. També et cal el permís «Gestiona els torns».",
-  "permission.workforce.self_approve": "Aprova el teu registre horari",
   "permission.workforce.self_approve.help":
     "Aprova les teves jornades acabades i els canvis a les teves hores. També et cal el permís «Corregeix el registre horari».",
-  "permission.menu.manage": "Gestiona les cartes",
   "permission.menu.manage.help":
     "Edita productes, cartes, extres, opcions i imatges dels productes. També pots publicar cartes.",
-  "permission.venue.view": "Consulta la configuració del local",
   "permission.venue.view.help":
     "Consulta la configuració del local, l’ordre dels plats, l’aspecte, els rols de personal i els calendaris del personal. Per canviar cada configuració et cal el permís corresponent.",
-  "permission.venue.configure": "Canvia la configuració del local",
   "permission.venue.configure.help":
     "Canvia la configuració del local, els departaments, els serveis, els plànols, els perfils de dispositiu i l’aspecte. Autoritza que un servei continuï obert o que s’enviïn plats després que s’acabi el servei.",
-  "permission.hardware.manage": "Gestiona els dispositius i les impressores",
   "permission.hardware.manage.help":
     "Dona d’alta dispositius i agents d’impressió. Gestiona impressores i lectors de targetes. Connecta o desconnecta proveïdors de pagaments amb targeta i consulta els mòduls del local a Mòduls.",
-  "permission.purchase.manage": "Gestiona les compres",
   "permission.purchase.manage.help":
     "Registra i revisa les factures dels proveïdors a Compres. Si hi has introduït una factura per error, elimina-la des d’allà.",
-  "permission.adjustment.manage": "Gestiona els descomptes",
   "permission.adjustment.manage.help":
     "Configura els motius de cancel·lació i els motius i límits dels descomptes a Cancel·lacions i descomptes. Aplicar o aprovar descomptes requereix altres permisos.",
-  "permission.booking.manage": "Gestiona les reserves",
   "permission.booking.manage.help":
     "Crea reserves a Reserves i canvia-les allà, a Cerca un client o a Comptes en una caixa. A Comandes pots veure qui va reservar la taula. Acomoda els clients, cancel·la una reserva o marca-la com a completada o com a no presentada. Si marcar-la com a no presentada, cancel·lar-la o retornar-ne el pagament corregeix el pagament de la reserva, cal el permís «Emet rebuts i factures rectificatius».",
-  "permission.system.manage":
-    "Gestiona les còpies de seguretat, les actualitzacions i els certificats",
   "permission.system.manage.help":
     "Gestiona les còpies de seguretat, les actualitzacions, la connexió al núvol i la Wi-Fi del servidor. Descarrega fitxers de recuperació, reinicia el servidor, consulta els diagnòstics, gestiona els informes de problemes i exporta la configuració. Instal·la certificats fiscals (també et cal «Canvia la configuració del local») i torna a provar els enviaments fiscals. Tria quants dies laborables passen abans del tancament mensual de les hores. Per canviar l’hora o el servidor de correu et cal el permís «Gestiona els servidors».",
-  "permission.node.manage": "Gestiona els servidors",
   "permission.node.manage.help":
     "Prepara un servidor de reserva o una rèplica, traspassa el servei, pren el relleu amb un servidor de reserva, o retira, esborra o restableix un servidor. Confirma o corregeix l’hora i canvia el servidor de correu. Per obrir Estat del servidor et cal «Gestiona les còpies de seguretat, les actualitzacions i els certificats». Per obrir Correu electrònic et cal «Gestiona les dades del personal». La secció Servidor de correu també requereix «Gestiona les còpies de seguretat, les actualitzacions i els certificats».",
   "staff.address_unavailable": "Aquesta persona ja no està disponible.",
@@ -226,12 +196,11 @@ export const valencianUsersAndAccessRoles = {
     "Efectiu per un pagament amb targeta, devolucions en efectiu d’un pagament cobrat un altre dia i devolucions fetes en un terminal de targetes independent. També cal per a registrar una devolució feta fora de Waitron, per a retornar el pagament d’una reserva i per a consultar o registrar en Comprova els pagaments amb targeta una devolució amb targeta pendent del proveïdor.",
   "permission.sale.rectify.help":
     "Autoritza a emetre un rebut o una factura rectificatius. En un rebut de caixa, pot caldre este permís si el retorn per plats o per cortesia supera l’import que correspon als plats cancel·lats. Si la factura és completa i identifica el client, pot caldre per qualsevol retorn per plats o per cortesia. Retornar el pagament requerix un altre permís.",
-  "permission.order.custom_item": "Afig articles personalitzats",
+  ...PERMISSION_LABELS["ca-ES-valencia"],
   "permission.order.custom_item.help":
     "Cobra un article que no està en la carta. Introduïx el nom i el preu a la caixa. Si no tens permís, pots demanar a algú que el tinga que introduïsca el seu PIN.",
   "permission.adjustment.approve.help":
     "Aplica descomptes més enllà dels límits del motiu o del compte, trau el càrrec d’un plat que la cuina ja ha començat o servit i aprova les dues coses per a altres persones amb el teu PIN. El motiu seleccionat continua determinant quines accions pots fer.",
-  "permission.fiscal.remedy": "Corregix els enviaments fiscals",
   "permission.fiscal.view.help":
     "Consulta les dades del certificat fiscal i els avisos fiscals. Per a instal·lar o substituir un certificat et calen els permisos «Gestiona les còpies de seguretat, les actualitzacions i els certificats» i «Canvia la configuració del local».",
   "permission.invoice.inspect.help":
@@ -244,7 +213,6 @@ export const valencianUsersAndAccessRoles = {
     "Crea i edita rols d’accés. En Usuaris pots assignar-los o retirar-los. Només pots canviar o assignar un rol si tens tots els permisos que concedix.",
   "permission.person.email.help":
     "Canvia el correu d’una altra persona en Usuaris. Et calen «Gestiona les dades del personal», «Gestiona els permisos del personal» i tots els permisos que tinga la persona. El sistema avisa l’adreça anterior.",
-  "permission.workforce.correct": "Corregix el registre horari",
   "permission.workforce.correct.help":
     "Revisa les incidències d’assistència, proposa canvis o respon-hi i aprova les jornades acabades. Per a aprovar les teues hores també et cal el permís «Aprova el teu registre horari».",
   "permission.staff_pay.manage.help":

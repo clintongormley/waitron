@@ -484,6 +484,7 @@ describe("a management change in the running server", () => {
       const origin = "https://staff.example.test";
       const staff = createStaffApp(probe, async () => origin);
       const local = new Set([
+        "activity-log",
         "membership",
         "box-joins",
         "pairing-mode",

@@ -8,6 +8,7 @@ import {
   recordActivities,
   recordActivity,
   readActivityForSubject,
+  readActivityInRange,
   readActivityForPerson,
 } from "./activity-log.js";
 import { CORE_CHANGE_SOURCES } from "./classification.js";
@@ -134,6 +135,22 @@ describe("activity log", () => {
       }),
     );
   }
+  it("reads the venue from the start up to but excluding the end, newest writes first on ties", async () => {
+    const end = new Date(at.getTime() + 2);
+    await add("before", new Date(at.getTime() - 1));
+    await add("first", at);
+    await add("second", at, other);
+    await add("end", end);
+    await add("latest", new Date(at.getTime() + 1), null);
+
+    const entries = await readActivityInRange(suite.db, at, end);
+    expect(entries.map((entry) => [entry.subjectId, entry.personName])).toEqual([
+      ["latest", null],
+      ["second", "Other"],
+      ["first", "Actor"],
+    ]);
+  });
+
   it("records its kind's subject kind stamped with the server clock", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: at });
     const entry = await withTransaction(suite.db, (tx) =>

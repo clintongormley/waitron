@@ -1,5 +1,6 @@
 import { isRemoteStaffRequest, managementSite } from "./request-from-box.js";
 import { venuePasskeyOrigins } from "./passkey-origins.js";
+import { mountActivityLogApi } from "./activity-log-api.js";
 import { mountAccessRolesApi } from "./access-roles-api.js";
 import { mountDepartmentReceiptSettingsApi } from "./department-receipt-api.js";
 import type { Context, Hono } from "hono";
@@ -111,6 +112,7 @@ export function mountManagementApi(
   mountManagementMembershipRoutes(app, deps, log, credentialKeyRing);
 
   mountAccessRolesApi(app, deps, log);
+  mountActivityLogApi(app, deps, log);
 
   mountManagementStaffRoutes(app, deps, log, passkeySite, acceptInvitation);
 
