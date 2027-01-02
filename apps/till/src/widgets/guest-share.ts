@@ -106,6 +106,7 @@ export const guestShareStyles = css`
     color: var(--wt-color-text-muted);
   }
   .share [data-guest-custom]::part(button) {
+    padding-inline: calc(var(--wt-space-3) - var(--wt-choice-border-width));
     display: grid;
     grid-auto-flow: column;
     justify-content: center;
