@@ -153,7 +153,7 @@ const seat = async (
 const printTheRest = async () => {
   const unprinted = sql`select id from sales s where not exists (select 1 from print_jobs j where j.sale_id = s.id) order by rowid`;
   for (const { id } of venue().db.all<{ id: string }>(unprinted))
-    ok(await send(venue().app, venue().cookie, "POST", `/api/transactions/${id}/reprint`, {}));
+    ok(await send(venue().app, venue().cookie, "POST", `/api/sales/${id}/reprint`, {}));
 };
 const payCash = async ({ billId }: Party, amount: string) =>
   ok(await cashPayment(venue(), venue().cookie, billId, amount));
