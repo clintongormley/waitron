@@ -20,6 +20,7 @@ import { bundle } from "../../../scripts/bundle-node.mjs";
 import { applyUpgrade } from "../../../scripts/box/upgrades/transaction.mjs";
 import { loadBoxEnv } from "./box-env.js";
 import { createCloudConnection } from "./cloud-client.js";
+import * as atomic from "./fs-atomic.js";
 import type { EntryDeps } from "./node-entry-deps.js";
 import { runEntry } from "./node-entry.js";
 import { readRecoveryState, writeRecoveryState } from "./recovery-state.js";
@@ -465,6 +466,30 @@ describe("the program that starts Waitron", () => {
     await vi.waitFor(async () => expect(await page()).toMatch(sentence), patiently);
     expect(b.bodies()).toMatchObject([{ code: "provisioning.database_holder_stalled", count: 1 }]);
   });
+
+  it.each(["slow", "failed"])(
+    "finishes a requested restart after a %s local report write",
+    async (write) => {
+      const b = await entryBox();
+      let restart!: () => Promise<void>;
+      await b.start(serves, { installShutdownHandlers: (o) => void (restart = o.beforeRestart!) });
+      const file = b.at(START_REPORTS_FILE);
+      const save = atomic.writeFileDurable;
+      const spy = vi.spyOn(atomic, "writeFileDurable").mockImplementation(async (...args) => {
+        if (args[0] === file) {
+          await new Promise((resolve) => realSetTimeout(resolve, 100));
+          if (write === "failed") throw new Error("ENOSPC");
+        }
+        await save(...args);
+      });
+      onTestFinished(() => spy.mockRestore());
+      await restart();
+      expect((await readRecoveryState(b.stateDir)).failures).toBe(0);
+      expect(JSON.parse(await readFile(file, "utf8")).starting?.count ?? 0).toBe(
+        write === "slow" ? 0 : 1,
+      );
+    },
+  );
 
   it("counts no wait for the clock, no restart it asks for and no folder in use", async () => {
     const b = await entryBox();
