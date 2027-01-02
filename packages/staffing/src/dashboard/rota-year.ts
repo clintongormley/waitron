@@ -8,7 +8,6 @@ import {
   QueryController,
   readFailure,
   tableNoMatches,
-  t as tableText,
 } from "@waitron/dashboard-kit";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { addDay, formatDateRange, formatDayLength, numberFormat } from "@waitron/shared";
@@ -379,16 +378,6 @@ export class RotaYear extends LitElement {
             aria-label=${title}
             wrap-to-fit
             viewKey="waitron.staffing.year"
-            customiseColumnsLabel=${tableText("table.customise_columns")}
-            customiseLabel=${tableText("table.customise")}
-            restoreColumnsLabel=${tableText("table.restore_columns")}
-            doneLabel=${tableText("table.done")}
-            moveColumnLabel=${tableText("table.move_column")}
-            showColumnLabel=${tableText("table.show_column")}
-            hideColumnLabel=${tableText("table.hide_column")}
-            alwaysShownColumnLabel=${tableText("table.column_always_shown")}
-            lastShownColumnLabel=${tableText("table.column_last_shown")}
-            columnPositionLabel=${tableText("table.column_position")}
             noMatchesMessage=${tableNoMatches()}
             .columns=${columns}
             .rows=${people}

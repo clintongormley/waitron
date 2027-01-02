@@ -1,4 +1,3 @@
-import { t as tableText } from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles, type DataTableColumn } from "@waitron/ui";
@@ -169,16 +168,6 @@ export class StationTable extends LitElement {
       wrap-to-fit
       aria-label=${t("prep.title")}
       viewKey="waitron.prep-stations.table"
-      customiseColumnsLabel=${tableText("table.customise_columns")}
-      customiseLabel=${tableText("table.customise")}
-      restoreColumnsLabel=${tableText("table.restore_columns")}
-      doneLabel=${tableText("table.done")}
-      moveColumnLabel=${tableText("table.move_column")}
-      showColumnLabel=${tableText("table.show_column")}
-      hideColumnLabel=${tableText("table.hide_column")}
-      alwaysShownColumnLabel=${tableText("table.column_always_shown")}
-      lastShownColumnLabel=${tableText("table.column_last_shown")}
-      columnPositionLabel=${tableText("table.column_position")}
       data-test="station-table"
       .columns=${this.#columns()}
       .phoneRow=${(station: PrepStation) => this.#phoneRow(station)}

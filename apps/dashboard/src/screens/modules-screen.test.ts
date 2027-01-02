@@ -1,5 +1,6 @@
+import "@waitron/dashboard-kit/src/testing/page-language.js";
+import { tableDefaultWords } from "@waitron/ui/src/i18n/table-strings.js";
 import { formMessageOf, rowBlankSpot, tableSearchInput } from "@waitron/ui/src/test-helpers.js";
-import { TABLE_CUSTOMISATION_STRINGS } from "@waitron/dashboard-kit/src/strings.js";
 import { page, userEvent } from "vitest/browser";
 import { html } from "lit";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -510,14 +511,12 @@ it("offers localized column choices and restores a hidden module state", async (
     const heading = root.querySelector('thead th[data-pinned="end"]')!;
     await expect.element(page.elementLocator(heading)).toHaveAccessibleName("Acciones");
     const chooser = root.querySelector<HTMLElement>(".columns-trigger");
-    expect(chooser?.getAttribute("aria-label")).toBe(
-      TABLE_CUSTOMISATION_STRINGS.es["table.customise_columns"],
-    );
+    expect(chooser?.getAttribute("aria-label")).toBe(tableDefaultWords("es-ES").customiseColumns);
     await userEvent.click(chooser!);
     expect(root.querySelector('input[data-column="state"]')).toHaveProperty("checked", false);
     expect(root.querySelector("wt-dialog")).toHaveProperty(
       "heading",
-      TABLE_CUSTOMISATION_STRINGS.es["table.customise"],
+      tableDefaultWords("es-ES").customise,
     );
   } finally {
     localStorage.removeItem("waitron.modules.table:columns");

@@ -918,22 +918,8 @@ export class TaxOfficeScreen extends LitElement {
       <wt-data-table
         aria-label=${t("tax_office.title")}
         viewKey="waitron.invoices.table"
-        filtersLabel=${t("table.filters")}
-        filteredColumnLabel=${t("table.filtered_column")}
-        filtersClearAllLabel=${t("table.filters_clear_all")}
-        filtersCloseLabel=${t("table.filters_close")}
         .externalFilterTags=${this.#panelTags()}
         @wt-filters-clear=${this.#clearPanelFilters}
-        customiseColumnsLabel=${t("table.customise_columns")}
-        customiseLabel=${t("table.customise")}
-        restoreColumnsLabel=${t("table.restore_columns")}
-        doneLabel=${t("table.done")}
-        moveColumnLabel=${t("table.move_column")}
-        showColumnLabel=${t("table.show_column")}
-        hideColumnLabel=${t("table.hide_column")}
-        alwaysShownColumnLabel=${t("table.column_always_shown")}
-        lastShownColumnLabel=${t("table.column_last_shown")}
-        columnPositionLabel=${t("table.column_position")}
         .rows=${this.invoices}
         .columns=${this.#columns()}
         .rowKey=${(invoice: TaxOfficeInvoiceDto) => invoice.id}

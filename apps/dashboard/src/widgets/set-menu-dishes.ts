@@ -416,7 +416,6 @@ export class SetMenuDishes extends LitElement {
       wrap-to-fit
       aria-label=${name}
       viewKey=${viewKey}
-      customiseColumnsLabel=${t("table.customise_columns")}
       .emptyMessage=${t("menus.set_menu_no_dishes")}
       .rows=${rows}
       .columns=${columns}

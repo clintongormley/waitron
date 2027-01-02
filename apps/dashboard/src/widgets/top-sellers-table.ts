@@ -5,7 +5,7 @@ import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-card.js";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { quantity } from "../quantity.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { currentLocale } from "../i18n/t.js";
 import type { TopSellerRow } from "../api/reporting-api.js";
 
 export interface TopSellersLabels {
@@ -88,16 +88,6 @@ export function renderTopSellers(
     data-test="top-sellers-table"
     aria-label=${labels.heading}
     viewKey=${labels.viewKey}
-    customiseColumnsLabel=${t("table.customise_columns")}
-    customiseLabel=${t("table.customise")}
-    restoreColumnsLabel=${t("table.restore_columns")}
-    doneLabel=${t("table.done")}
-    moveColumnLabel=${t("table.move_column")}
-    showColumnLabel=${t("table.show_column")}
-    hideColumnLabel=${t("table.hide_column")}
-    alwaysShownColumnLabel=${t("table.column_always_shown")}
-    lastShownColumnLabel=${t("table.column_last_shown")}
-    columnPositionLabel=${t("table.column_position")}
     .rows=${sellers}
     .columns=${columns}
     .rowKey=${(row: Seller) => row.key}

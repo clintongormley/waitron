@@ -10,9 +10,9 @@ const pageDateFilters = new Set([
   "packages/adjustments/src/dashboard/adjustment-report-screen.ts",
 ]);
 
-// A screen that draws its own filter row passes. This reads Lit markup in dashboard source files.
+// This reads Lit markup in dashboard source files.
 // It cannot trace a filter rendered in another module or tell which request a date changes.
-it("puts the date chip first on dashboard tables that use the shared Filters panel", () => {
+it("checks date chip placement in dashboard files with tables", () => {
   const dashboardFiles = [
     ...sourceFilesIn(root, "apps/dashboard/src"),
     ...sourceFilesIn(root, "packages").filter((file) =>
@@ -22,7 +22,7 @@ it("puts the date chip first on dashboard tables that use the shared Filters pan
 
   const misplaced = dashboardFiles.filter((file) => {
     const source = readFileSync(join(root, file), "utf8");
-    if (!source.includes("<wt-data-table") || !/filtersLabel=|slot="filters-start"/.test(source)) {
+    if (!source.includes("<wt-data-table")) {
       return false;
     }
     return [...source.matchAll(/<wt-date-range-filter\b[\s\S]*?(?=<\/wt-date-range-filter)/g)].some(

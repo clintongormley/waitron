@@ -11138,3 +11138,46 @@ test("keeps the rows within the table and spaced from a Filters panel beside the
     await page.viewport(previousWidth, previousHeight);
   }
 });
+
+test("filter and column controls follow the page language unless overridden", async () => {
+  const pageRoot = document.documentElement;
+  const previous = pageRoot.lang;
+  onTestFinished(() => {
+    pageRoot.lang = previous;
+  });
+  pageRoot.lang = "es-ES";
+  const el = await tableS({
+    columns: [
+      withStatus[0]!,
+      { ...withStatus[1]!, choosable: "shown" },
+      { key: "extra", label: "Extra", cell: () => "", choosable: "hidden" },
+    ],
+  });
+  const root = el.shadowRoot!;
+  const label = (selector: string) => root.querySelector(selector)!.getAttribute("aria-label");
+  expect(label(".filters-trigger")).toBe("Filtros");
+  expect(label(".columns-trigger")).toBe("Personalizar columnas");
+  el.chooseFilter("status", ["active"]);
+  await el.updateComplete;
+  expect(label("th[data-filtered]")).toBe("Status: Filtrada");
+  await userEvent.click(trigger(el));
+  const move = panel(el).querySelector<HTMLButtonElement>('[data-reorder="status"]')!;
+  expect(move.getAttribute("aria-label")).toBe("Mover Status");
+  expect(chooserBox(el, "extra").getAttribute("aria-label")).toBe("Mostrar Extra");
+  expect(chooserBox(el, "status").getAttribute("aria-label")).toBe("Ocultar Status");
+  expect(panel(el).getAttribute("heading")).toBe("Personalizar");
+  expect(
+    [...panel(el).querySelectorAll('[slot="footer"]')].map((button) => button.textContent!.trim()),
+  ).toEqual(["Restaurar valores predeterminados", "Listo"]);
+  move.focus();
+  await userEvent.keyboard("{ArrowDown}");
+  await el.updateComplete;
+  expect(panel(el).querySelector('[role="status"]')!.textContent!.trim()).toBe("Status, 3 de 3");
+  await userEvent.keyboard("{Escape}");
+  el.filtersLabel = "Narrow results";
+  await el.updateComplete;
+  pageRoot.lang = "gl-ES";
+  await vi.waitFor(() => expect(label(".columns-trigger")).toBe("Personaliza as columnas"));
+  expect(label(".filters-trigger")).toBe("Narrow results 1");
+  expect(root.querySelector(".filters-close")!.textContent!.trim()).toBe("Pecha os filtros");
+});

@@ -74,16 +74,6 @@ export function renderDepartmentTakings(rows: DepartmentTakingsDto[], viewKey: s
       data-test="department-table"
       aria-label=${title}
       viewKey=${viewKey}
-      customiseColumnsLabel=${t("table.customise_columns")}
-      customiseLabel=${t("table.customise")}
-      restoreColumnsLabel=${t("table.restore_columns")}
-      doneLabel=${t("table.done")}
-      moveColumnLabel=${t("table.move_column")}
-      showColumnLabel=${t("table.show_column")}
-      hideColumnLabel=${t("table.hide_column")}
-      alwaysShownColumnLabel=${t("table.column_always_shown")}
-      lastShownColumnLabel=${t("table.column_last_shown")}
-      columnPositionLabel=${t("table.column_position")}
       .rows=${sorted}
       .columns=${columns}
       .rowKey=${(row: DepartmentTakingsDto) => row.departmentId ?? "unallocated"}

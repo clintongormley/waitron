@@ -1,4 +1,5 @@
-import { TABLE_CUSTOMISATION_STRINGS } from "@waitron/dashboard-kit/src/strings.js";
+import "@waitron/dashboard-kit/src/testing/page-language.js";
+import { tableDefaultWords } from "@waitron/ui/src/i18n/table-strings.js";
 import { VENUE_SERVICE_STRINGS } from "./strings.js";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, beforeEach, expect, it } from "vitest";
@@ -432,14 +433,12 @@ it("offers localized column choices and restores a hidden station output", async
     const el = await mount();
     const root = table(el)!;
     const chooser = root.querySelector<HTMLElement>(".columns-trigger");
-    expect(chooser?.getAttribute("aria-label")).toBe(
-      TABLE_CUSTOMISATION_STRINGS.es["table.customise_columns"],
-    );
+    expect(chooser?.getAttribute("aria-label")).toBe(tableDefaultWords("es-ES").customiseColumns);
     await userEvent.click(chooser!);
     expect(root.querySelector('input[data-column="printedOn"]')).toHaveProperty("checked", false);
     expect(root.querySelector("wt-dialog")).toHaveProperty(
       "heading",
-      TABLE_CUSTOMISATION_STRINGS.es["table.customise"],
+      tableDefaultWords("es-ES").customise,
     );
   } finally {
     localStorage.removeItem("waitron.prep-stations.table:columns");

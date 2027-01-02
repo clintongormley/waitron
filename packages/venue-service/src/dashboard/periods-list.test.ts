@@ -1,4 +1,5 @@
-import { TABLE_CUSTOMISATION_STRINGS } from "@waitron/dashboard-kit/src/strings.js";
+import "@waitron/dashboard-kit/src/testing/page-language.js";
+import { tableDefaultWords } from "@waitron/ui/src/i18n/table-strings.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { clickRowBlank } from "@waitron/ui/src/test-helpers.js";
@@ -1733,9 +1734,7 @@ it("offers localized remembered column choices for waitron.periods.table", async
     await loaded(el);
     const root = table(el)!.shadowRoot!;
     const chooser = root.querySelector<HTMLElement>(".columns-trigger");
-    expect(chooser?.getAttribute("aria-label")).toBe(
-      TABLE_CUSTOMISATION_STRINGS.es["table.customise_columns"],
-    );
+    expect(chooser?.getAttribute("aria-label")).toBe(tableDefaultWords("es-ES").customiseColumns);
     await userEvent.click(chooser!);
     expect(root.querySelector('input[data-column="customerMenu"]')).toHaveProperty(
       "checked",
@@ -1743,7 +1742,7 @@ it("offers localized remembered column choices for waitron.periods.table", async
     );
     expect(root.querySelector("wt-dialog")).toHaveProperty(
       "heading",
-      TABLE_CUSTOMISATION_STRINGS.es["table.customise"],
+      tableDefaultWords("es-ES").customise,
     );
   } finally {
     localStorage.removeItem("waitron.periods.table:columns");

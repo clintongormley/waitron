@@ -1,3 +1,6 @@
+import "@waitron/dashboard-kit/src/testing/page-language.js";
+import { tableDefaultWords } from "@waitron/ui/src/i18n/table-strings.js";
+import { currentLocale } from "@waitron/dashboard-kit";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { navigationGuardFor } from "@waitron/ui";
@@ -83,7 +86,9 @@ it("lets staff remove a linked profile when none of its devices are active", asy
   const remove = page.getByRole("button", { name: /Remove .*Counter/ });
   await expect.element(remove).toBeVisible();
   await expect.element(page.getByRole("searchbox", { name: t("devices.search") })).toBeVisible();
-  await expect.element(page.getByRole("button", { name: t("table.filters") })).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: tableDefaultWords(currentLocale()).filters }))
+    .toBeVisible();
   await expect.element(page.getByText("Counter till", { exact: true })).not.toBeInTheDocument();
   await remove.click();
   await expect.poll(() => location.pathname).toBe("/devices");

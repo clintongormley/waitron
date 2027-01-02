@@ -1,3 +1,4 @@
+import { tableDefaultWords } from "../i18n/table-strings.js";
 import { html, nothing, type ReactiveController } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { removeFilterLabel } from "../i18n/filter-tags.js";
@@ -86,7 +87,7 @@ export class TableFilterTags<Row> implements ReactiveController {
                 clearAll(event);
               }}
             >
-              ${this.table.filtersClearAllLabel}
+              ${this.table.filtersClearAllLabel ?? tableDefaultWords(document.documentElement.lang).filtersClearAll}
             </button>`
           : nothing
       }

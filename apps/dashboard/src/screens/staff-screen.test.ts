@@ -1,3 +1,5 @@
+import "@waitron/dashboard-kit/src/testing/page-language.js";
+import { tableDefaultWords } from "@waitron/ui/src/i18n/table-strings.js";
 import { deferred } from "../testing/department-receipt-editor-fixture.js";
 import { withStaffPages } from "../testing/staff-page-fixture.js";
 import { accessRoleChoices } from "../testing/access-role-fixture.js";
@@ -2072,7 +2074,7 @@ describe("staff-screen filter fields", () => {
             expect(controlBox.bottom).toBeGreaterThan(searchBox.top);
           }
         });
-        expect(trigger.getAttribute("aria-label")).toBe(t("table.filters"));
+        expect(trigger.getAttribute("aria-label")).toBe(tableDefaultWords(currentLocale()).filters);
         await userEvent.click(trigger);
         const role = field(el, '[data-filter="role"]')!;
         const status = field(el, '[data-filter="status"]')!;
@@ -2081,7 +2083,9 @@ describe("staff-screen filter fields", () => {
         await chooseOption(status, "current");
         await chooseOptions(role, ["manager"]);
         await vi.waitFor(() =>
-          expect(trigger.getAttribute("aria-label")).toBe(`${t("table.filters")} 2`),
+          expect(trigger.getAttribute("aria-label")).toBe(
+            `${tableDefaultWords(currentLocale()).filters} 2`,
+          ),
         );
         await userEvent.click(
           table.shadowRoot!.querySelector<HTMLButtonElement>(".filters-clear-all")!,
@@ -2093,7 +2097,7 @@ describe("staff-screen filter fields", () => {
         );
         expect(role.values).toEqual([]);
         expect(status.value).toBe("");
-        expect(trigger.getAttribute("aria-label")).toBe(t("table.filters"));
+        expect(trigger.getAttribute("aria-label")).toBe(tableDefaultWords(currentLocale()).filters);
       } finally {
         await page.viewport(previous.width, previous.height);
       }
@@ -2196,7 +2200,10 @@ describe("staff-screen filter fields", () => {
       ),
     );
     vi.mocked(client.listStaffPage).mockClear();
-    const clear = page.getByRole("button", { name: t("table.filters_clear_all"), exact: true });
+    const clear = page.getByRole("button", {
+      name: tableDefaultWords(currentLocale()).filtersClearAll,
+      exact: true,
+    });
     await expect.element(clear, { timeout: 1000 }).toBeVisible();
     await userEvent.click(clear);
     await vi.waitFor(() =>

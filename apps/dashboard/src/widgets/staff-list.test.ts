@@ -1,3 +1,5 @@
+import "@waitron/dashboard-kit/src/testing/page-language.js";
+import { tableDefaultWords } from "@waitron/ui/src/i18n/table-strings.js";
 import { accessRoleChoices, customPersonalRole } from "../testing/access-role-fixture.js";
 import { useLocale } from "../testing/locale-setup.js";
 import type { WtCombobox } from "@waitron/ui";
@@ -403,7 +405,7 @@ describe("staff-list", () => {
     await table.updateComplete;
     const root = table.shadowRoot!;
     expect(root.querySelector(".columns-trigger")?.getAttribute("aria-label")).toBe(
-      t("table.customise_columns"),
+      tableDefaultWords(currentLocale()).customiseColumns,
     );
     expect(
       [...root.querySelectorAll<HTMLInputElement>("input[data-column]")].map((box) => [

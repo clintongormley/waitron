@@ -1,3 +1,6 @@
+import "@waitron/dashboard-kit/src/testing/page-language.js";
+import { tableDefaultWords } from "@waitron/ui/src/i18n/table-strings.js";
+import { currentLocale } from "@waitron/dashboard-kit";
 import { useLocale } from "../testing/locale-setup.js";
 import { page, userEvent } from "vitest/browser";
 import { LiveData } from "@waitron/dashboard-kit";
@@ -229,7 +232,9 @@ describe("dashboard-overview-screen", () => {
       expect(keys()).toEqual(["old-bar", "restaurant", "unallocated"]);
       await userEvent.click(page.elementLocator(table!.querySelector(".columns-trigger")!));
       expect(
-        table!.querySelector(`[aria-label="${t("table.hide_column")} ${t("reports.cash")}"]`),
+        table!.querySelector(
+          `[aria-label="${tableDefaultWords(currentLocale()).hideColumn} ${t("reports.cash")}"]`,
+        ),
       ).not.toBeNull();
       expect(root.querySelector('[data-test="departments-empty"]')).toBeNull();
       const row = table!.querySelector('[data-row-key="unallocated"]');

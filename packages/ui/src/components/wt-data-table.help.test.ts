@@ -168,7 +168,7 @@ test("a heading with help is still named by its label alone", async () => {
     }),
   ]);
   expect(headerOf(filtered, "Availability").getAttribute("aria-label")).toBe(
-    `Availability: ${filtered.filteredColumnLabel}`,
+    "Availability: Filtered",
   );
 });
 

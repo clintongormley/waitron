@@ -1,5 +1,5 @@
 import { html } from "lit";
-import { currentLocale, t as tableText, tableNoMatches } from "@waitron/dashboard-kit";
+import { currentLocale, tableNoMatches } from "@waitron/dashboard-kit";
 import { formatDayLength, formatPercent } from "@waitron/shared";
 import { settingsCard, settingsRows, rowLinkColumn, type DataTableColumn } from "@waitron/ui";
 import { phoneRowJoined } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
@@ -112,16 +112,6 @@ export function ruleProfilesTab(
       aria-label=${t("profiles")}
       emptyMessage=${t("empty")}
       noMatchesMessage=${tableNoMatches()}
-      customiseColumnsLabel=${tableText("table.customise_columns")}
-      customiseLabel=${tableText("table.customise")}
-      restoreColumnsLabel=${tableText("table.restore_columns")}
-      doneLabel=${tableText("table.done")}
-      moveColumnLabel=${tableText("table.move_column")}
-      showColumnLabel=${tableText("table.show_column")}
-      hideColumnLabel=${tableText("table.hide_column")}
-      alwaysShownColumnLabel=${tableText("table.column_always_shown")}
-      lastShownColumnLabel=${tableText("table.column_last_shown")}
-      columnPositionLabel=${tableText("table.column_position")}
       .rows=${rows}
       .columns=${columns}
       .rowKey=${(r: Row) => r.id}

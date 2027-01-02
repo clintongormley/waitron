@@ -918,16 +918,6 @@ export class AccessRolesScreen extends LitElement {
             <wt-data-table
               noMatchesMessage=${tableNoMatches()}
               viewKey="waitron.access-roles.table"
-              customiseColumnsLabel=${t("table.customise_columns")}
-              customiseLabel=${t("table.customise")}
-              restoreColumnsLabel=${t("table.restore_columns")}
-              doneLabel=${t("table.done")}
-              moveColumnLabel=${t("table.move_column")}
-              showColumnLabel=${t("table.show_column")}
-              hideColumnLabel=${t("table.hide_column")}
-              alwaysShownColumnLabel=${t("table.column_always_shown")}
-              lastShownColumnLabel=${t("table.column_last_shown")}
-              columnPositionLabel=${t("table.column_position")}
               aria-label=${t("access_roles.title")}
               .rows=${this.roles}
               .columns=${this.#columns()}

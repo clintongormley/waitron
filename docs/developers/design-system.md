@@ -1970,9 +1970,10 @@ The Filters panel puts Clear all and Close filters on separate rows when the but
 side by side.
 
 Dashboard main lists offer remembered column choices. `scripts/dashboard-table-customisation.test.ts`
-checks literal table tags for a preference key and chooser label. It is weaker than a rendered check:
+checks that each main table tag names a preference key and that each language has every shared
+filter and column label. It is weaker than a rendered check:
 it cannot see dynamically built tags or determine whether the runtime columns offer a choice. Its
-file-and-label exceptions cover dialogs, pickers, the owner's Servers and Departments/zones choices,
+file-and-label exceptions cover dialogs, pickers, the owner's Servers choice,
 the fixed Old box and New box comparison in Payment differences,
 and tables with fewer than two movable columns. Browser tests check each added chooser.
 
@@ -2031,8 +2032,9 @@ The search box appears only when `searchable` is set. Set `searchLabel` to name 
 `searchPlaceholder` when a different hint helps. The Filters button uses `filtersLabel` and places
 a `wt-count-badge` with `tone="notice"` beside its icon. The count follows the label in
 the button's name ("Filters 1"). A filtered heading draws the teal line under its visible text and
-includes the filtered state in its accessible name. Supply `filteredColumnLabel`,
-`filtersClearAllLabel` and `filtersCloseLabel` to translate those names and controls.
+includes the filtered state in its accessible name. The filter controls, filtered headings, column chooser and
+spoken column positions follow the page language. Set an individual label such as
+`filtersClearAllLabel` only when your table needs different wording.
 
 Where the panel opens is in [Tables and their filters](../../DESIGN.md#tables-and-their-filters). Its
 breakpoint, `SIDE_FILTERS_WIDTH`, is fixed: [Filters sizing decision and test](../backlog/menu.md#filters-keeps-a-fixed-breakpoint).

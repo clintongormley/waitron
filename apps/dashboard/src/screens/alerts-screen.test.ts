@@ -1,3 +1,6 @@
+import "@waitron/dashboard-kit/src/testing/page-language.js";
+import { tableDefaultWords } from "@waitron/ui/src/i18n/table-strings.js";
+import { currentLocale } from "@waitron/dashboard-kit";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { setLocale, t } from "../i18n/t.js";
@@ -545,7 +548,7 @@ describe("dashboard-alerts-screen", () => {
       await table.updateComplete;
       const root = table.shadowRoot!;
       expect(root.querySelector(".columns-trigger")!.getAttribute("aria-label")).toBe(
-        t("table.customise_columns"),
+        tableDefaultWords(currentLocale()).customiseColumns,
       );
       expect(root.querySelector(".columns-trigger")!.getAttribute("aria-label")).toBe(
         "Personalizar columnas",
@@ -1612,6 +1615,6 @@ describe("searching and filtering the alerts", () => {
       table(el, "handled-alerts-table")
         .shadowRoot!.querySelector(".filters-trigger")!
         .getAttribute("aria-label"),
-    ).toBe(t("table.filters"));
+    ).toBe(tableDefaultWords(currentLocale()).filters);
   });
 });

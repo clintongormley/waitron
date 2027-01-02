@@ -1,4 +1,5 @@
-import { TABLE_CUSTOMISATION_STRINGS } from "@waitron/dashboard-kit/src/strings.js";
+import "@waitron/dashboard-kit/src/testing/page-language.js";
+import { tableDefaultWords } from "@waitron/ui/src/i18n/table-strings.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { render } from "lit";
 import { EMPTY_REQUIRED, applyTokens, NavigationGuard } from "@waitron/ui";
@@ -2556,14 +2557,12 @@ it("offers localized remembered column choices for waitron.fiscal-filing.cases.t
     const root = table.shadowRoot!;
     expect(root.querySelector('th[part="column-actions"]')).toBeNull();
     const chooser = root.querySelector<HTMLElement>(".columns-trigger");
-    expect(chooser?.getAttribute("aria-label")).toBe(
-      TABLE_CUSTOMISATION_STRINGS.es["table.customise_columns"],
-    );
+    expect(chooser?.getAttribute("aria-label")).toBe(tableDefaultWords("es-ES").customiseColumns);
     await userEvent.click(chooser!);
     expect(root.querySelector('input[data-column="code"]')).toHaveProperty("checked", false);
     expect(root.querySelector("wt-dialog")).toHaveProperty(
       "heading",
-      TABLE_CUSTOMISATION_STRINGS.es["table.customise"],
+      tableDefaultWords("es-ES").customise,
     );
   } finally {
     localStorage.removeItem("waitron.fiscal-filing.cases.table:columns");

@@ -1,3 +1,6 @@
+import "@waitron/dashboard-kit/src/testing/page-language.js";
+import { tableDefaultWords } from "@waitron/ui/src/i18n/table-strings.js";
+import { currentLocale } from "@waitron/dashboard-kit";
 import { pressOnBox } from "../testing/phone-press.js";
 import { formatVenueZone, LiveData } from "@waitron/dashboard-kit";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -489,7 +492,7 @@ describe("dashboard-sales-screen", () => {
       expect(details!.querySelector("[data-column=amount], [data-column=refunded]")).toBeNull();
       expect(
         details!.querySelector(
-          `[aria-label="${t("table.hide_column")} ${t("sales.outside_source")}"]`,
+          `[aria-label="${tableDefaultWords(currentLocale()).hideColumn} ${t("sales.outside_source")}"]`,
         ),
       ).not.toBeNull();
       expect(

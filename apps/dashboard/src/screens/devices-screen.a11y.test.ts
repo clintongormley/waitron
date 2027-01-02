@@ -1,3 +1,5 @@
+import "@waitron/dashboard-kit/src/testing/page-language.js";
+import { tableDefaultWords } from "@waitron/ui/src/i18n/table-strings.js";
 import { expect, afterEach, beforeEach, describe, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
@@ -867,9 +869,13 @@ describe.each(["light", "dark"] as const)("devices-screen a11y (%s theme)", (the
       theme,
     );
     await flush(el);
-    await page.getByRole("button", { name: t("table.filters"), exact: true }).click();
+    await page
+      .getByRole("button", { name: tableDefaultWords(currentLocale()).filters, exact: true })
+      .click();
     await expectNoA11yViolations(host);
-    await page.getByRole("button", { name: t("table.filters_close"), exact: true }).click();
+    await page
+      .getByRole("button", { name: tableDefaultWords(currentLocale()).filtersClose, exact: true })
+      .click();
     await openAdd(el);
     await openPair(el);
     el.shadowRoot!.querySelector<HTMLElement>('[data-choice="47"]')!.click();

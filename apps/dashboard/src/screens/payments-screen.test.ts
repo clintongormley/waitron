@@ -1,3 +1,5 @@
+import "@waitron/dashboard-kit/src/testing/page-language.js";
+import { tableDefaultWords } from "@waitron/ui/src/i18n/table-strings.js";
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
@@ -404,7 +406,7 @@ describe("payments-screen", () => {
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
     const root = table.shadowRoot!;
     expect(root.querySelector(".columns-trigger")?.getAttribute("aria-label")).toBe(
-      t("table.customise_columns"),
+      tableDefaultWords(currentLocale()).customiseColumns,
     );
     expect(root.querySelector(".columns-trigger")?.getAttribute("aria-label")).toBe(
       "Personalizar columnas",
@@ -2942,7 +2944,7 @@ describe("searching and filtering the card readers", () => {
     ]);
     expect(
       table(el).shadowRoot!.querySelector(".filters-trigger")!.getAttribute("aria-label"),
-    ).toBe(t("table.filters"));
+    ).toBe(tableDefaultWords(currentLocale()).filters);
   });
 });
 
