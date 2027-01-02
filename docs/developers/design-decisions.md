@@ -90,7 +90,7 @@ owner's words and the pull request beside the pointer, so the entry stands witho
 
 ## Device, box and printer names
 
-- **Owner decision:** the printer line, 8 Dec 2026 15:01, "Land; build PRs 2–5 alike" (#5562); printers off the profile left out, 8 Dec 2026 21:09 (A1812, #5619); the word box, 22 Nov 2026 (root `CLAUDE.md` §3); the name as saved, none recorded.
+- **Owner decision:** the printer line, 8 Dec 2026 15:01, "Land; build PRs 2–5 alike" (#5562); printers off the profile left out, 8 Dec 2026 21:09 (A1812, #5619); a receipt printer only working or deleted, 1 Jan 2027, "Yes, only working or deleted (Recommended)" (A2764 row 6; the Dashboard's words, #8319); the word box, 22 Nov 2026 (root `CLAUDE.md` §3); the name as saved, none recorded.
 
 ## Business and venue names in Waitron Cloud
 

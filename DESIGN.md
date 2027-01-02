@@ -565,8 +565,10 @@ be found is solid teal from the start.
   back; its status is Active or Disabled, never Enabled («Deshabilitar», «Habilitar»; «Activo/a»,
   «Deshabilitado/a»). Delete ends a record for good. Remove takes a row out of a list or undoes a
   link. Never Deactivate, Reactivate, Inactive, Restore or Add again for something kept. A setting
-  that is turned off, such as backups, keeps its own words. A printer is "switched off"
-  («desactivada») (one-of-each spec, Round 11). No owner decision is recorded for the rest.
+  that is turned off, such as backups, keeps its own words. A receipt printer is
+  either working or deleted, never "switched off" or "disabled"; the till keeps "switched off"
+  («desactivada») until its own change (one-of-each spec, Round 11). No owner decision is recorded
+  for the rest.
 - The menu has compact padding and a 12rem minimum where the viewport has room. Use an ellipsis
   for an action that opens a dialog asking for input or confirmation.
 - The menu lines up with the right edge of its ⋮ button, so it stays inside the table or card at
@@ -1358,9 +1360,10 @@ forms before release.
 
 - **Rule:** the name as saved. In a list of printers, the name is followed by muted text: the
   printer's paper (`58 mm`, `80 mm`, `A4`, `Letter` / `Carta`, or `receipt paper` /
-  `papel de ticket` where only that is known) and, when it cannot print now, `switched off` /
-  `desactivada` or `busy` / `ocupada`, joined by a spaced middle dot: `80 mm · switched off`
-  (`printerDetail`, `packages/ui/src/printer-detail.ts`). A device's lists leave out printers
+  `papel de ticket` where only that is known) and, when it cannot print now, `busy` / `ocupada`,
+  joined by a spaced middle dot: `80 mm · busy` (`printerDetail`,
+  `packages/ui/src/printer-detail.ts`). Only the till still shows `switched off` / `desactivada`,
+  until its own change. A device's lists leave out printers
   that are not on its profile. The machine is "box" in English and "servidor" in Spanish, never
   "equipo"; the Dashboard page keeps its name, Servers, and a sentence calls it "the Servers page"
   or gives its menu path, System → Servers. The spare is "spare box" in English and "servidor de

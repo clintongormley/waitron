@@ -116,13 +116,13 @@ there; the list at the top of its Patterns says which file holds which. Who deci
 - **A department's receipt printer:** as built (#6954),
   `~/waitron-campaign-n/receipts/a2011-ui/pr5/built/`. "Receipt printer" («Impresora de tickets») is
   the first field on a department's Receipts tab. With none of its own, it shows the venue's receipt
-  printer as an inherited value, "↳ Bar" with its paper, and "switched off" when it is, or "↳ None"
-  when the venue has none. The list starts with "↳ Inherit: Bar", then every switched-on receipt
-  printer by name; a saved or picked one since switched off stays, marked "switched off". There is no
-  "No printer" choice. Under the field: "For bills closed unpaid at day end or on a device with no
+  printer as an inherited value, "↳ Bar" with its paper, or "↳ None" when the venue has none. The
+  list starts with "↳ Inherit: Bar", then every receipt printer by name. There is no "No printer"
+  choice. Under the field: "For bills closed unpaid at day end or on a device with no
   printer." («Para cuentas cerradas sin cobrar al final del día o en un dispositivo sin impresora.»).
-  A save refused because the printer was switched off meanwhile keeps the choice and puts "This
-  printer is switched off." in red between the field and that line. Inheriting the venue's printer:
+  A save refused for the chosen printer keeps the choice and puts "That printer is unavailable." in
+  red between the field and that line. The Printers page's Venue printers do the same under the field
+  refused. Inheriting the venue's printer:
   owner, 22 Dec 2026, "a per department main printer which inherits from the venue main printer". The
   built field and the Printers page: owner, 23 Dec 2026 11:34, "Land it when green (Recommended)".
   The line under the field: the watcher, 23 Dec 2026 06:05, not an owner decision. Set aside, in
@@ -424,7 +424,7 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   is off. (No frame for the empty window, All zones, the refusal or the sign-in; lane A's, accepted
   in lane P's read, not owner decisions.) After something has printed, the Print window's way out
   says **Close** instead of Cancel. When the venue has a receipt printer, the window's button is
-  **Print 12 codes ▾** and opens a list: every receipt printer that is switched on, kitchen ones
+  **Print 12 codes ▾** and opens a list: every receipt printer, kitchen ones
   included, each with its paper in muted text ("Bar 80 mm"), a line, then **A4 sheet…**. Office
   printers are not listed. With no receipt printer, the button prints the A4 sheet at once. After a
   receipt printer is chosen, "12 codes queued for printing." stands under the tables until the zone
