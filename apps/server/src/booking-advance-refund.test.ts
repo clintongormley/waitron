@@ -87,6 +87,11 @@ const stored = () =>
 const drawerJobs = () =>
   venue().db.get<{ n: number }>(sql`select count(*) as n from print_jobs where kind = 'drawer'`)!.n;
 
+/** Where a booking's payment is recorded as taken: the till's drawer for cash. */
+async function placeFor(by: "cash" | "outside_waitron") {
+  return by === "cash" ? (await inTx(venue(), readRefundDrawers))[0]!.id : by;
+}
+
 /** What the payment's document stands at once corrected. */
 function documentOf(b: Booked) {
   return venue().db.get<{ total: number }>(
@@ -173,9 +178,7 @@ describe("A €10 booking payment on a €6 meal", () => {
     "is still the booking's when it is stored as %s",
     async (method) => {
       await letTheTillPrintReceipts(venue());
-      const [drawer] = await inTx(venue(), readRefundDrawers);
-      const place = method === "cash" ? drawer!.id : method;
-      const b = await booked("full", ["Side"], place);
+      const b = await booked("full", ["Side"], await placeFor(method));
       const paymentId = await apply(b);
       const { app, cookie, db } = venue();
       const [listed] = await partPaymentsAmong(db, [b.advanceSaleId]);
@@ -257,10 +260,13 @@ describe("A €10 booking payment on a €6 meal", () => {
     },
   );
 
-  it.each(["full", "ticket"] as const)(
-    "reports the undelivered %s correction when the printer disappears after Print",
-    async (invoice) => {
-      const b = await booked(invoice);
+  it.each([
+    ["full", "outside_waitron"],
+    ["ticket", "cash"],
+  ] as const)(
+    "reports the undelivered %s correction of a %s booking when the printer disappears after Print",
+    async (invoice, by) => {
+      const b = await booked(invoice, ["Side"], await placeFor(by));
       const paymentId = await apply(b);
       await letTheTillPrintReceipts(venue());
       await takeTheTillsPrinter(venue());
@@ -466,16 +472,21 @@ describe("A €10 booking payment on a €6 meal", () => {
     }
   });
 
-  it.each(["full", "ticket"] as const)(
-    "refuses one address for two bookings and sends each %s correction once to its own address",
-    async (invoice) => {
+  it.each([
+    ["full", "outside_waitron"],
+    ["ticket", "cash"],
+  ] as const)(
+    "refuses one address for two bookings and sends each %s correction once to its own address, paid by %s",
+    async (invoice, by) => {
       const { db } = venue();
       await inTx(venue(), (tx) => setReceiptContact(tx, "venue@example.test"));
       onTestFinished(() => inTx(venue(), (tx) => setReceiptContact(tx)));
       await letTheTillPrintReceipts(venue());
-      const b = await booked(invoice);
+      const place = await placeFor(by);
+      const b = await booked(invoice, ["Side"], place);
       const other = await bookedParty(at, "Set dinner", {
         dishes: ["Side"],
+        place,
         amount: "10.00",
         company: { ...ACME, legalName: "North SL", taxId: "B76543214" },
       });
@@ -560,20 +571,28 @@ describe("A €10 booking payment on a €6 meal", () => {
 
   const drawer = "chosen";
   const changed = [409, "drawer.assignment_changed"];
-  it.each([
-    { till: "with its own drawer", ask: { drawer: "none" }, says: changed },
-    { till: "without a drawer", ask: {}, says: changed },
-    { till: "without a drawer", ask: { drawer: randomUUID() }, says: changed },
-    { till: "without a drawer", ask: { drawer }, says: [200, -400] },
-    { till: "without a drawer", ask: { drawer: "none" }, says: [200] },
-    { till: "without a drawer", ask: { outside: true }, says: [200] },
-    { till: "without a drawer", ask: { outside: true, drawer }, says: changed },
-    { till: "that may not open one", ask: {}, says: [400, "drawer.no_printer"] },
-    { till: "that may not open one", ask: { drawer }, says: changed },
-  ])(
-    "a till $till asked $ask answers $says, as the bill's own Refund does",
-    async ({ till, ask, says }) => {
-      const b = await booked();
+  it.each(
+    [
+      { till: "with its own drawer", ask: { drawer: "none" }, says: changed },
+      { till: "without a drawer", ask: {}, says: changed },
+      { till: "without a drawer", ask: { drawer: randomUUID() }, says: changed },
+      { till: "without a drawer", ask: { drawer }, says: [200, -400] },
+      { till: "without a drawer", ask: { drawer: "none" }, says: [200] },
+      { till: "without a drawer", ask: { outside: true }, says: [200] },
+      { till: "without a drawer", ask: { outside: true, drawer }, says: changed },
+      { till: "that may not open one", ask: {}, says: [400, "drawer.no_printer"] },
+      {
+        till: "that may not open one",
+        by: "cash" as const,
+        ask: {},
+        says: [400, "drawer.no_printer"],
+      },
+      { till: "that may not open one", ask: { drawer }, says: changed },
+    ].map((row) => ({ by: "outside_waitron" as const, ...row })),
+  )(
+    "a till $till asked $ask answers $says, as the bill's own Refund does, for a booking paid by $by",
+    async ({ till, ask, says, by }) => {
+      const b = await booked("full", ["Side"], await placeFor(by));
       const own = await booked("full", ["Side", "Snack"]);
       const bookingPayment = await apply(b);
       const paid = await apply(own);
@@ -697,14 +716,20 @@ describe("A €10 booking payment and €5 cash", () => {
   );
 });
 
-it.each(["exact", "tip", "refund", "day close"])(
-  "keeps the meal in the quarter paid when closed after midnight (%s)",
-  async (way) => {
+it.each([
+  ["exact", "cash"],
+  ["tip", "outside_waitron"],
+  ["refund", "outside_waitron"],
+  ["day close", "cash"],
+] as const)(
+  "keeps the meal in the quarter paid when closed after midnight (%s, booking paid by %s)",
+  async (way, by) => {
     vi.setSystemTime(new Date("2027-03-31T21:30:00Z"));
     try {
       const b = await booked(
         "full",
         way === "tip" || way === "refund" ? ["Side"] : ["Small plate", "Small plate"],
+        await placeFor(by),
       );
       const payment = await apply(b);
       vi.setSystemTime(new Date("2027-03-31T22:30:00Z"));

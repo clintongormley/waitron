@@ -5,6 +5,7 @@ import { BOOKINGS_PERMISSIONS } from "@waitron/bookings";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { readBillAdvances } from "./bill-advances.js";
+import { readRefundDrawers } from "./drawer-close-reminders.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send } from "./testing/bill-venue.js";
 import { pressClose } from "./testing/exactly-paid-fixture.js";
@@ -29,10 +30,12 @@ const main = useVenueDb({
   timeoutMs: 120_000,
 });
 const on = (b: AdvanceVenue) => dayCloseReopenedSteps(() => b);
-async function tables(plates = 3) {
+async function tables(plates = 3, by = "outside_waitron") {
   const old = await provisionOldBox(main.db);
   const dishes = Array<string>(plates).fill("Small plate");
-  const b = await bookedParty(old, "Set dinner", { dishes, amount: "10.00", invoice: "ticket" });
+  const place = by === "cash" ? (await inTx(old.venue, readRefundDrawers))[0]!.id : by;
+  const paid = { amount: "10.00", invoice: "ticket", place } as const;
+  const b = await bookedParty(old, "Set dinner", { dishes, ...paid });
   return { old, ...b, mia: b.advanceSaleId, other: await on(old).advances.seated(...dishes) };
 }
 const take = (box: AdvanceVenue, billId: string, advanceSaleId: string) =>
@@ -54,8 +57,8 @@ async function adminSession(box: AdvanceVenue): Promise<string> {
   ).token;
 }
 
-async function paidThere() {
-  const { old, billId, other, mia } = await tables();
+async function paidThere(by?: string) {
+  const { old, billId, other, mia } = await tables(3, by);
   const now = await takeOverOnCopy(old);
   on(old).ok(await take(old, other, mia));
   await cash(old, other, "5.00");
@@ -306,10 +309,14 @@ it.each([
   },
 );
 
-it.each(["cash", "day close"])(
-  "counts no booking money spent elsewhere on reopening (%s)",
-  async (finish) => {
-    const { now, old, billId, mia } = await paidThere();
+it.each([
+  ["cash", "outside_waitron"],
+  ["cash", "cash"],
+  ["day close", "outside_waitron"],
+])(
+  "counts no booking money spent elsewhere on reopening (%s), paid by %s",
+  async (finish, method) => {
+    const { now, old, billId, mia } = await paidThere(method);
     await answerNotPaid(now, billId);
     on(now).ok(await take(now, billId, mia));
     await returnedTo(now, old);
@@ -320,7 +327,7 @@ it.each(["cash", "day close"])(
     const balance = await onAdvance.balance(billId);
     expect(balance.outstanding).toBe("10.00");
     expect(balance.payments).toContainEqual(
-      expect.objectContaining({ method: "outside_waitron", booking: true, left: "0.00" }),
+      expect.objectContaining({ method, booking: true, left: "0.00" }),
     );
     expect(await offered(now, billId)).toEqual([]);
     if (finish === "cash") {

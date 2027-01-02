@@ -124,7 +124,11 @@ describe("a booking's payment in Bills", () => {
       });
     }
     const payments = await ask({ type: "payments" });
-    expect(paymentOf(payments, cash.saleId)).toMatchObject({ method: "cash", amount: "50.00" });
+    expect(paymentOf(payments, cash.saleId)).toMatchObject({
+      method: "cash",
+      amount: "50.00",
+      workingOrderId: null,
+    });
     expect(paymentOf(payments, outside.saleId)).toMatchObject({ method: "outside_waitron" });
     expect(await inTx(venue, (tx) => tx.select({ method: tenders.method }).from(tenders))).toEqual([
       { method: "cash" },

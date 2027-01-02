@@ -30,6 +30,7 @@ import {
   settleOrder,
 } from "../test/fixtures.js";
 import type { SeededVenue } from "../test/fixtures.js";
+import { seedTenderRefund } from "../test/tender-refund-fixtures.js";
 import { computeCashUp } from "./cash-up.js";
 import type { CashUp, DailyCloseInput, TenderMethod } from "./types.js";
 
@@ -758,6 +759,20 @@ describe("computeCashUp — bill payments and their refunds", () => {
     expect(await takings("2026-08-04")).toEqual(firstDay);
     expect(await takings("2026-08-05")).toEqual([
       [null, [{ method: "cash", amount: "0.00", tip: "3.00" }]],
+    ]);
+
+    const [tender] = await suite.db
+      .select()
+      .from(tenders)
+      .where(eq(tenders.billPaymentId, billPaymentId));
+    const refunded = { applied: "0.00", tip: "1.00", keptTip: "1.00", state: "completed" } as const;
+    await seedTenderRefund(
+      suite.db,
+      { saleId: advanceSaleId, tenderId: tender!.id, method: "cash", venue },
+      { ...refunded, createdAt: day2Noon, at: day2Noon },
+    );
+    expect(await takings("2026-08-05")).toEqual([
+      [null, [{ method: "cash", amount: "-1.00", tip: "2.00" }]],
     ]);
   });
 
