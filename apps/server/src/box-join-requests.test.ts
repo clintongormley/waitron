@@ -92,72 +92,36 @@ describe("hello", () => {
     });
   });
 
-  it("holds one unrevealed hello per address", () => {
-    const { hello, reveal, advance } = setup();
+  it("replaces a lost hello immediately and accepts only the new reveal", () => {
+    const { hello, reveal } = setup();
     hello("10.0.0.1");
-    advance(1_000);
-    expect(hello("10.0.0.1")).toEqual({
-      refused: "full",
-      limit: "address",
-      retryAt: iso(30_000),
-      max: 5,
-      minutes: 1,
-    });
-    reveal("req-1", "10.0.0.1");
     expect(hello("10.0.0.1")).toMatchObject({ requestId: "req-2" });
+    expect(reveal("req-1", "10.0.0.1")).toEqual({ refused: "not_found" });
+    expect(reveal("req-2", "10.0.0.1")).toMatchObject({ mainNonce: mainNonceOf("req-2") });
   });
 
-  it("takes five hellos a minute from one address", () => {
-    const { store, hello, advance } = setup();
-    for (let n = 1; n <= 5; n++) {
-      hello("10.0.0.1");
-      store.cancel({ requestId: `req-${n}`, seq: 1 });
-      advance(1_000);
+  it("keeps only the latest unfinished request from each address across repeated retries", () => {
+    const { store, hello } = setup();
+    for (let round = 0; round < 6; round++) {
+      for (let n = 1; n <= 24; n++) {
+        expect(hello(`10.0.0.${n}`)).toMatchObject({ requestId: `req-${round * 24 + n}` });
+      }
     }
-    expect(hello("10.0.0.1")).toEqual({
-      refused: "full",
-      limit: "address",
-      retryAt: iso(60_000),
-      max: 5,
-      minutes: 1,
-    });
-    advance(55_000);
-    expect(hello("10.0.0.1")).toMatchObject({ requestId: "req-6" });
+    for (let id = 1; id <= 120; id++) expect(store.requestFor(`req-${id}`)).toBeNull();
+    for (let n = 1; n <= 24; n++) {
+      expect(store.requestFor(`req-${120 + n}`)).toMatchObject({ address: `10.0.0.${n}` });
+    }
   });
 
-  it("takes twenty hellos a minute in total", () => {
-    const { hello, advance } = setup();
-    for (let n = 1; n <= 20; n++) hello(`10.0.0.${n}`);
-    advance(10_000);
-    expect(hello("10.0.1.1")).toEqual({
-      refused: "full",
-      limit: "network",
-      retryAt: iso(60_000),
-      max: 20,
-      minutes: 1,
-    });
-    advance(50_000);
-    expect(hello("10.0.1.1")).toMatchObject({ requestId: "req-21" });
-  });
-
-  it("drops a hello not revealed within 30 seconds", () => {
-    const { hello, reveal, advance } = setup();
+  it("expires an unfinished request at 30 steady seconds even if the wall clock steps back", () => {
+    const { store, clock, hello, reveal, advance } = setup();
     hello("10.0.0.1");
+    clock.wall -= 60 * 60_000;
     advance(29_999);
-    expect(hello("10.0.0.1")).toMatchObject({ refused: "full" });
+    expect(store.requestFor("req-1")).toMatchObject({ revealed: false });
     advance(1);
     expect(reveal("req-1", "10.0.0.1")).toEqual({ refused: "not_found" });
     expect(hello("10.0.0.1")).toMatchObject({ requestId: "req-2" });
-  });
-
-  it("measures time on the steady clock, so a wall-clock step back does not stretch it", () => {
-    const { clock, hello, reveal } = setup();
-    hello("10.0.0.1");
-    clock.wall -= 60 * 60_000;
-    clock.steady += 29_999;
-    expect(hello("10.0.0.1")).toMatchObject({ refused: "full", limit: "address" });
-    clock.steady += 1;
-    expect(reveal("req-1", "10.0.0.1")).toEqual({ refused: "not_found" });
   });
 });
 

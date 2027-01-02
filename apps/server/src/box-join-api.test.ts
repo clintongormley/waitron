@@ -104,20 +104,12 @@ describe("the main box's box-to-box join routes", () => {
 
   it("holds one unrevealed hello from an address when two arrive at once", async () => {
     const box = newBox("192.168.1.20");
-    const responses = await Promise.all([
-      post("hello", helloBody(box), box.address),
-      post("hello", helloBody(box), box.address),
-    ]);
-    const answers = await Promise.all(
-      responses.map(async (r) => [
-        r.status,
-        ((await r.json()) as { error?: { code: string } }).error?.code,
-      ]),
-    );
-    expect(answers.sort()).toEqual([
-      [200, undefined],
-      [429, "mirror.join_full"],
-    ]);
+    const answers = await Promise.all([hello(box), hello(box)]);
+    expect(answers[0].requestId).not.toBe(answers[1].requestId);
+    const held = answers.filter(({ requestId }) => requests.requestFor(requestId) !== null);
+    expect(held).toHaveLength(1);
+    const response = await post("reveal", revealBody(box, held[0]!.requestId), box.address);
+    expect(response.status).toBe(200);
   });
 
   it.each([
@@ -134,7 +126,7 @@ describe("the main box's box-to-box join routes", () => {
     expect(response.status).toBe(200);
   });
 
-  it("counts refused hellos against the address limit, before reading the venue", async () => {
+  it("still checks the box name on the sixth attempt from one address", async () => {
     const other = generateStandbyIdentity();
     const named = newBox("192.168.1.20", {
       ...other,
@@ -148,10 +140,7 @@ describe("the main box's box-to-box join routes", () => {
         ((await response.json()) as { error: { code: string } }).error.code,
       ]);
     }
-    expect(statuses).toEqual([
-      ...Array.from({ length: 5 }, () => [409, "mirror.standby_name_taken"]),
-      [429, "mirror.join_full"],
-    ]);
+    expect(statuses).toEqual(Array.from({ length: 6 }, () => [409, "mirror.standby_name_taken"]));
   });
 
   it("refuses a later request from an address the hello does not list", async () => {
