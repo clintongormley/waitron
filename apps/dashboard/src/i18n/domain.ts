@@ -14,7 +14,8 @@ import {
   resolveNameTable,
   type NameTable,
 } from "@waitron/dashboard-kit";
-import type { AccessRole } from "../api/staff-api.js";
+import { hoursText } from "@waitron/dashboard-modules/hours-ui";
+import type { AbsenceKind, AccessRole } from "../api/staff-api.js";
 import type { PersonRole } from "../api/account-api.js";
 import { printerDetail, type PrinterPaper } from "@waitron/ui";
 import type { PagePrinterRow } from "../api/printing-api.js";
@@ -74,106 +75,6 @@ const ALLERGEN_KIND_NAMES: NameTable = {
   brazil_nuts: { en: "Brazil nuts", es: "Nueces de Brasil" },
   pistachios: { en: "Pistachios", es: "Pistachos" },
   macadamia: { en: "Macadamia or Queensland nuts", es: "Nueces macadamia o nueces de Australia" },
-};
-
-const ABSENCE_KIND_NAMES: NameTable = {
-  holiday: {
-    en: "Holiday",
-    es: "Vacaciones",
-    "ca-ES": "Vacances",
-    "eu-ES": "Oporrak",
-    "gl-ES": "Vacacións",
-  },
-  sick_leave: {
-    en: "Sick leave",
-    es: "Baja",
-    "ca-ES": "Baixa mèdica",
-    "eu-ES": "Gaixotasunagatiko baja",
-    "gl-ES": "Baixa médica",
-  },
-  leave: { en: "Leave", es: "Permiso", "ca-ES": "Permís", "eu-ES": "Baimena", "gl-ES": "Permiso" },
-  unpaid: {
-    en: "Unpaid leave",
-    es: "Permiso sin sueldo",
-    "ca-ES": "Permís sense sou",
-    "eu-ES": "Soldatarik gabeko baimena",
-    "gl-ES": "Permiso sen soldo",
-  },
-};
-
-// Feminine agreement: "ausencia" is feminine.
-const ABSENCE_STATUS_NAMES: NameTable = {
-  requested: {
-    en: "Requested",
-    es: "Solicitada",
-    "ca-ES": "Sol·licitada",
-    "eu-ES": "Eskatuta",
-    "gl-ES": "Solicitada",
-  },
-  approved: {
-    en: "Approved",
-    es: "Aprobada",
-    "ca-ES": "Aprovada",
-    "eu-ES": "Onartuta",
-    "gl-ES": "Aprobada",
-  },
-  rejected: {
-    en: "Declined",
-    es: "Rechazada",
-    "ca-ES": "Rebutjada",
-    "eu-ES": "Baztertuta",
-    "gl-ES": "Rexeitada",
-  },
-};
-
-// Masculine agreement: "cambio" is masculine.
-const SWAP_STATUS_NAMES: NameTable = {
-  requested: {
-    en: "Requested",
-    es: "Solicitado",
-    "ca-ES": "Sol·licitat",
-    "eu-ES": "Eskatuta",
-    "gl-ES": "Solicitado",
-  },
-  accepted: {
-    en: "Accepted",
-    es: "Aceptado",
-    "ca-ES": "Acceptat",
-    "eu-ES": "Lankideak onartuta",
-    "gl-ES": "Aceptado",
-  },
-  approved: {
-    en: "Approved",
-    es: "Aprobado",
-    "ca-ES": "Aprovat",
-    "eu-ES": "Onartuta",
-    "gl-ES": "Aprobado",
-  },
-  rejected: {
-    en: "Declined",
-    es: "Rechazado",
-    "ca-ES": "Rebutjat",
-    "eu-ES": "Baztertuta",
-    "gl-ES": "Rexeitado",
-  },
-};
-
-const SWAP_DIRECTION_NAMES: NameTable = {
-  offered_to_me: {
-    en: "Offered to me",
-    es: "Me lo ofrecen",
-    "ca-ES": "Me l’ofereixen",
-    "ca-ES-valencia": "Me l’oferixen",
-    "eu-ES": "Niri eskainita",
-    "gl-ES": "Ofrécenmo",
-  },
-  requested_by_me: {
-    en: "Requested by me",
-    es: "Lo pido yo",
-    "ca-ES": "L’he sol·licitat jo",
-    "eu-ES": "Nik eskatuta",
-    "gl-ES": "Soliciteino eu",
-  },
 };
 
 const PURCHASE_REGIME_NAMES: NameTable = {
@@ -271,10 +172,6 @@ const PRINT_JOB_STATUS_NAMES: NameTable = {
 
 export const DOMAIN_TABLES = {
   ALLERGEN_STATE_NAMES,
-  ABSENCE_KIND_NAMES,
-  ABSENCE_STATUS_NAMES,
-  SWAP_STATUS_NAMES,
-  SWAP_DIRECTION_NAMES,
   PURCHASE_REGIME_NAMES,
   PURCHASE_VAT_KIND_NAMES,
   PRINT_TRANSPORT_NAMES,
@@ -322,20 +219,8 @@ export function jobStatusName(value: string, locale: string = currentLocale()): 
   return resolveNameTable(PRINT_JOB_STATUS_NAMES, value, locale);
 }
 
-export function absenceKindName(kind: string, locale: string = currentLocale()): string {
-  return resolveNameTable(ABSENCE_KIND_NAMES, kind, locale);
-}
-
-export function absenceStatusName(status: string, locale: string = currentLocale()): string {
-  return resolveNameTable(ABSENCE_STATUS_NAMES, status, locale);
-}
-
-export function swapStatusName(status: string, locale: string = currentLocale()): string {
-  return resolveNameTable(SWAP_STATUS_NAMES, status, locale);
-}
-
-export function swapDirectionName(direction: string, locale: string = currentLocale()): string {
-  return resolveNameTable(SWAP_DIRECTION_NAMES, direction, locale);
+export function absenceKindName(kind: AbsenceKind, locale: string = currentLocale()): string {
+  return hoursText(locale, `schedule.kind.${kind}`);
 }
 
 export function statusName(value: string, locale: string = currentLocale()): string {
