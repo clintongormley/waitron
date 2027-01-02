@@ -111,6 +111,10 @@ import {
   seriesId as brandSeriesId,
   workingOrderId as brandWorkingOrderId,
 } from "@waitron/shared";
+import { SumUpCloudProvider } from "@waitron/payments-sumup";
+import { FakeSumUp } from "@waitron/payments-sumup/src/testing/fake-sumup.js";
+import { captureAlerts } from "@waitron/payments/test/capture-alerts.js";
+import { ownsEveryPayment } from "@waitron/payments/test/seed.js";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import type { BillPaymentsPass } from "./bill-payments-loop.js";
@@ -139,7 +143,9 @@ import {
   tabWith,
   takeContribution,
   tendersOfBill,
+  torteByReaderBody,
   type BillVenue,
+  withSimplifiedInvoiceLimit,
   withTablePayFirst,
 } from "./testing/bill-venue.js";
 import "./errors.js";
@@ -852,6 +858,131 @@ describe("a pending card with no provider row (design §8 test 16)", () => {
     expect(during).toBe("pending");
     expect(paid.json).toMatchObject({ outcome: "received" });
   });
+});
+
+describe("a SumUp card with no answer at first, then no charge", () => {
+  /** The venue's card payments go to SumUp's own code over its test double until the test ends. */
+  function sumUpAtTheReader() {
+    const client = new FakeSumUp();
+    const provider = new SumUpCloudProvider({
+      captureAlerts,
+      client,
+      db: venue.db,
+      incidents: () => Promise.resolve(true),
+      poll: { maxAttempts: 1, intervalMs: 0, sleep: () => Promise.resolve() },
+    });
+    const collect = provider.collect.bind(provider);
+    vi.spyOn(provider, "collect").mockImplementation((params) =>
+      collect({ ...params, readerRef: "rdr_test" }),
+    );
+    const pool = vi.spyOn(venue.pool, "get").mockResolvedValue(provider);
+    onTestFinished(() => pool.mockRestore());
+    return {
+      client,
+      async answerLate(billPaymentId: string, status: "FAILED" | "CANCELLED") {
+        const [row] = await venue.db
+          .select({ ref: payments.externalRef })
+          .from(payments)
+          .where(eq(payments.billPaymentId, billPaymentId));
+        client.setStatus(row!.ref!, status);
+      },
+      async minuteJob() {
+        const owners = await ownsEveryPayment(venue.db);
+        await testCardFollowUp({
+          sweepProviders: async () => [provider],
+          owners: () => owners,
+          settle,
+        }).pass({ now: new Date(), signal: new AbortController().signal });
+      },
+    };
+  }
+
+  const salesOf = (billId: string) =>
+    venue.db
+      .select({ total: sales.total, correctsSaleId: sales.correctsSaleId })
+      .from(sales)
+      .where(eq(sales.workingOrderId, billId));
+
+  it.each(["FAILED", "CANCELLED"] as const)(
+    "the minute job alone makes the amount owed again and a new card closes the bill: %s",
+    async (status) => {
+      const sumup = sumUpAtTheReader();
+      const billId = await tabWith(venue, "Seafood rice");
+      sumup.client.stallNext();
+      expect((await cardContribution(billId, "35.00")).json).toMatchObject({ outcome: "timeout" });
+      const [silent] = await paymentRows(venue, billId);
+      await sumup.minuteJob();
+      expect((await balance(billId)).json).toMatchObject({
+        reserved: "35.00",
+        outstanding: "0.00",
+      });
+
+      await sumup.answerLate(silent!.id, status);
+      await sumup.minuteJob();
+
+      expect((await balance(billId)).json).toMatchObject({
+        reserved: "0.00",
+        outstanding: "35.00",
+      });
+      expect(await stateOf(silent!.id)).toBe("failed");
+      expect(await statusOf(venue, billId)).toBe("open");
+      expect(fiscalRecordCount(venue, billId)).toBe(0);
+
+      expect((await cardContribution(billId, "35.00")).json).toMatchObject({ outcome: "received" });
+      expect(await statusOf(venue, billId)).toBe("settled");
+      expect(await salesOf(billId)).toEqual([{ total: 3500, correctsSaleId: null }]);
+      expect(fiscalRecordCount(venue, billId)).toBe(1);
+    },
+  );
+
+  it.each([
+    { dish: "goes back", limit: undefined, billStatus: "open", filed: [] },
+    {
+      dish: "cannot go back",
+      limit: "20.00",
+      billStatus: "settled",
+      filed: [{ total: 300, correctsSaleId: null }],
+    },
+  ])(
+    "after Pay for items the minute job files the table bill's receipt only when the dish $dish",
+    async ({ limit, billStatus, filed }) => {
+      const sumup = sumUpAtTheReader();
+      const billId = await tabWith(venue, "Small beer", TORTE);
+      await takeContribution(venue, billId, "3.00");
+      sumup.client.stallNext();
+      const answer = await send(
+        venue.app,
+        venue.cookie,
+        "POST",
+        `/api/working-orders/${billId}/item-payments`,
+        await torteByReaderBody(venue, billId),
+      );
+      expect(answer.json).toMatchObject({ payment: { outcome: "timeout" } });
+      const itemsBill = answer.json.billId as string;
+      const [silent] = await paymentRows(venue, itemsBill);
+      await sumup.minuteJob();
+      expect(await stateOf(silent!.id)).toBe("pending");
+      const before = fiscalRecordCount(venue);
+
+      await sumup.answerLate(silent!.id, "FAILED");
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const pass = () => sumup.minuteJob();
+      await (limit === undefined ? pass() : withSimplifiedInvoiceLimit(venue, limit, pass)).finally(
+        () => warn.mockRestore(),
+      );
+
+      expect(await stateOf(silent!.id)).toBe("failed");
+      expect(await statusOf(venue, billId)).toBe(billStatus);
+      expect(await salesOf(billId)).toEqual(filed);
+      expect(await salesOf(itemsBill)).toEqual([]);
+      expect(fiscalRecordCount(venue) - before).toBe(filed.length);
+      const owing = limit === undefined ? billId : itemsBill;
+      expect((await balance(owing)).json).toMatchObject({
+        reserved: "0.00",
+        outstanding: "18.00",
+      });
+    },
+  );
 });
 
 describe("rows written within one millisecond", () => {

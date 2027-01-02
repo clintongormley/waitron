@@ -717,9 +717,7 @@ export class SumUpCloudProvider implements PaymentProvider {
       const failed = await failWith(
         key,
         status,
-        paymentRef !== undefined && outcome.kind === "failed" && row.billPaymentId !== null
-          ? t.status
-          : undefined,
+        outcome.kind === "failed" && row.billPaymentId !== null ? t.status : undefined,
       );
       if (failed.raised) incidentsRaised++;
       if (failed.resolved) declined++;
