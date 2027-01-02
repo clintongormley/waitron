@@ -128,7 +128,7 @@ describe("the F3 canje drain path", () => {
     const row = await rawRegistro(saleId);
 
     // Mirrors drain.ts's `toEnvioRegistro` and `cabeceraFor`, both module-private:
-    // rebuild the record, stamp our registro id as RefExterna, and wrap it as the drainer does.
+    // rebuild the record, give it the RefExterna of a sale with no bill, and wrap it likewise.
     const record = fromRegistroRow(row) as RegistroAlta;
     const envio: EnvioRegistro = { RegistroAlta: { ...record, RefExterna: row.id } };
     const cabecera: Cabecera = {

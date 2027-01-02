@@ -717,6 +717,9 @@ type; a correction from F2 to F1 therefore refuses the existing R5/F3 paths, whi
 F2 permits them. Void identity and origin come from the issued original, while its chain pointer
 uses the current head. These are synthetic storage and backend checks; no new remedy is enabled.
 
+**2 January 2027 (A2791):** the reference now also names the record's bill after its row id
+(`referenceOf`, `packages/fiscal-verifactu/src/bill-reference.ts`).
+
 **1 November 2026, Task 8 administrator action boundary.** The fiscal module grants
 `fiscal.remedy` to administrators only. `applyRecordCorrection` checks the live management
 session and the caller's server policy before creating a correction and its case-resolution event
@@ -2584,7 +2587,7 @@ check against a second clock, and dropped the installation code from the sheet; 
   passed requirements review.
 
 - **Reply matching (owner, 2026-10-06).** Line N of AEAT's reply is paired with record N of the envío, and is
-applied only when it carries that record's reference, names the invoice (issuer NIF, number, date)
+applied only when its reference holds that record's id, names the invoice (issuer NIF, number, date)
 the record was sent as, and names no operation (`Operacion.TipoOperacion`) other than the one sent;
 a line with no operation is not refused for that.
 

@@ -169,7 +169,8 @@ XML-reserved characters arrive as their own source text, and a reference to a ch
 forbids is removed entirely. Named forms (`&amp;` and the rest) still decode, and `escape.ts` writes
 nothing but named forms. The upgrade shipped WITHOUT compensating for it, on this argument: every
 parsed AEAT value that is matched against one of ours is a value WE minted and AEAT echoed —
-`RefExterna` (a UUID), `NumSerieFactura` (emitted only from `NUMSERIE_PATTERN`'s charset) and
+`RefExterna` (our record's UUID and, since A2791, `/` and part of the bill's: hex digits, hyphens
+and `/` only), `NumSerieFactura` (emitted only from `NUMSERIE_PATTERN`'s charset) and
 `Huella` (hex) — and none of those characters is ever entity-encoded. **The limit of that receipt:
 nothing validates a value on the way back IN** — `NUMSERIE_PATTERN` runs only on the outgoing
 record — so it is an assumption about AEAT's serialiser, not an invariant this code enforces. If it

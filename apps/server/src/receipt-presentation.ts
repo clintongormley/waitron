@@ -1,5 +1,12 @@
 import { getCountryPack } from "@waitron/country-packs";
-import { readTaxpayer, tenders, tableExists, type Taxpayer, type Transaction } from "@waitron/db";
+import {
+  originalsOf,
+  readTaxpayer,
+  tenders,
+  tableExists,
+  type Taxpayer,
+  type Transaction,
+} from "@waitron/db";
 import { sql } from "drizzle-orm";
 import { payments } from "@waitron/payments";
 import { readReceiptLanguage } from "@waitron/menu";
@@ -13,7 +20,6 @@ import {
 import { readVenueAddressAndLine } from "./venue-address.js";
 import { readPresentations } from "@waitron/media";
 import { readVenueLogoName } from "./receipt-venue-logo.js";
-import { originalsOf } from "./sale-originals.js";
 
 export async function readSimulatedCardPayment(
   tx: Transaction,
@@ -23,7 +29,7 @@ export async function readSimulatedCardPayment(
   if (!practiceMode) return false;
   if (!(await tableExists(tx, "payments"))) return false;
   const charge = await tx.execute(sql`
-    ${originalsOf(saleId)}
+    ${originalsOf(sql`${saleId}`)}
     select distinct p.provider from ${payments} p join originals o on p.sale_id = o.id
     where p.state in ('captured', 'refunded', 'partially_refunded')
       and not exists (select 1 from ${tenders} t join originals o on t.sale_id = o.id where t.method <> 'card')

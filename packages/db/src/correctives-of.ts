@@ -49,6 +49,19 @@ export function ownCorrectivesOf(corrective: SQL, saleId: SQL): SQL {
           where correctives_of_r.corrects_sale_id = ${saleId} and correctives_of_r.replaces_original = 1))`;
 }
 
+/** `with recursive originals(id)`: `saleId` and every sale it was made from, back through
+ * corrections, credits and full invoices (`sale_reissues`). */
+export function originalsOf(saleId: SQL): SQL {
+  return sql`with recursive originals(id) as (
+      select ${saleId}
+      union
+      select coalesce(s.corrects_sale_id, s.credits_sale_id, ri.original_sale_id) from sales s
+        join originals o on s.id = o.id
+        left join sale_reissues ri indexed by sale_reissues_invoice_key on ri.invoice_sale_id = s.id
+        where coalesce(s.corrects_sale_id, s.credits_sale_id, ri.original_sale_id) is not null
+    )`;
+}
+
 /** The id of the document the credit `creditSaleId` cancelled when a bill was invoiced again: the
  * receipt, or the full invoice, even where the credit corrects that invoice's replacement. */
 export function documentCancelledBy(creditSaleId: SQLWrapper): SQL<string | null> {

@@ -95,7 +95,7 @@ describe("drain — happy path", () => {
     expect(rows.rows.every((r) => r.confirmado_en !== null)).toBe(true);
   });
 
-  it("stamps RefExterna = registro id, so AEAT stored our id", async () => {
+  it("sends the registro id alone as RefExterna for a sale with no bill, and AEAT stores it", async () => {
     await drain(deps, new Date("2026-07-21T00:01:00Z"));
     const stored = aeat.stored();
     expect(new Set(stored.map((s) => s.refExterna))).toEqual(new Set(seeded.registroIds));

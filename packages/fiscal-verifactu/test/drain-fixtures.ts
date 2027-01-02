@@ -16,7 +16,12 @@ import type { Entorno, RegistroRow } from "../src/registro-row.js";
 import { TEST_SISTEMA, nifWithControlLetter } from "../src/testing/seed.js";
 import { seedTaxpayerWithSif } from "./fixtures.js";
 import { steadyClock } from "./write-path-fixtures.js";
-import { seedDevice, seedVenueSettings, seedBusinessDay } from "@waitron/db/testing/seed.js";
+import {
+  seedBusinessDay,
+  seedDevice,
+  seedVenueSettings,
+  seedWorkingOrder,
+} from "@waitron/db/testing/seed.js";
 
 /** Restore the never-sent state for tests that run another pass without a stored wait. */
 export async function openSendingGate(db: Database): Promise<void> {
@@ -81,6 +86,8 @@ export interface SeededDrainOptions {
   entorno?: Entorno | null;
   /** The producer tax number each record's software block names. Defaults to `TEST_SISTEMA`'s. */
   producerNif?: string;
+  /** Gives each sale a bill of its own. */
+  onBills?: boolean;
 }
 
 export interface SeededDrain {
@@ -88,7 +95,7 @@ export interface SeededDrain {
   sifId: string;
   nif: string;
   legalName: string;
-  /** `verifactu_records.id` per seeded row — the RefExterna `drain` is expected to stamp. */
+  /** `verifactu_records.id` per seeded row — the whole RefExterna `drain` sends, unless `onBills`. */
   registroIds: string[];
   /** `keyOf(record)` per row (from `@waitron/verifactu`'s fake AEAT), for `aeat.reject`/
    * `aeat.dropRegistroDuplicadoDetail`. */
@@ -138,6 +145,8 @@ export async function insertPendingAlta(
     replacement?: { fechaOperacion: string };
     /** Makes the sale the credit of this receipt sale (`sales.credits_sale_id`), at -1.00. */
     creditsSaleId?: string;
+    /** The sale's bill. */
+    workingOrderId?: string | undefined;
   },
 ): Promise<{ registroId: string; numSerieFactura: string }> {
   const numSerieFactura = `S${String(params.secuencia)}/1`;
@@ -158,6 +167,7 @@ export async function insertPendingAlta(
       issuedOffsetMinutes: 60,
       total: params.creditsSaleId === undefined ? 0 : -100,
       creditsSaleId: params.creditsSaleId ?? null,
+      workingOrderId: params.workingOrderId ?? null,
       vatBreakdown: [],
       locale: "es",
       invoiceLocales: ["es"],
@@ -299,6 +309,8 @@ export async function seedPendingEnvios(
     const sequence = firstSequence + offset;
     // Deterministic, distinct, and hex-valid for `verifactu_records_huella_ck` (`^[0-9A-F]{64}$`).
     const huella = String(sequence).padStart(64, "0");
+    const bill =
+      opts.onBills === true ? await seedWorkingOrder(db, { nodeId, status: "placed" }) : undefined;
     const { registroId, numSerieFactura } = await insertPendingAlta(db, {
       nodeId,
       deviceId,
@@ -310,6 +322,7 @@ export async function seedPendingEnvios(
       generadoEn,
       entorno,
       producerNif: opts.producerNif,
+      workingOrderId: bill?.id,
     });
     registroIds.push(registroId);
     facturaKeys.push(`${sif.nif}|${numSerieFactura}|${toAeatDate(fecha)}`);

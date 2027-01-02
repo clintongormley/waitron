@@ -12,6 +12,7 @@ import {
   firstOfRepeatsSql,
   linkFromReceipt,
   movedOn,
+  originalsOf,
   ownCorrectivesOf,
 } from "./correctives-of.js";
 import { triggerRaised } from "./constraint-target.js";
@@ -625,4 +626,27 @@ describe("advancesStillTakenOff", () => {
       expect(takenOff(asked)).toBe(0);
     },
   );
+});
+
+describe("originalsOf", () => {
+  const originals = (saleId: string) =>
+    suite.db
+      .all<{ id: string }>(sql`${originalsOf(sql`${saleId}`)} select id from originals`)
+      .map(({ id }) => id)
+      .sort();
+
+  it("answers a sale and every sale it was made from, and no other", async () => {
+    const sell = await seller();
+    const receipt = await sell(1000);
+    const correction = await sell(-100, { correctsSaleId: receipt });
+    const credit = await sell(-900, { creditsSaleId: receipt });
+    const invoice = await sell(900, CUSTOMER);
+    await reissue(receipt, credit, invoice);
+    const later = await sell(-200, { correctsSaleId: invoice });
+
+    expect(originals(receipt)).toEqual([receipt]);
+    expect(originals(correction)).toEqual([correction, receipt].sort());
+    expect(originals(credit)).toEqual([credit, receipt].sort());
+    expect(originals(later)).toEqual([later, invoice, receipt].sort());
+  });
 });

@@ -41,6 +41,7 @@ export {
   firstOfRepeatsSql,
   linkFromReceipt,
   movedOn,
+  originalsOf,
   ownCorrectivesOf,
   returnWholeSql,
 } from "./correctives-of.js";

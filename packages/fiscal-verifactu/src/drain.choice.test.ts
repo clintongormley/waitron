@@ -17,7 +17,7 @@ interface Step {
 }
 
 // With no connection a pass runs again and again, and the whole box waits while each query runs.
-it("scans neither big table, and finds what holds later records back once, with no connection", async () => {
+it("scans no table of records or bills, and finds what holds later records back once, with no connection", async () => {
   await seedPendingEnvios(suite.db, { count: 2 });
   const execute = vi.spyOn(suite.db, "execute");
   const offline = { submit: () => Promise.reject(new Error("offline")) };
@@ -34,7 +34,9 @@ it("scans neither big table, and finds what holds later records back once, with 
 
   const plans = sent.map((query) => suite.db.all<Step>(sql`explain query plan ${query}`));
   const steps = plans.flat().map((step) => step.detail);
-  const scans = /^SCAN (r|e|earlier|prior|verifactu_(records|submissions))\b/;
+  const records = "r|e|earlier|prior|verifactu_records|verifactu_submissions";
+  const bills = "s|ri|sales|returned_sale_bills|bill_advances|bill_payments";
+  const scans = new RegExp(`^SCAN (${records}|${bills})\\b`);
   expect(steps.filter((step) => scans.test(step))).toEqual([]);
 
   const claims = plans.filter((plan) =>

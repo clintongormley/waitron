@@ -1,9 +1,15 @@
 import { eq, sql } from "drizzle-orm";
-import type { RecordSaleInput } from "@waitron/core";
-import { withTransaction, type Database, type Transaction } from "@waitron/db";
+import type { RecordCorrectionInput, RecordSaleInput } from "@waitron/core";
+import {
+  invoiceSeries,
+  saleLines,
+  withTransaction,
+  type Database,
+  type Transaction,
+} from "@waitron/db";
 import type { TrustedClock } from "@waitron/fiscal";
-import { jobOrigin, saleId as brandSaleId } from "@waitron/shared";
-import type { NodeId, SeriesId } from "@waitron/shared";
+import { jobOrigin, saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/shared";
+import type { NodeId, SaleId, SeriesId } from "@waitron/shared";
 import type { RegistroAlta, VerifactuClient } from "@waitron/verifactu";
 import { appendToChain } from "../src/chain.js";
 import { caseEventByActionKey, openFilingCase } from "../src/filing-cases.js";
@@ -93,6 +99,55 @@ export function saleInput(
     clock: steadyClock,
     ...overrides,
   };
+}
+
+const COFFEE = {
+  lineNo: 1,
+  name: "Coffee",
+  descriptions: { "es-ES": "Coffee" },
+  unitPrice: "5.00",
+  vatRate: "21.00",
+};
+
+/** Two coffees, 12.10, paid in cash at `settledAt`. */
+export const twoCoffees = (settledAt: Date) =>
+  ({
+    total: "12.10",
+    lines: [{ ...COFFEE, quantity: "2", lineTotal: "10.00", lineGross: "12.10" }],
+    settlement: {
+      kind: "immediate",
+      tenders: [{ method: "cash", amount: "12.10", tipAmount: "0.00", settledAt }],
+    },
+  }) satisfies Partial<RecordSaleInput>;
+
+/** `count` of the coffees of `saleId` taken off, 6.05 each. */
+export async function coffeesOff(
+  db: Database,
+  saleId: SaleId,
+  count: 1 | 2,
+): Promise<Pick<RecordCorrectionInput, "correctsSaleId" | "total" | "lines">> {
+  const [coffee] = await db.select().from(saleLines).where(eq(saleLines.saleId, saleId));
+  const [lineTotal, total] =
+    count === 1 ? (["-5.00", "-6.05"] as const) : (["-10.00", "-12.10"] as const);
+  const line = { ...COFFEE, quantity: `-${count}`, lineTotal, lineGross: total };
+  return { correctsSaleId: saleId, total, lines: [{ ...line, correctsLineId: coffee!.id }] };
+}
+
+/** The node's series for full invoices (F), corrections of receipts (R) and of full invoices (RF). */
+export async function seedOtherSeries(
+  db: Database,
+  nodeId: NodeId,
+): Promise<Record<"F" | "R" | "RF", SeriesId>> {
+  const rows = await db
+    .insert(invoiceSeries)
+    .values([
+      { nodeId, code: "F", purpose: "full" },
+      { nodeId, code: "R", purpose: "corrective" },
+      { nodeId, code: "RF", purpose: "full_corrective" },
+    ])
+    .returning({ id: invoiceSeries.id, code: invoiceSeries.code });
+  const ids = Object.fromEntries(rows.map(({ id, code }) => [code, brandSeriesId(id)]));
+  return ids as Record<"F" | "R" | "RF", SeriesId>;
 }
 
 /** The stored invoice number and generation time of the record `recordId` names, for suites

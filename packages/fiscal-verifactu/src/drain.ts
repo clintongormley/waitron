@@ -25,6 +25,7 @@ import {
   type DrainClient,
   type SendingRefusal,
 } from "./aeat-transport.js";
+import { billOfSale, recordIn, referenceOf } from "./bill-reference.js";
 import { classify } from "./certificate-check.js";
 import {
   certificateNotAccepted,
@@ -137,6 +138,7 @@ type DueRow = RegistroRow & {
   mensaje_error: string | null;
   /** The business's name as saved now; `nombre_razon_emisor` is the name at issue. */
   taxpayer_name: string;
+  bill_id: string | null;
 };
 
 /**
@@ -642,7 +644,7 @@ async function claimBatch(
         )
     )
     select r.*, c.intentos, c.technical_incidence, c.codigo_error, c.mensaje_error,
-      (select legal_name from taxpayer) as taxpayer_name
+      (select legal_name from taxpayer) as taxpayer_name, ${billOfSale(sql`r.sale_id`)} as bill_id
     from candidate c
     join verifactu_records r on r.id = c.id
     order by c.sif_id, c.secuencia
@@ -953,13 +955,14 @@ async function flushTechnicalFailure(db: Database, environment: Entorno): Promis
   forgetTechnicalFailure(db, environment, failure);
 }
 
-function toEnvioRegistro(row: RegistroRow): EnvioRegistro {
+function toEnvioRegistro(row: DueRow): EnvioRegistro {
   const record = fromRegistroRow(row);
-  // RefExterna is our registro id. Not a huella input, so safe to attach after hashing.
+  // Not a huella input, so safe to attach after hashing.
+  const RefExterna = referenceOf(row.id, row.bill_id);
   if (row.tipo_registro === "anulacion") {
-    return { RegistroAnulacion: { ...record, RefExterna: row.id } as never };
+    return { RegistroAnulacion: { ...record, RefExterna } as never };
   }
-  return { RegistroAlta: { ...(record as RegistroAlta), RefExterna: row.id } };
+  return { RegistroAlta: { ...(record as RegistroAlta), RefExterna } };
 }
 
 /** The heading names the business as saved now; each record keeps the name it was issued with. */
@@ -1018,7 +1021,7 @@ interface ResolvedReply {
 
 /**
  * Pairs line i of the reply with row i of the envío. No document we hold promises that AEAT
- * answers in the order sent, so a line is applied only when it carries its row's `RefExterna`,
+ * answers in the order sent, so a line is applied only when its `RefExterna` holds its row's id,
  * names the invoice the row was sent as, and names no other `TipoOperacion`; any other row is
  * unmatched, and so is every row when the reply's line count differs from the envío's. A line in
  * another position can then only leave records unknown, never be applied to a record it does not
@@ -1043,7 +1046,7 @@ async function resolveLines(
     const tipo = linea?.Operacion?.TipoOperacion;
     if (
       linea === undefined ||
-      linea.RefExterna !== row.id ||
+      recordIn(linea.RefExterna) !== row.id ||
       !sameFactura(linea.IDFactura, identidadEnviada) ||
       (tipo !== undefined && tipo !== operacionEnviada)
     ) {
