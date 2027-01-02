@@ -311,3 +311,27 @@ it.each([
 ] as const)("uses Valencian wording for %s including %s", (key, words) => {
   expect(t(key, "ca-ES-valencia")).toContain(words);
 });
+
+it.each([
+  ["ca-ES", "a partir del {retryAt}", "posteriors al {time}"],
+  ["ca-ES-valencia", "a partir del {retryAt}", "posteriors al {time}"],
+  ["gl-ES", "despois do {retryAt}", "posteriores ao {time}"],
+])("introduces a full date for join limits and missing sales in %s", (locale, retry, loss) => {
+  expect(t("connect.refusal.join_full_recent", locale)).toContain(retry);
+  expect(t("restore.facts.missing", locale)).toContain(loss);
+});
+
+it.each([
+  ["ca-ES", "no es podria reiniciar", "i torna-ho a provar, o tria"],
+  ["ca-ES-valencia", "no es podria reiniciar", "i torna-ho a provar, o tria"],
+  ["gl-ES", "non podería reiniciarse", "e téntao de novo, ou escolle"],
+  ["eu-ES", "ezin izango litzatekeelako berrabiarazi", "eta saiatu berriro, edo aukeratu"],
+])(
+  "distinguishes a restart check from a retry after installing Waitron in %s",
+  (locale, check, retry) => {
+    expect(t("shell.adopt.setting_unusable", locale)).toContain(check);
+    for (const source of ["restore", "bucket", "cloud"] as const) {
+      expect(t(`shell.${source}.other_version`, locale)).toContain(retry);
+    }
+  },
+);
