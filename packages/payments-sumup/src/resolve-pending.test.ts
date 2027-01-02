@@ -568,7 +568,7 @@ describe("SumUpCloudProvider.resolvePending", () => {
   });
 
   it.each(["FAILED", "CANCELLED", "missing"])(
-    "the minute job leaves a bill checkout without a recorded resolution for %s",
+    "the minute job saves SumUp's answer on a bill checkout, or none when it has no record: %s",
     async (status) => {
       const { provider, attempting, fake, t, raised } = await setup();
       const billPaymentId = await seedBillPayment(suite.db, t);
@@ -578,7 +578,17 @@ describe("SumUpCloudProvider.resolvePending", () => {
       await provider.resolvePending(later, await ownsEveryPayment(suite.db));
       expect(
         await suite.db.select().from(payments).where(eq(payments.billPaymentId, billPaymentId)),
-      ).toMatchObject([{ state: "failed", resolutionOutcome: null }]);
+      ).toMatchObject([
+        status === "missing"
+          ? { state: "failed", resolutionOutcome: null }
+          : {
+              state: "failed",
+              resolutionOutcome: "failed",
+              resolvedBy: null,
+              resolutionCancelledAtProvider: status === "CANCELLED",
+              resolutionProviderStatus: status,
+            },
+      ]);
       expect(raised).toHaveLength(status === "missing" ? 1 : 0);
       if (status === "missing")
         expect(raised[0]!.error.params).toEqual({ paymentRef: "sweep", status: "not_found" });
