@@ -1,13 +1,6 @@
 import { and, asc, desc, eq, gt, gte, inArray, lt, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
-import {
-  devices,
-  drawerEntries,
-  isReceiptPrinter,
-  persons,
-  printers,
-  type Transaction,
-} from "@waitron/db";
+import { drawerEntries, isReceiptPrinter, persons, printers, type Transaction } from "@waitron/db";
 import {
   addDecimal,
   centsToDecimal,
@@ -15,6 +8,7 @@ import {
   subtractDecimal,
   type Decimal,
 } from "@waitron/shared";
+import { assignedDrawers } from "./drawer-close-reminders.js";
 
 const recount = alias(drawerEntries, "recount");
 const linked = alias(drawerEntries, "linked");
@@ -108,10 +102,6 @@ async function readRows(tx: Transaction, nodeIds: readonly string[], filter: Fil
       finishName: finishPerson.displayName,
       drawerName: printers.name,
       deleted: sql<boolean>`${printers.deletedAt} is not null`.mapWith(Boolean),
-      assigned: sql<boolean>`exists (
-        select 1 from ${devices}
-        where ${devices.cashDrawerPrinterId} = ${printers.id} and ${devices.active} = 1
-      )`.mapWith(Boolean),
     })
     .from(drawerEntries)
     .innerJoin(printers, and(eq(printers.id, drawerEntries.printerId), isReceiptPrinter()))
@@ -134,7 +124,6 @@ function history(row: Awaited<ReturnType<typeof readRows>>[number]) {
     id: row.first.id,
     drawerId: row.first.printerId,
     drawerName: row.drawerName,
-    assigned: row.assigned,
     deleted: row.deleted,
     first,
     recount: recounted,
@@ -161,7 +150,9 @@ export async function listDrawerCloses(
   nodeIds: readonly string[],
   selection: Extract<Filter, { startAt: string }>,
 ) {
-  return (await readRows(tx, nodeIds, selection)).map(history);
+  const rows = await readRows(tx, nodeIds, selection);
+  const assigned = await assignedDrawers(tx);
+  return rows.map((row) => ({ ...history(row), assigned: assigned.has(row.first.printerId) }));
 }
 
 export async function readDrawerCloseForPrint(

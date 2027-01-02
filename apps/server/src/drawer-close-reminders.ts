@@ -12,7 +12,7 @@ import {
 import { profileAllows, resolveDevicePrinterIds } from "@waitron/layouts";
 import { businessDayAt, businessDayBoundaryAt, type BusinessDayClock } from "@waitron/shared";
 
-async function assignedDrawers(tx: Transaction) {
+export async function assignedDrawers(tx: Transaction) {
   const tills = await tx
     .select({
       id: devices.id,

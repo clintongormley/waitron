@@ -13,12 +13,14 @@ import {
   finishDrawerClose,
   subscribeToChanges,
   devices,
+  deviceProfiles,
   handoverActivations,
   isReceiptPrinter,
   printers,
   printJobs,
   withTransaction,
 } from "@waitron/db";
+import { setPrinterListsForTest } from "@waitron/db/testing/printers.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedDevice, seedNode, seedVenue, seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { startManagementSession } from "@waitron/identity";
@@ -37,6 +39,7 @@ let nodeId: string;
 let oldNode: string;
 let otherNode: string;
 let deviceId: string;
+let profileId: string;
 let drawer: string;
 let sparePrinter: string;
 let supervisor: string;
@@ -49,7 +52,7 @@ beforeEach(async () => {
   nodeId = await seedNode(store.db);
   oldNode = await seedNode(store.db);
   otherNode = await seedNode(store.db);
-  ({ deviceId } = await seedDevice(store.db));
+  ({ deviceId, profileId } = await seedDevice(store.db, { capabilities: ["open-cash-drawer"] }));
   await withTransaction(store.db, async (tx) => {
     const [first, second] = [
       await seedPersons(tx, { displayName: "Alex", role: "supervisor" }),
@@ -146,6 +149,25 @@ const print = (id: string, printerId: string, cookie = supervisor) =>
     body: JSON.stringify({ printerId }),
   });
 
+it("counts a profile default as assigned only while the till can open the drawer", async () => {
+  await saveCount(nodeId, drawer, "2026-11-20T19:00:00.000Z");
+  await setPrinterListsForTest(store.db, profileId, {
+    cash_drawer: { ids: [drawer], defaultId: drawer },
+  });
+  const till = eq(devices.id, deviceId);
+  await store.db.update(devices).set({ cashDrawerPrinterId: null }).where(till);
+  const report = async () => (await get()).json();
+  expect(await report()).toMatchObject({ closes: [{ assigned: true }] });
+  await store.db.update(devices).set({ active: false }).where(till);
+  expect(await report()).toMatchObject({ closes: [{ assigned: false }] });
+  await store.db.update(devices).set({ active: true, cashDrawerPrinterId: drawer }).where(till);
+  await store.db
+    .update(deviceProfiles)
+    .set({ capabilities: [] })
+    .where(eq(deviceProfiles.id, profileId));
+  expect(await report()).toMatchObject({ closes: [{ assigned: false }] });
+});
+
 it("lists pending and finished drawer counts in the selected Sales dates, including inherited counts", async () => {
   const first = await saveCount(oldNode, drawer, "2026-11-19T18:00:00.000Z");
   await withTransaction(store.db, (tx) =>
@@ -226,7 +248,7 @@ it("queues only a document for a deleted drawer, with cash up to the recount and
       counted: decimal("13.00"),
       startSequence: betweenCounts.sequence,
     });
-    await cashIn("07", 200);
+    const lastCash = await cashIn("07", 200);
     const order = await seedWorkingOrder(tx);
     const [payment] = await tx
       .insert(billPayments)
@@ -244,7 +266,7 @@ it("queues only a document for a deleted drawer, with cash up to the recount and
         receivedAt: actor("08").recordedAt,
       })
       .returning();
-    const cardAfterCount = await appendDrawerEntry(tx, {
+    await appendDrawerEntry(tx, {
       ...actor("08"),
       kind: "card_payment",
       amount: 1500,
@@ -252,7 +274,7 @@ it("queues only a document for a deleted drawer, with cash up to the recount and
     });
     const close = await finishDrawerClose(tx, actor("09"), {
       firstCountId: counted.first.id,
-      confirmSequence: cardAfterCount.sequence,
+      confirmSequence: lastCash.sequence,
       amountLeft: decimal("4.00"),
     });
     await cashIn("10", 2500);

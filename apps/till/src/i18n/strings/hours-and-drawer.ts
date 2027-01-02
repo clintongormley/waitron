@@ -72,6 +72,8 @@ export const catalanHoursAndDrawer = {
   "drawer_close.recount": "Torna a comptar",
   "drawer_close.recount_hint": "Pots tornar a comptar un cop si creus que t’has deixat alguna cosa",
   "drawer_close.stale_recount": "Hi ha hagut moviments d’efectiu després del recompte.",
+  "drawer_close.cash_changed":
+    "Sense tancar: hi ha hagut moviments d’efectiu després del recompte ({amount}). Comprova l’import Per al banc i torna a acabar el tancament.",
   "drawer_close.left": "Deixa al calaix per al servei següent",
   "drawer_close.left_saved": "Queda al calaix",
   "drawer_close.same_as_last": "El mateix import que a l’últim tancament.",
@@ -245,6 +247,8 @@ export const galicianHoursAndDrawer = {
   "drawer_close.recount_hint":
     "Podes volver contar unha vez se cres que che quedou algo sen contar",
   "drawer_close.stale_recount": "Houbo movementos de efectivo despois do reconto.",
+  "drawer_close.cash_changed":
+    "Sen pechar: houbo movementos de efectivo despois do reconto ({amount}). Comproba o importe Para o banco e volve rematar o peche.",
   "drawer_close.left": "Deixa no caixón para o seguinte servizo",
   "drawer_close.left_saved": "Queda no caixón",
   "drawer_close.same_as_last": "O mesmo importe ca no último peche.",

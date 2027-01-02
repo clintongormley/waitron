@@ -347,6 +347,7 @@ export const QUERY_DEPENDENCIES = {
     "drawer_entries",
     "printers",
     "devices",
+    "device_profiles",
     "persons",
     "settings.business_day",
     "settings.venue",

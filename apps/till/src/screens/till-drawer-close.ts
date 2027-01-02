@@ -336,6 +336,16 @@ export class TillDrawerClose extends LitElement {
           }
         }
         if (current()) this.snapshot = snapshot;
+      } else if (previous && !this.recounting && previous.recount?.id === snapshot.recount?.id) {
+        this.snapshot = snapshot;
+        if (previous.confirmSequence !== snapshot.confirmSequence) {
+          const count = snapshot.recount ?? snapshot.first;
+          const moved = subtractDecimal(decimal(snapshot.available), decimal(count.counted));
+          this.error = t("drawer_close.cash_changed").replace(
+            "{amount}",
+            (moved.startsWith("-") ? "" : "+") + money(moved),
+          );
+        }
       } else {
         this.#showCount(snapshot);
       }
