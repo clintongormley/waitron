@@ -156,6 +156,12 @@ const base: DeviceRow = {
   // The invoice choice travels only in `equipment`.
   equipment: [
     {
+      role: "card_terminal",
+      selection: "item",
+      chosenId: "r2",
+      resolved: { id: "r2", name: "Bar", available: true },
+    },
+    {
       role: "invoice",
       selection: "item",
       chosenId: "pr2",
@@ -262,7 +268,6 @@ function stubApi(overrides: Partial<DashboardApi> = {}): DashboardApi {
     getProfileReaders: vi
       .fn()
       .mockResolvedValue({ readerIds: ["r1", "r2"], defaultReaderId: null }),
-    getDeviceReader: vi.fn().mockResolvedValue({ readerId: "r2" }),
     setDeviceReader: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   } as unknown as DashboardApi;
@@ -450,12 +455,10 @@ describe("the Edit dialog's Save", () => {
   it.each([false, true])(
     "can retry a refused change to a profile without card payments (reader loads late: %s)",
     async (loadsLate) => {
-      let finishReader!: (value: { readerId: string }) => void;
-      const pending = new Promise<{ readerId: string }>((resolve) => (finishReader = resolve));
+      let finishReader!: (value: []) => void;
+      const pending = new Promise<[]>((resolve) => (finishReader = resolve));
       const api = stubApi({
-        getDeviceReader: vi
-          .fn()
-          .mockReturnValue(loadsLate ? pending : Promise.resolve({ readerId: "r2" })),
+        listReaderHolders: vi.fn().mockReturnValue(loadsLate ? pending : Promise.resolve([])),
         listDeviceProfiles: vi
           .fn()
           .mockResolvedValue([profiles[0], { ...profiles[1], capabilities: ["print-receipt"] }]),
@@ -467,7 +470,7 @@ describe("the Edit dialog's Save", () => {
       const { el } = await openEdit("t1", api, !loadsLate);
       await choose(el, "edit-profile", "pc");
       if (loadsLate) {
-        finishReader({ readerId: "r2" });
+        finishReader([]);
         await vi.waitFor(() => expect(api.getProfileReaders).toHaveBeenCalledWith("pc"));
       }
       expect(await state(el, "edit-save")).toEqual(ready);

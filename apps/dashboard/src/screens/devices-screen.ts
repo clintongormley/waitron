@@ -174,6 +174,13 @@ function switchableProfiles(
     : [];
 }
 
+function storedReader(device: DeviceRow) {
+  return {
+    id: device.equipment.find((entry) => entry.role === "card_terminal")?.chosenId ?? null,
+    profileId: device.deviceProfileId,
+  };
+}
+
 function profileOffersEquipment(profile: DeviceProfile | undefined, role: EquipmentRole): boolean {
   return profile !== undefined && profileAllows(profile, EQUIPMENT_CAPABILITIES[role]);
 }
@@ -1207,8 +1214,7 @@ export class DevicesScreen extends LitElement {
     this.readerState = "loading";
     const profileId = device.deviceProfileId;
     try {
-      const [{ readerId }, readers, holders, list] = await Promise.all([
-        this.api.getDeviceReader(device.id),
+      const [readers, holders, list] = await Promise.all([
         this.api.listReaders(),
         this.api.listReaderHolders(),
         profileId === null ? null : this.api.getProfileReaders(profileId),
@@ -1217,8 +1223,8 @@ export class DevicesScreen extends LitElement {
       this.readers = readers;
       this.readerHolders = new Map(holders.map((row) => [row.readerId, row]));
       if (profileId !== null && list !== null) this.profileReaders = new Map([[profileId, list]]);
-      this.#storedReader = { id: readerId, profileId };
-      this.chosenReaderId = readerId ?? "";
+      this.#storedReader = storedReader(device);
+      this.chosenReaderId = this.#storedReader.id ?? "";
       this.readerState = "ready";
       const chosen = this.editForm.profileId;
       if (chosen !== (profileId ?? "")) {
@@ -1247,8 +1253,8 @@ export class DevicesScreen extends LitElement {
       profileId === this.editForm.profileId &&
       this.readerState === "ready";
     try {
-      const [{ readerId }, readers, holders, list] = await Promise.all([
-        this.api.getDeviceReader(deviceId),
+      const [devices, readers, holders, list] = await Promise.all([
+        this.api.listDevices(),
         this.api.listReaders(),
         this.api.listReaderHolders(),
         this.api.getProfileReaders(profileId),
@@ -1258,7 +1264,9 @@ export class DevicesScreen extends LitElement {
       this.readerHolders = new Map(holders.map((row) => [row.readerId, row]));
       const firstRead = !this.profileReaders.has(profileId);
       this.profileReaders = new Map([...this.profileReaders, [profileId, list]]);
-      this.#storedReader = { id: readerId, profileId: this.editing!.deviceProfileId };
+      const device = devices.find((row) => row.id === deviceId);
+      if (!device) return this.#deviceGone(deviceId, true);
+      this.#storedReader = storedReader(device);
       if (
         firstRead ||
         !this.#readerOptions().some((option) => option.value === this.chosenReaderId)

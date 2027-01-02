@@ -24,7 +24,14 @@ const device: DeviceRow = {
   paymentSlipPrinterId: null,
   cashDrawerPrinterId: null,
   madeHereStationIds: ["s1"],
-  equipment: [],
+  equipment: [
+    {
+      role: "card_terminal",
+      selection: "item",
+      chosenId: "r1",
+      resolved: { id: "r1", name: "Counter", available: true },
+    },
+  ],
   enrolledAt: "2026-10-01T00:00:00.000Z",
   lastSeenAt: null,
   batteryLevel: null,
@@ -108,7 +115,6 @@ async function mount(overrides: Partial<DashboardApi> = {}) {
         deviceAddress: "https://waitron.local",
       }),
       joinRequests: async () => [],
-      getDeviceReader: async () => ({ readerId: "r1" }),
       listReaders: async () => [
         {
           id: "r1",
@@ -207,7 +213,7 @@ for (const [field, initial, edited] of [
 ] as const) {
   it(`device ${field} compares submitted values and clears a normalized revert`, async () => {
     const { app, screen } = await mount(
-      field === "profile" ? { getDeviceReader: async () => ({ readerId: null }) } : {},
+      field === "profile" ? { listDevices: async () => [{ ...device, equipment: [] }] } : {},
     );
     expect(unload()).toBe(false);
     change(screen, field, edited);
@@ -420,10 +426,10 @@ it("losing reader permission removes only the reader draft", async () => {
   expect(unload()).toBe(true);
 });
 it("loaded reader defaults do not clear a device draft edited while the read was waiting", async () => {
-  let ready!: (value: { readerId: string }) => void;
+  let ready!: (value: []) => void;
   let called = false;
   const waiting = mount({
-    getDeviceReader: () =>
+    listReaderHolders: () =>
       new Promise((resolve) => {
         ready = resolve;
         called = true;
@@ -437,7 +443,7 @@ it("loaded reader defaults do not clear a device draft edited while the read was
     change(screen, "name", "New counter");
     expect(unload()).toBe(true);
   } finally {
-    ready({ readerId: "r1" });
+    ready([]);
     await waiting;
   }
   expect(unload()).toBe(true);
@@ -649,11 +655,11 @@ it("W69 an unchanged approved set stays committed when the wire omits it", async
   expect(unload()).toBe(true);
 });
 it("W100 a profile chosen while the reader is still loading keeps Use default and reads that profile's readers", async () => {
-  let ready!: (value: { readerId: string }) => void;
+  let ready!: (value: []) => void;
   let called = false;
   const listsRead: string[] = [];
   const waiting = mount({
-    getDeviceReader: () =>
+    listReaderHolders: () =>
       new Promise((resolve) => {
         ready = resolve;
         called = true;
@@ -672,7 +678,7 @@ it("W100 a profile chosen while the reader is still loading keeps Use default an
   try {
     change(screen, "profile", "p2");
   } finally {
-    ready({ readerId: "r1" });
+    ready([]);
     await waiting;
   }
   await screen.updateComplete;
