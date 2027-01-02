@@ -16,7 +16,7 @@ import { sourceFilesIn } from "./no-till-as-issuer.mjs";
 const serverSource = join(import.meta.dirname, "..", "apps", "server", "src");
 
 const ISSUES_A_BILL = new Set(["working-order-invoice.ts", "bill-payment-settlement.ts"]);
-const LINKS_NO_DISH = new Set(["bill-advances.ts", "booking-advance.ts"]);
+const LINKS_NO_DISH = new Set(["bill-advances.ts"]);
 
 function inspect(file: string, text: string): string[] {
   const filed = text.indexOf("recordSale(");
@@ -62,7 +62,7 @@ it("refuses a bill filed before its reopened sources close, or by an unlisted fi
 });
 
 it("accepts an advance ticket, and a bill that closes its sources first", () => {
-  expect(inspect("booking-advance.ts", "await recordSale(tx);")).toEqual([]);
+  expect(inspect("bill-advances.ts", "await recordSale(tx);")).toEqual([]);
   expect(
     inspect(
       "working-order-invoice.ts",
