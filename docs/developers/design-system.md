@@ -4143,6 +4143,10 @@ to keep the strip informational. After Join, wrap each booking strip or failed r
 `role="status"`. The ✕ returns keyboard focus to the host screen and calls `close`.
 See `apps/till/src/screens/till-floor-screen.today-joins.test.ts`.
 
+`warningAnswerButton(table, reply, name, pending, offline)`, from the same file, sends
+`table-warning-answer` itself. It is greyed while `offline` is true or its answer is in `pending`.
+Leave it out where the device may not answer.
+
 ### Guest count (till)
 
 Use `guestPad(value, change, confirm)` from `apps/till/src/widgets/seat-dialog.ts`.
