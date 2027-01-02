@@ -100,3 +100,14 @@ it.each([
   expect(messages[code]).toMatchObject({ en, es });
   for (const locale of ["ca-ES", "gl-ES", "eu-ES"]) expect(messages[code]![locale]).toBeTruthy();
 });
+
+it.each([
+  ["en-GB", "{amount} left to pay."],
+  ["es-ES", "Quedan {amount} por pagar."],
+  ["ca-ES", "Queden {amount} per pagar."],
+  ["ca-ES-valencia", "Queden {amount} per pagar."],
+  ["gl-ES", "Quedan {amount} por pagar."],
+  ["eu-ES", "Oraindik {amount} falta dira ordaintzeko."],
+])("says what a part payment leaves owed in %s", (locale, left) => {
+  expect(billMoneyWords(locale)["bill_pay.left"]).toBe(left);
+});

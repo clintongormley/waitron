@@ -62,6 +62,12 @@ export function pendingRefund(
   return balance?.payments.flatMap((p) => p.refunds).find((r) => r.state === "pending");
 }
 
+export function waitingForDrawer(balance: OrderMoney | null) {
+  return balance?.payments.some((payment) =>
+    [payment, ...payment.refunds].some(({ drawer }) => drawer?.opening === "waiting"),
+  );
+}
+
 export function reopenedBill(detail: OrderDetailDto) {
   return (
     detail.row.status === "open" &&

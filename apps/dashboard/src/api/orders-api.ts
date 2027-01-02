@@ -24,6 +24,15 @@ export interface BillEditState {
   draftRevision: number | null;
 }
 
+interface OrderPayment {
+  submissionId: string;
+  amount: string;
+  expectedEdit: BillEditState;
+}
+/** `drawer` is left out where no till uses one. */
+export type OrderCashPayment = OrderPayment & { drawer?: string };
+export type OrderTipPayment = OrderPayment & { outstanding: string };
+
 export interface OrderMoney extends BillMoneyBalance {
   unansweredCopy?: boolean;
   revision: number;
@@ -410,6 +419,12 @@ export class OrdersApi extends ReportingApi {
   }
   closeReopenedOrder(id: string, expectedRevision: number): Promise<void> {
     return this.#request(`${orderUrl(id)}/close-reopened`, "POST", { expectedRevision });
+  }
+  payOrderInCash(id: string, payment: OrderCashPayment): Promise<unknown> {
+    return this.#request(`${orderUrl(id)}/payments`, "POST", payment);
+  }
+  payOrderFromTip(id: string, payment: OrderTipPayment): Promise<unknown> {
+    return this.#request(`${orderUrl(id)}/use-tip`, "POST", payment);
   }
   keepOrderOverpayment(id: string, submissionId: string, overpaid: string): Promise<OrderMoney> {
     return this.#request(

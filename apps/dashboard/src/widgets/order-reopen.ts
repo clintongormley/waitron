@@ -3,10 +3,12 @@ import {
   signInInPlace,
   type DashboardPermissionContinuation,
 } from "@waitron/dashboard-kit";
-import { billMoneyWords } from "@waitron/ui/src/i18n/bill-money-strings.js";
+import { formatMoney, stringToCents } from "@waitron/shared";
+import { rememberRefundDrawer } from "@waitron/ui";
+import { billMoneyWords, fill } from "@waitron/ui/src/i18n/bill-money-strings.js";
 import { html, nothing } from "lit";
 import type { DashboardApi } from "../api/client.js";
-import type { OrderMoney } from "../api/orders-api.js";
+import type { OrderCashPayment, OrderMoney, OrderTipPayment } from "../api/orders-api.js";
 import { codeOf } from "../i18n/codes.js";
 import { currentLocale } from "../i18n/t.js";
 import { ORDER_SETTLEMENT } from "../permission-continuation.js";
@@ -18,14 +20,21 @@ import {
   type Settlement,
 } from "./order-money.js";
 
-/** Reopen bill or Close bill, as pressed at the revision the person saw. */
-export interface BillChange {
-  id: string;
-  change: "reopen" | "close";
-  expectedRevision: number;
-}
+/** Reopen bill or Close bill, as pressed at the revision the person saw, or a payment on the
+ * reopened bill, as first sent. */
+export type BillChange = { id: string } & (
+  { change: "reopen" | "close"; expectedRevision: number } | ReopenedPayment
+);
 
-export const BILL_CHANGE = "[data-bill-change]";
+export type ReopenedPayment =
+  { change: "cash"; payment: OrderCashPayment } | { change: "tip"; payment: OrderTipPayment };
+
+const BILL_CHANGE = "[data-bill-change]";
+export const PAY = "[data-pay-bill]";
+
+/** Where the focus goes once `change` went through; the heading when nothing there matches. */
+export const nextButton = (change: BillChange) =>
+  "payment" in change ? PAY : `${PAY}, ${BILL_CHANGE}`;
 
 /** Whether the bill as read now answers a request that got no answer. */
 export const answered = (request: Retry | BillChange, balance: OrderMoney, reopened: boolean) =>
@@ -33,18 +42,48 @@ export const answered = (request: Retry | BillChange, balance: OrderMoney, reope
     ? reopened === (request.change === "reopen")
     : moneyAnswered(request, balance, reopened);
 
+/** Whether a payment can go on the bill: reopened, owing, and read with who is writing on it. */
+export const takesPayment = (balance: OrderMoney, reopened: boolean) =>
+  reopened && !!balance.edit && stringToCents(balance.outstanding) > 0;
+
+type Sending = Settlement | BillChange | null;
+
+const isSending = (sending: Sending, id: string, part: "payment" | "expectedRevision") =>
+  !!sending && part in sending && sending.id === id;
+
+export function payButton(
+  id: string,
+  balance: OrderMoney,
+  reopened: boolean,
+  sending: Sending,
+  press: () => void,
+) {
+  if (!takesPayment(balance, reopened)) return nothing;
+  const loading = isSending(sending, id, "payment");
+  return html`<wt-button
+    data-pay-bill
+    variant="secondary"
+    .loading=${loading}
+    .disabled=${!!sending && !loading}
+    @click=${press}
+    >${fill(billMoneyWords(currentLocale())["bill_pay.amount_pay"], {
+      amount: formatMoney(balance.outstanding, currentLocale()),
+    })}</wt-button
+  >`;
+}
+
 /** Reopen bill under a closed bill's payments, or Close bill under a reopened one's. */
 export function billChangeButton(
   id: string,
   balance: OrderMoney,
   reopened: boolean,
-  sending: Settlement | BillChange | null,
+  sending: Sending,
   press: (request: BillChange) => void,
 ) {
   if (reopened ? balance.payments.some((p) => p.state === "pending") : !balance.mayReopen)
     return nothing;
   const change = reopened ? "close" : "reopen";
-  const loading = !!sending && "change" in sending && sending.id === id;
+  const loading = isSending(sending, id, "expectedRevision");
   return html`<wt-button
     data-bill-change
     variant="secondary"
@@ -55,33 +94,52 @@ export function billChangeButton(
   >`;
 }
 
+const SIGN_IN_TITLES = {
+  reopen: "permission_sign_in.reopen_bill",
+  close: "permission_sign_in.close_bill",
+  cash: "permission_sign_in.take_payment",
+  tip: "permission_sign_in.take_payment",
+} as const;
+
+async function send(api: DashboardApi, request: BillChange) {
+  const { id } = request;
+  switch (request.change) {
+    case "reopen":
+      return api.reopenOrder(id, request.expectedRevision);
+    case "close":
+      return api.closeReopenedOrder(id, request.expectedRevision);
+    case "tip":
+      return api.payOrderFromTip(id, request.payment);
+    case "cash":
+      await api.payOrderInCash(id, request.payment);
+      if (request.payment.drawer) rememberRefundDrawer(request.payment.drawer);
+  }
+}
+
 /**
  * Sends `request`. When the box names a right the person lacks, it signs in for that right and
- * sends the request again, unless the bill is no longer `shown`.
+ * sends the request again, unless the bill is no longer `shown`. That sign-in keeps `draft`.
  */
 export async function sendBillChange(
   api: DashboardApi,
   continuation: DashboardPermissionContinuation,
   request: BillChange,
   shown: () => boolean,
+  draft?: object,
 ): Promise<"done" | "stopped" | "unanswered" | { refusal: string }> {
-  const { id, change, expectedRevision } = request;
-  const reopening = change === "reopen";
   try {
-    await (reopening
-      ? api.reopenOrder(id, expectedRevision)
-      : api.closeReopenedOrder(id, expectedRevision));
+    await send(api, request);
     return "done";
   } catch (error) {
     const permission = refusedPermission(error);
     if (permission) {
-      const title = reopening ? "permission_sign_in.reopen_bill" : "permission_sign_in.close_bill";
-      await signInInPlace(continuation, permission, title, {
+      await signInInPlace(continuation, permission, SIGN_IN_TITLES[request.change], {
         key: ORDER_SETTLEMENT,
+        draft,
         value: request,
       });
       return shown() && continuation.takeHandOver(ORDER_SETTLEMENT)
-        ? sendBillChange(api, continuation, request, shown)
+        ? sendBillChange(api, continuation, request, shown, draft)
         : "stopped";
     }
     const code = codeOf(error);
@@ -89,7 +147,10 @@ export async function sendBillChange(
     const why = refusalText(code);
     const words = billMoneyWords(currentLocale());
     return {
-      refusal: reopening ? `${words["close_paid.not_reopened"]} ${why.replace(/\.?$/, ".")}` : why,
+      refusal:
+        request.change === "reopen"
+          ? `${words["close_paid.not_reopened"]} ${why.replace(/\.?$/, ".")}`
+          : why,
     };
   }
 }

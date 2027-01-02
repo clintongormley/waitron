@@ -3242,6 +3242,29 @@ it("reopens a bill and closes it again at the revision the person saw", async ()
   ]);
 });
 
+it("pays a reopened bill in cash, naming a drawer only where there is one, and from its tip", async () => {
+  const fetchImpl = vi.fn().mockImplementation(async () => jsonResponse({}));
+  const api = new DashboardApi("", fetchImpl);
+  const expectedEdit = {
+    billId: "bill/1",
+    editorId: null,
+    editorName: null,
+    editorVersion: 3,
+    draftId: null,
+    draftRevision: null,
+  };
+  const cash = { submissionId: "s1", amount: "0.50", expectedEdit };
+  const tip = { submissionId: "s2", amount: "1.00", outstanding: "1.50", expectedEdit };
+  await api.payOrderInCash("bill/1", { ...cash, drawer: "bar" });
+  await api.payOrderInCash("bill/1", cash);
+  await api.payOrderFromTip("bill/1", tip);
+  expect(callsOf(fetchImpl)).toStrictEqual([
+    ["/management-api/orders/bill%2F1/payments", "POST", { ...cash, drawer: "bar" }],
+    ["/management-api/orders/bill%2F1/payments", "POST", cash],
+    ["/management-api/orders/bill%2F1/use-tip", "POST", tip],
+  ]);
+});
+
 it("checks a pending card refund by refund id without submitting another payment refund", async () => {
   const pending = { refund: { id: "refund/3", state: "pending" }, balance: { overpaid: "5.00" } };
   const fetchImpl = vi

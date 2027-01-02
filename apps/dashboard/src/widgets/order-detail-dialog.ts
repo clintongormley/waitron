@@ -41,6 +41,7 @@ import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "./invoice-email-dialog.js";
+import { payWindow } from "./order-pay.js";
 import type { InvoiceEmailDialog } from "./invoice-email-dialog.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { DRAWER_BREAKPOINT } from "../sidebar-fold.js";
@@ -194,7 +195,7 @@ export class OrderDetailDialog extends LitElement {
     startOnConnect: false,
     onTick: () =>
       this.api.liveData.invalidate([
-        { type: this.#waitingForDrawer() ? "print_jobs" : "invoice_deliveries" },
+        { type: orderMoney.waitingForDrawer(this.balance) ? "print_jobs" : "invoice_deliveries" },
       ]),
   });
   readonly #queries = new DashboardQueries(
@@ -217,6 +218,7 @@ export class OrderDetailDialog extends LitElement {
   );
 
   override willUpdate(changed: PropertyValues<this>): void {
+    if (this.paying && !this.settling && !this.#mayPay()) this.#closePay();
     if (!changed.has("orderId")) return;
     this.#clearMoney();
     this.detail = null;
@@ -228,6 +230,7 @@ export class OrderDetailDialog extends LitElement {
     else void this.#load();
   }
   @state() private settling: orderMoney.Settlement | orderReopen.BillChange | null = null;
+  @state() private paying = false;
   @state() private changedBalance: false | "refund" | "keep" = false;
   readonly #unanswered = new Map<string, orderMoney.Retry | orderReopen.BillChange>();
 
@@ -253,6 +256,7 @@ export class OrderDetailDialog extends LitElement {
       this.permissionContinuation!,
       request,
       shown,
+      this.renderRoot.querySelector("dashboard-order-pay") ?? undefined,
     );
     if (outcome === "unanswered") this.#unanswered.set(id, request);
     else if (outcome !== "stopped") this.#unanswered.delete(id);
@@ -263,13 +267,24 @@ export class OrderDetailDialog extends LitElement {
       await this.#queries.settled("getOrderMoney");
     }
     this.settling = null;
-    if (
-      shown() &&
-      (outcome === "done" ||
-        this.shadowRoot?.activeElement?.matches(orderReopen.BILL_CHANGE) === true)
-    )
-      this.#returnToBill(orderReopen.BILL_CHANGE);
+    const button = orderReopen.nextButton(request);
+    const focused = this.shadowRoot?.activeElement?.matches(button);
+    if (shown() && (outcome === "done" || focused)) this.#closePay(button);
   }
+
+  #closePay(next = orderReopen.PAY) {
+    this.paying = false;
+    this.#returnToBill(next);
+  }
+  readonly #pay = {
+    edited: () => void (this.refusal = null),
+    close: () => {
+      this.refusal = null;
+      this.#closePay();
+    },
+    send: (payment: orderReopen.ReopenedPayment) =>
+      void this.#settle({ id: this.orderId!, ...payment }),
+  };
 
   async #settle(request: orderMoney.Settlement | orderReopen.BillChange) {
     if (this.settling || !this.balance) return;
@@ -567,16 +582,22 @@ export class OrderDetailDialog extends LitElement {
     </wt-dialog>`;
   }
 
+  get #reopened() {
+    return this.detail?.row.status !== "paid";
+  }
+
+  #settles(balance: OrderMoney) {
+    const open = this.permissionContinuation && !this.changedBalance && !this.unanswered;
+    return !!open && !balance.unansweredCopy && !orderMoney.pendingRefund(balance);
+  }
+
+  #mayPay({ balance } = this) {
+    return !!balance && this.#settles(balance) && orderReopen.takesPayment(balance, this.#reopened);
+  }
+
   #settlement(balance: OrderMoney) {
-    if (
-      !this.permissionContinuation ||
-      this.changedBalance ||
-      balance.unansweredCopy ||
-      this.unanswered ||
-      orderMoney.pendingRefund(this.balance)
-    )
-      return nothing;
-    const reopened = this.detail?.row.status !== "paid";
+    if (!this.#settles(balance)) return nothing;
+    const reopened = this.#reopened;
     return html`${orderMoney.settlementButtons(
       balance,
       this.settling,
@@ -584,12 +605,15 @@ export class OrderDetailDialog extends LitElement {
       reopened
         ? undefined
         : () => void this.#settle(orderMoney.keepRequest(this.orderId!, balance)),
-    )}${orderReopen.billChangeButton(this.orderId!, balance, reopened, this.settling, (request) => void this.#settle(request))}`;
+    )}${orderReopen.payButton(this.orderId!, balance, reopened, this.settling, () => {
+      this.refusal = null;
+      this.paying = true;
+    })}${orderReopen.billChangeButton(this.orderId!, balance, reopened, this.settling, (request) => void this.#settle(request))}`;
   }
 
   #clearMoney() {
     this.#closeCard();
-    this.changedBalance = false;
+    this.changedBalance = this.paying = false;
     this.#queries.release("getOrderMoney");
     this.balance = null;
   }
@@ -638,7 +662,7 @@ export class OrderDetailDialog extends LitElement {
             const name = balance.billName ?? (counter ? label || null : null);
             this.#bill = orderMoney.billLabel(name, balance.billNumber, orderNumber);
             this.balance = balance;
-            if (answered && "change" in retry) this.#returnToBill(orderReopen.BILL_CHANGE);
+            if (answered && "change" in retry) this.#returnToBill(orderReopen.nextButton(retry));
             this.#syncReread();
             const request = this.permissionContinuation?.takeHandOver(ORDER_SETTLEMENT) as
               orderMoney.Settlement | orderReopen.BillChange | undefined;
@@ -649,15 +673,9 @@ export class OrderDetailDialog extends LitElement {
       .catch(() => undefined);
   }
 
-  #waitingForDrawer() {
-    return this.balance?.payments.some((payment) =>
-      payment.refunds.some((refund) => refund.drawer?.opening === "waiting"),
-    );
-  }
-
   #syncReread(): void {
     const status = this.detail?.deliveries?.current?.status;
-    if (status === "queued" || status === "sending" || this.#waitingForDrawer())
+    if (status === "queued" || status === "sending" || orderMoney.waitingForDrawer(this.balance))
       this.#reread.start();
     else this.#reread.stop();
   }
@@ -942,7 +960,7 @@ export class OrderDetailDialog extends LitElement {
         <wt-form-actions
           slot="footer"
           .stacked=${this.#phone.matches}
-          .error=${this.unanswered && !this.settling ? t("orders.detail.unanswered") : this.card || this.changedBalance === "refund" ? "" : (this.refusal ?? "")}
+          .error=${this.unanswered && !this.settling ? t("orders.detail.unanswered") : this.card || this.paying || this.changedBalance === "refund" ? "" : (this.refusal ?? "")}
         >
           <wt-button
             slot="cancel"
@@ -963,7 +981,7 @@ export class OrderDetailDialog extends LitElement {
               this.#returnToBill();
             })
           : nothing
-      }${this.card && this.balance ? this.#cardForm(this.balance) : nothing}${
+      }${this.card && this.balance ? this.#cardForm(this.balance) : nothing}${this.paying && this.balance ? payWindow(this.balance, this.#bill, !!this.settling, this.refusal, this.#pay) : nothing}${
         this.mayExport
           ? html`<dashboard-invoice-email-dialog
               .api=${this.api}
