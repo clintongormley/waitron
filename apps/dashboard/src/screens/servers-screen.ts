@@ -17,6 +17,7 @@ import {
   rowActionTail,
   baseStyles,
   buttonRowStyles,
+  fitButtonRow,
   pageTitleStyles,
   type DataTableColumn,
   tableTextLinkStyles,
@@ -617,7 +618,7 @@ export class ServersScreen extends LitElement {
                       : nothing
                   }
                 </div>
-                <div class="button-row">
+                <div class="button-row" ${fitButtonRow()}>
                   <wt-button
                     variant="secondary"
                     size="sm"

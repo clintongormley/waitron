@@ -6,7 +6,7 @@ import { todayStyles } from "./rota-today.js";
 import type { RosterBreach } from "@waitron/workforce/roster-validation";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { baseStyles } from "@waitron/ui";
+import { baseStyles, fitButtonRow } from "@waitron/ui";
 import { periodColourStyles } from "@waitron/venue-service/painter";
 
 import type { RotaWeek, StaffRole } from "../staffing-types.js";
@@ -335,14 +335,7 @@ export function unpainted(
           </p>`
         : nothing
     }
-    <div class="button-row">
-      ${
-        show.kind === "area"
-          ? html`<wt-button variant="secondary" data-test="show-everyone" @click=${everyone}
-              >${t("staffing.rota.show_everyone")}</wt-button
-            >`
-          : nothing
-      }
+    <div class="button-row tools" ${fitButtonRow()}>
       ${
         target && host.canOpenStaffing
           ? staffingLink(
@@ -357,6 +350,13 @@ export function unpainted(
               "primary",
               "paint",
             )
+          : nothing
+      }
+      ${
+        show.kind === "area"
+          ? html`<wt-button variant="secondary" data-test="show-everyone" @click=${everyone}
+              >${t("staffing.rota.show_everyone")}</wt-button
+            >`
           : nothing
       }
     </div>

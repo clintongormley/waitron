@@ -1,7 +1,7 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
 import { isCalendarColour } from "@waitron/shared";
-import { buttonRowStyles, leftToBrowser, CALENDAR_COLOUR_TOKENS } from "@waitron/ui";
+import { buttonRowStyles, fitButtonRow, leftToBrowser, CALENDAR_COLOUR_TOKENS } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
@@ -49,7 +49,7 @@ export function profileList(
     ${
       !open
         ? nothing
-        : html`<div class="button-row">
+        : html`<div class="button-row tools" ${fitButtonRow()}>
             <wt-button
               variant="secondary"
               icon="menu-add"
