@@ -359,6 +359,13 @@ it("offers restored server reconnection and a synchronous busy guard", async () 
   el.style.width = "704px";
   const request = el.shadowRoot!.querySelector("#request-reconnection")!;
   expect(request.previousElementSibling?.id).toBe("connect");
+  await expect
+    .poll(
+      () =>
+        request.getBoundingClientRect().left -
+        request.previousElementSibling!.getBoundingClientRect().right,
+    )
+    .toBe(8);
   expect(request.getBoundingClientRect().right).toBe(
     request.parentElement!.getBoundingClientRect().right,
   );

@@ -343,17 +343,22 @@ it("offers to create a Cloud account when the venue is not connected", async () 
   expect(reports.shadowRoot!.querySelector("label")!.getBoundingClientRect().left).toBe(
     example.left,
   );
-  expect(link.getBoundingClientRect().top - example.bottom).toBe(16);
+  expect(connect.getBoundingClientRect().top - example.bottom).toBe(16);
   expect(root.querySelector("dashboard-status-dot")!.getAttribute("tone")).toBe("muted");
   expect(getComputedStyle(root.querySelector(".first")!).marginTop).toBe("0px");
   expect(reports.getBoundingClientRect().bottom).toBeLessThan(connect.getBoundingClientRect().top);
   expect(connect.getAttribute("variant")).toBe("primary");
   el.style.width = "366px";
   await document.fonts.ready;
+  await expect
+    .poll(() => connect.getBoundingClientRect().width)
+    .toBe(connect.parentElement!.getBoundingClientRect().width);
   const primary = connect.getBoundingClientRect();
   const signup = link.getBoundingClientRect();
-  expect(signup.top - root.querySelector("#what-is-sent")!.getBoundingClientRect().bottom).toBe(16);
-  expect(primary.top).toBeGreaterThan(signup.bottom);
+  expect(primary.top - root.querySelector("#what-is-sent")!.getBoundingClientRect().bottom).toBe(
+    16,
+  );
+  expect(signup.top).toBeGreaterThan(primary.bottom);
   expect(signup.width).toBe(primary.width);
   expect(signup.height).toBe(primary.height);
   expect(getComputedStyle(link).borderTopStyle).toBe("solid");

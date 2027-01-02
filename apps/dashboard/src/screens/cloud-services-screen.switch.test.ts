@@ -394,6 +394,13 @@ it.each([
       expect(account?.getAttribute("href")).toBe(accountUrl);
       expect(account?.localName).toBe("wt-button");
       f.el.style.width = "704px";
+      await expect
+        .poll(
+          () =>
+            account!.getBoundingClientRect().left -
+            f.find("#retry-switch")!.getBoundingClientRect().right,
+        )
+        .toBe(8);
       expect(account!.getBoundingClientRect().right).toBe(
         account!.parentElement!.getBoundingClientRect().right,
       );

@@ -7,6 +7,7 @@ import {
   formMessageStyles,
   baseStyles,
   buttonRowStyles,
+  fitButtonRow,
   pageTitleStyles,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-card.js";
@@ -134,13 +135,6 @@ export class CloudServicesScreen extends LitElement {
       .muted {
         color: var(--wt-color-text-muted);
       }
-      @media (width <= 480px) {
-        .reconnection-actions {
-          flex-direction: column;
-          align-items: flex-start;
-        }
-      }
-
       a {
         color: var(--wt-color-primary-text);
         display: inline-flex;
@@ -1163,10 +1157,12 @@ export class CloudServicesScreen extends LitElement {
         ${
           restored
             ? s.isPrimary
-              ? html`<div class="button-row reconnection-actions">${connect}${action()}</div>`
+              ? html`<div class="button-row" ${fitButtonRow()}>${connect}${action()}</div>`
               : nothing
             : html`<div class="act">
-                <div class="buttons button-row">${open} ${pairing.cloudSignup(s)} ${connect}</div>
+                <div class="button-row tools" ${fitButtonRow()}>
+                  ${connect} ${open} ${pairing.cloudSignup(s)}
+                </div>
               </div>`
         }
       `;
