@@ -145,6 +145,7 @@ import {
   tendersOfBill,
   torteByReaderBody,
   type BillVenue,
+  withSimplifiedInvoiceLimit,
   withTablePayFirst,
 } from "./testing/bill-venue.js";
 import "./errors.js";
@@ -885,19 +886,12 @@ describe("a SumUp card with no answer at first, then no charge", () => {
           .where(eq(payments.billPaymentId, billPaymentId));
         client.setStatus(row!.ref!, status);
       },
-      async minuteJob(cfg = venue.cfg) {
+      async minuteJob() {
         const owners = await ownsEveryPayment(venue.db);
         await testCardFollowUp({
           sweepProviders: async () => [provider],
           owners: () => owners,
-          settle: () =>
-            settlePendingBillPayments({
-              admission: testTradingAdmission(),
-              db: venue.db,
-              backend: venue.backend,
-              clock: venue.clock,
-              cfg,
-            }),
+          settle,
         }).pass({ now: new Date(), signal: new AbortController().signal });
       },
     };
@@ -972,13 +966,10 @@ describe("a SumUp card with no answer at first, then no charge", () => {
 
       await sumup.answerLate(silent!.id, "FAILED");
       const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-      await sumup
-        .minuteJob(
-          limit === undefined
-            ? venue.cfg
-            : { ...venue.cfg, simplifiedInvoiceLimit: decimal(limit) },
-        )
-        .finally(() => warn.mockRestore());
+      const pass = () => sumup.minuteJob();
+      await (limit === undefined ? pass() : withSimplifiedInvoiceLimit(venue, limit, pass)).finally(
+        () => warn.mockRestore(),
+      );
 
       expect(await stateOf(silent!.id)).toBe("failed");
       expect(await statusOf(venue, billId)).toBe(billStatus);
