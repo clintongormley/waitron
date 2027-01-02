@@ -646,8 +646,8 @@ export class TillFinishTableDialog extends LitElement {
     const refusal = serverField === null && !this.refusalCleared ? this.refusal : "";
     const message = this.priceRefusal ?? refusal;
     const locked = this.#busy() || this.confirmationLocked;
-    const reasonError =
-      serverField === "reason" ? this.refusal : invalidReason ? t("adjust.reason_required") : "";
+    const reasonRefusal = serverField === "reason" ? this.refusal : "";
+    const reasonError = reasonRefusal || invalidReason ? EMPTY_REQUIRED : "";
     const list = reasonStep({
       reasons: this.reasons === null ? null : this.#reasons(),
       loading: this.reasonsLoading,
@@ -718,20 +718,28 @@ export class TillFinishTableDialog extends LitElement {
                             type="button"
                             data-row-choice
                             .disabled=${locked || this.reasonsLoading}
+                            role="combobox"
+                            aria-haspopup="dialog"
+                            aria-expanded="false"
+                            aria-required="true"
+                            aria-labelledby="reason"
+                            aria-describedby=${reasonRefusal ? "reason-refusal" : nothing}
                             aria-invalid=${reasonError !== ""}
                             @click=${() => {
                               this.picking = "reason";
                             }}
                           >
                             <wt-menu-row
+                              id="reason"
                               chevron
                               required
                               .label=${t("adjust.reason")}
                               .value=${this.#reason()?.name ?? ""}
-                              .description=${reasonError ? "" : !this.#reason() ? t("adjust.reason_required") : this.#noteInvalid() ? t("adjust.note_required") : ""}
+                              .error=${reasonError}
+                              .description=${reasonRefusal ? "" : !this.#reason() ? t("adjust.reason_required") : this.#noteInvalid() ? t("adjust.note_required") : ""}
                             ></wt-menu-row>
                           </button>
-                          ${reasonError ? html`<p role="alert" class="error" data-reason-error>${reasonError}</p>` : nothing}
+                          ${reasonRefusal ? html`<p id="reason-refusal" role="alert" class="error" data-reason-error>${reasonRefusal}</p>` : nothing}
                         `
                 }
               `

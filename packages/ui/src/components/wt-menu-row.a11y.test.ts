@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
+import { EMPTY_REQUIRED } from "@waitron/ui-core/field-styles";
 import { cleanup, host } from "../test-helpers.js";
 import { expectNoA11yViolations, mountThemed } from "../a11y-helpers.js";
 import { setHelpMode } from "../help-mode.js";
@@ -58,6 +59,22 @@ describe.each(["light", "dark"] as const)("wt-menu-row a11y (%s theme)", (theme)
     const action = page.getByRole("button", { name, exact: true });
     await expect.element(action).toHaveAttribute("aria-busy", "true");
     expect((action.element() as HTMLButtonElement).disabled).toBe(disabled);
+    await expectNoA11yViolations(host, { enable: ["target-size"] });
+  });
+
+  test.each([
+    ["missing its value", EMPTY_REQUIRED],
+    ["with an error in words", "Reason unavailable"],
+  ])("a required action %s", async (_state, error) => {
+    const row = (await mountThemed(
+      '<wt-menu-row action required label="Reason" description="Choose a reason" chevron></wt-menu-row>',
+      theme,
+    )) as WtMenuRow;
+    row.error = error;
+    await row.updateComplete;
+    await expect
+      .element(page.getByRole("combobox", { name: "Reason" }))
+      .toHaveAttribute("aria-invalid", "true");
     await expectNoA11yViolations(host, { enable: ["target-size"] });
   });
 

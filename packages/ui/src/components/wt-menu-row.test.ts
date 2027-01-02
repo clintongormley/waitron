@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { EMPTY_REQUIRED } from "@waitron/ui-core/field-styles";
 import { cleanup, host, mount, textRects } from "../test-helpers.js";
 import { setHelpMode } from "../help-mode.js";
 import type { WtButton } from "./wt-button.js";
@@ -565,3 +566,63 @@ test.each(['action label="Pack"', 'href="/a" label="Pack"'])(
     expect(opened).not.toHaveBeenCalled();
   },
 );
+
+const REASON =
+  '<wt-menu-row action required label="Reason" description="Choose a reason" value="House" chevron></wt-menu-row>';
+
+async function reasonRow(error: string) {
+  const row = (await mount(REASON)) as WtMenuRow;
+  host.style.setProperty("--wt-color-danger", "rgb(200, 1, 2)");
+  host.style.setProperty("--wt-color-text", "rgb(7, 8, 9)");
+  row.error = error;
+  await row.updateComplete;
+  const part = (selector: string) => row.shadowRoot!.querySelector<HTMLElement>(selector)!;
+  return { row, part };
+}
+
+test("marks an empty required row in red and keeps its description without a sentence", async () => {
+  const { row, part } = await reasonRow(EMPTY_REQUIRED);
+  expect(getComputedStyle(part(".label")).color).toBe("rgb(200, 1, 2)");
+  expect(getComputedStyle(part(".row")).boxShadow).toBe("rgb(200, 1, 2) 0px -2px 0px 0px inset");
+  expect(part("[data-error]")).toBeNull();
+  expect(row.shadowRoot!.textContent).not.toContain(EMPTY_REQUIRED);
+  expect(part("small").textContent).toBe("Choose a reason");
+
+  row.error = "";
+  await row.updateComplete;
+  expect(getComputedStyle(part(".label")).color).not.toBe("rgb(200, 1, 2)");
+  expect(getComputedStyle(part(".row")).boxShadow).toBe("none");
+});
+
+test("tells a screen reader which row is missing its value", async () => {
+  const { row } = await reasonRow(EMPTY_REQUIRED);
+  const control = page.getByRole("combobox", { name: "Reason House", exact: true });
+  await expect.element(control).toHaveAttribute("aria-invalid", "true");
+  await expect.element(control).toHaveAttribute("aria-required", "true");
+  await expect.element(control).toHaveAccessibleDescription("Choose a reason");
+
+  row.error = "";
+  await row.updateComplete;
+  await expect.element(control).not.toHaveAttribute("aria-invalid");
+});
+
+test("shows and announces an error that has words", async () => {
+  const { part } = await reasonRow("Reason unavailable");
+  const error = part("[data-error]");
+  expect(error.textContent).toBe("Reason unavailable");
+  expect(getComputedStyle(error).color).toBe("rgb(200, 1, 2)");
+  expect(error.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    part("small").getBoundingClientRect().bottom,
+  );
+  await expect
+    .element(page.getByRole("combobox", { name: "Reason House", exact: true }))
+    .toHaveAccessibleDescription("Choose a reason Reason unavailable");
+});
+
+test("leaves an ordinary action a plain button", async () => {
+  const row = await mount(
+    '<wt-menu-row action label="Print" description="Two copies"></wt-menu-row>',
+  );
+  const button = row.shadowRoot!.querySelector("button")!;
+  expect([...button.attributes].map(({ name }) => name).sort()).toEqual(["class", "type"]);
+});
