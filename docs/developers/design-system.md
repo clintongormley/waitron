@@ -3729,6 +3729,10 @@ Make each visible button a direct child. Use `wt-button`, `button` or the class 
 for a link drawn as a button. Leave plain navigation links unmarked.
 A button with a help badge can sit inside a span alongside its badge.
 
+If you position a popover by its height, call `fitButtonRowNow(row)` from the same
+module after you show the popover and before you measure it. Otherwise the buttons
+can stack after you position the popover and push its bottom off the screen.
+
 - For tools you can use again, add the class `tools` to the wrapper. Put Back first
   and Delete last. The tools stay together at the left.
 - For answers, put the main one last. Give the way out, such as Cancel, the attribute

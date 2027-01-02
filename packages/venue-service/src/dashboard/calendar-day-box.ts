@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
-import { baseStyles, popupSurfaceStyles, visuallyHiddenStyles } from "@waitron/ui";
+import { baseStyles, fitButtonRowNow, popupSurfaceStyles, visuallyHiddenStyles } from "@waitron/ui";
 import { currentLocale, type readFailure } from "@waitron/dashboard-kit";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
@@ -210,6 +210,9 @@ export class CalendarDayBox extends LitElement {
     }
     const opening = !this.popup.matches(":popover-open");
     if (opening) this.popup.showPopover({ source: anchor });
+    // A hidden popover has no width. Fit its actions before measuring the height above the date.
+    const row = this.querySelector(":scope > .button-row");
+    if (row) fitButtonRowNow(row);
     this.#place();
     this.#stopFollowing();
     this.#stopWatching = watchPopupAnchor(anchor, this.#place, () => this.hide(), { resize: true });

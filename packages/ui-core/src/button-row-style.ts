@@ -54,20 +54,19 @@ export function buttonsOverflow(line: Element, buttons: HTMLElement[]): boolean 
 
 export const buttonRowStyles = unsafeCSS(BUTTON_ROW_STYLE);
 
+export function fitButtonRowNow(row: Element): void {
+  const buttons = [...row.querySelectorAll<HTMLElement>(`:scope > ${action}`)];
+  const narrow = row.getBoundingClientRect().width < 600;
+  row.toggleAttribute("data-grouped", buttons.length > 2 || (!narrow && buttons.length === 2));
+  row.toggleAttribute(
+    "data-stacked",
+    narrow && buttons.length > 1 && buttonsOverflow(row, buttons),
+  );
+}
+
 class FitButtonRow extends AsyncDirective {
   #row!: Element;
-  #fit = () => {
-    const buttons = [...this.#row.querySelectorAll<HTMLElement>(`:scope > ${action}`)];
-    const narrow = this.#row.getBoundingClientRect().width < 600;
-    this.#row.toggleAttribute(
-      "data-grouped",
-      buttons.length > 2 || (!narrow && buttons.length === 2),
-    );
-    this.#row.toggleAttribute(
-      "data-stacked",
-      narrow && buttons.length > 1 && buttonsOverflow(this.#row, buttons),
-    );
-  };
+  #fit = () => fitButtonRowNow(this.#row);
   #size = new ResizeObserver(this.#fit);
   #labels = new MutationObserver(this.#fit);
 

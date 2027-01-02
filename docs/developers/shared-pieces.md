@@ -7,7 +7,7 @@ see [Primitives](design-system.md#primitives).
 
 ## Actions and choices
 
-- Use [buttonRowStyles and fitButtonRow](design-system.md#standalone-button-rows) from `@waitron/ui-core/button-row-style` for actions on their own line. Mark reusable tools with `tools` and the way out of a decision with `data-exit`. Use `with-button-row` on the parent when the actions sit beside a heading.
+- Use [buttonRowStyles and fitButtonRow](design-system.md#standalone-button-rows) from `@waitron/ui-core/button-row-style` for actions on their own line. Mark reusable tools with `tools` and the way out of a decision with `data-exit`. Use `with-button-row` on the parent when the actions sit beside a heading. In a popover, call `fitButtonRowNow(row)` before you measure its height.
 
 - Use [buildZoneTabs](../../packages/ui/src/floor.ts) for the till’s zone tabs. Pass the plain names and the translated Closed label separately so closing a room keeps its place.
 - Use [printEquipmentLabel](../../packages/ui/src/print-label.ts) for one QR label, or for an A4 sheet of labels with a cutting line round each. Pass the whole sheet in one call so the browser opens one print dialog.

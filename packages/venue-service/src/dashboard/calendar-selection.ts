@@ -2,7 +2,7 @@ import { currentLocale } from "@waitron/dashboard-kit";
 import { formatDateRange } from "@waitron/shared";
 import { css, html, nothing, type LitElement, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
-import { buttonRowStyles, togglePillTick } from "@waitron/ui";
+import { buttonRowStyles, fitButtonRow, togglePillTick } from "@waitron/ui";
 import { HOURS_RANGE_MAX_DAYS, type LocalDate } from "../hours-types.js";
 import { addDays } from "../hours-rules.js";
 import { format } from "./hours-view.js";
@@ -272,7 +272,7 @@ export function calendarSelection(options: {
       >${done ? html`<strong>${count}</strong>` : count} ·
       ${tooMany ? format("calendar.selection_limit", { limit: String(HOURS_RANGE_MAX_DAYS) }) : summary}</span
     >
-    <div class="button-row">
+    <div class="button-row" ${fitButtonRow()}>
       <wt-button variant="secondary" data-test="clear-selection" @click=${clear}
         >${t("calendar.clear_selection")}</wt-button
       >

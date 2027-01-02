@@ -600,7 +600,7 @@ describe("from the Week to the Month, the Year and the day box", () => {
     const popup = () => box.shadowRoot!.querySelector("[popover]")!.getBoundingClientRect();
     const anchor = button.getBoundingClientRect();
     expect(Math.max(popup().top - anchor.bottom, anchor.top - popup().bottom)).toBeCloseTo(4, 0);
-    expect(boxButtons(el)).toEqual(["Make a special day", "Edit Winter's standard week"]);
+    expect(boxButtons(el)).toEqual(["Edit Winter's standard week", "Make a special day"]);
   });
 
   it("offers the Galician day actions for the selected season", async () => {
@@ -613,7 +613,7 @@ describe("from the Week to the Month, the Year and the day box", () => {
     const words = VENUE_SERVICE_STRINGS["gl-ES"];
     await expect
       .poll(() => boxButtons(el))
-      .toEqual([words["day.make_special"], words["day.edit_week"].replace("{season}", "Winter")]);
+      .toEqual([words["day.edit_week"].replace("{season}", "Winter"), words["day.make_special"]]);
   });
 
   it("a painter opened from the Week's box closes back onto the Week", async () => {
@@ -827,7 +827,7 @@ describe("Month and Year, including Open this week from the day box", () => {
     await expect.poll(() => boxOpen(el)).toBe(true);
     await expect
       .poll(() => boxButtons(el))
-      .toEqual(["Open this week", "View Winter's standard week"]);
+      .toEqual(["View Winter's standard week", "Open this week"]);
   });
 
   it("Open this week from a Month box at a phone's width shows that day", async () => {
