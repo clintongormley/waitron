@@ -2713,6 +2713,9 @@ marca os pratos pedidos desde ese móbil e só aparece se queda algún por pagar
 Con **Escoller pratos** comeza sen ningún prato marcado. Comproba co cliente
 o importe de **Continuar**.
 
+Se o cliente ve **Queres deixar propina?** enriba de **Pagar** no móbil, pode premer a pregunta
+para ver as propinas suxeridas ou premer **Pagar** directamente para pagar sen propina.
+
 Para repartir a partes iguais o que queda, un cliente preme **Divide en partes iguais** no seu móbil
 e escolle cantas persoas son e que propina deixar. Quen prema despois **Divide en partes iguais** na
 mesa ve a súa parte e cantas persoas faltan por pagar. Se o local acepta propinas e a mesa non

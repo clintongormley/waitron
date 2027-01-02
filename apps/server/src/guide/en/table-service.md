@@ -2523,6 +2523,9 @@ If a guest wants to pay for their own dishes, they press **Pay** on their phone.
 something still to pay. **Choose dishes** starts with nothing ticked. Check the amount on
 **Continue** together.
 
+If guests see **Leave a tip?** above **Pay** on their phone, they can press it to see the suggested
+tips or press **Pay** straight away to pay without a tip.
+
 To share what’s left equally, a guest presses **Split equally** on their phone and chooses how many
 people and what tip to leave. Anyone at the table who then presses **Split equally** sees their
 share and how many people are left to pay. If the venue takes tips and the table chose none, each
