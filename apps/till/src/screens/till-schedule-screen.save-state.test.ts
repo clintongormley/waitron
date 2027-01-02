@@ -1,9 +1,10 @@
 import { EMPTY_REQUIRED } from "@waitron/ui";
+import { hoursText } from "@waitron/workforce/hours-strings";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
-import { setLocale, t } from "../i18n/t.js";
+import { currentLocale, setLocale } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { TillApi } from "../api/client.js";
 import type { MyShift } from "../api/attendance-api.js";
@@ -382,7 +383,9 @@ describe("the forms contract", () => {
     await settle(el);
     expect(api.requestAbsence).not.toHaveBeenCalled();
     expect(fieldError(el, "abs-from")).toBe("");
-    expect(fieldError(el, "abs-to")).toBe(t("schedule.absence_to_before_from"));
+    expect(fieldError(el, "abs-to")).toBe(
+      hoursText(currentLocale(), "schedule.absence_to_before_from"),
+    );
     expect(actions(el, "request-absence").error).toBe("");
     await vi.waitFor(() => expect(focused(el)).toBe("abs-to"));
     expect(await state(el, "abs-submit")).toEqual(blocked);

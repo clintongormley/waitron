@@ -2194,7 +2194,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "El cuadrante de este turno se está modificando.",
     "ca-ES": "S’està modificant l’horari d’aquest torn.",
     "ca-ES-valencia": "S’està modificant l’horari d’este torn.",
-    "gl-ES": "O horario desta quenda está a cambiar.",
+    "gl-ES": "O cadro desta quenda está a cambiar.",
   },
   "swap.not_acceptable": {
     "eu-ES": "Truke hori jada ezin da onartu",
