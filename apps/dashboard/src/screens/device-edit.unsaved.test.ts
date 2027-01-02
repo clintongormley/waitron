@@ -245,12 +245,7 @@ it("a saved cash drawer choice closes the dialog with nothing left to warn about
     [
       "d1",
       {
-        name: "Counter",
-        profileId: "p1",
-        receiptPrinterId: null,
-        paymentSlipPrinterId: null,
         cashDrawerPrinterId: "printer3",
-        madeHereStationIds: ["s1"],
       },
     ],
   ]);
@@ -270,12 +265,7 @@ it("a saved invoice printer choice closes the dialog with nothing left to warn a
     [
       "d1",
       {
-        name: "Counter",
-        profileId: "p1",
-        receiptPrinterId: null,
-        paymentSlipPrinterId: null,
         invoicePrinterId: "printer4",
-        madeHereStationIds: ["s1"],
       },
     ],
   ]);
@@ -329,10 +319,6 @@ it("device success commits before reader failure without committing the reader",
       "d1",
       {
         name: "New counter",
-        profileId: "p1",
-        receiptPrinterId: null,
-        paymentSlipPrinterId: null,
-        madeHereStationIds: ["s1"],
       },
     ],
   ]);
@@ -624,11 +610,6 @@ it("W69 accepted approvals stay clean when the separate reader write fails", asy
     .toBe(true);
   expect(writes).toEqual([
     {
-      name: "Counter",
-      profileId: "p1",
-      receiptPrinterId: null,
-      paymentSlipPrinterId: null,
-      madeHereStationIds: ["s1"],
       approvedProfileIds: ["p2"],
     },
   ]);
@@ -687,10 +668,6 @@ it("W69 an unchanged approved set stays committed when the wire omits it", async
   expect(writes).toEqual([
     {
       name: "New counter",
-      profileId: "p1",
-      receiptPrinterId: null,
-      paymentSlipPrinterId: null,
-      madeHereStationIds: ["s1"],
     },
   ]);
   change(screen, "reader", "r1");

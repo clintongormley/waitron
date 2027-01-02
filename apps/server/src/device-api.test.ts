@@ -2267,6 +2267,26 @@ describe("PATCH /management-api/devices/:id (hardware.manage)", () => {
     expect(await labelOf(deviceId)).toBe("Bar till 2");
   });
 
+  it("keeps the current profile and printers on a name-only edit and the name on a printer edit", async () => {
+    const venue = await setupVenue(suite.db);
+    const app = mountApp(venue.cfg);
+    const { deviceId, counter } = await tillOnListedProfile(venue, app);
+    const before = await storedBody(deviceId);
+    const patch = (body: Partial<EditBody>) =>
+      send(app, "PATCH", `/management-api/devices/${deviceId}`, {
+        cookie: venue.managerCookie,
+        body,
+      });
+    expect((await patch({ name: "Bar till" })).status).toBe(204);
+    expect(await storedBody(deviceId)).toEqual({ ...before, name: "Bar till" });
+    expect((await patch({ receiptPrinterId: counter })).status).toBe(204);
+    expect(await storedBody(deviceId)).toEqual({
+      ...before,
+      name: "Bar till",
+      receiptPrinterId: counter,
+    });
+  });
+
   it("renames a device whose receipt printer has since been switched off", async () => {
     const venue = await setupVenue(suite.db);
     const app = mountApp(venue.cfg);
@@ -2973,9 +2993,9 @@ describe("PATCH /management-api/devices/:id (hardware.manage)", () => {
     const app = mountApp(venue.cfg);
     const { deviceId } = await enrolTill(app, venue, "Till");
     const cases: [Partial<Record<keyof EditBody, unknown>>, string][] = [
-      [{ profileId: undefined }, "profileId"],
+      [{ profileId: "bad" }, "profileId"],
       [{ profileId: null }, "profileId"],
-      [{ receiptPrinterId: undefined }, "receiptPrinterId"],
+      [{ receiptPrinterId: "bad" }, "receiptPrinterId"],
       [{ paymentSlipPrinterId: "bad" }, "paymentSlipPrinterId"],
       [{ madeHereStationIds: null }, "madeHereStationIds"],
       [{ madeHereStationIds: ["bad"] }, "madeHereStationIds"],

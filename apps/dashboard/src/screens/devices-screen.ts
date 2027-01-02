@@ -618,31 +618,27 @@ export class DevicesScreen extends LitElement {
   };
 
   #editPayload() {
-    const form = this.editForm;
     const device = this.editing!;
-    const drawer = this.#editPrinterChoice(PRINTER_ROLES[2]);
-    const invoice = this.#editPrinterChoice(PRINTER_ROLES[3]);
-    return {
-      ...this.#identityPayload(form),
-      ...(this.#sharedDisplay(form.profileId)
-        ? {}
-        : {
-            receiptPrinterId: this.#editPrinterChoice(PRINTER_ROLES[0]),
-            paymentSlipPrinterId: this.#editPrinterChoice(PRINTER_ROLES[1]),
-            // Omit unchanged optional choices so the server keeps them.
-            ...(drawer === device.cashDrawerPrinterId ? {} : { cashDrawerPrinterId: drawer }),
-            ...(invoice === this.#editInvoiceId ? {} : { invoicePrinterId: invoice }),
-            ...(this.stations === undefined
-              ? {}
-              : { madeHereStationIds: this.#madeHereToSend(this.stations) }),
-          }),
-      ...this.#approvalsToSend(device),
-    };
+    const { name, profileId } = this.#identityPayload(this.editForm);
+    const changes: Parameters<DashboardApi["updateDevice"]>[1] = this.#approvalsToSend(device);
+    if (name !== device.label) changes.name = name;
+    if (profileId !== device.deviceProfileId) changes.profileId = profileId;
+    if (!this.#sharedDisplay(profileId)) {
+      for (const role of PRINTER_ROLES) {
+        const choice = this.#editPrinterChoice(role);
+        if (choice !== this.#storedChoice(device, role)) changes[role.form] = choice;
+      }
+      if (this.stations && !this.#sameMadeHere(device.madeHereStationIds, this.editForm.madeHere))
+        changes.madeHereStationIds = this.#madeHereToSend(this.stations);
+    }
+    return changes;
   }
 
   #editSnapshot() {
     return {
-      ...this.#editPayload(),
+      ...this.#identityPayload(this.editForm),
+      receiptPrinterId: this.#editPrinterChoice(PRINTER_ROLES[0]),
+      paymentSlipPrinterId: this.#editPrinterChoice(PRINTER_ROLES[1]),
       cashDrawerPrinterId: this.#editPrinterChoice(PRINTER_ROLES[2]),
       invoicePrinterId: this.#editPrinterChoice(PRINTER_ROLES[3]),
       approvedProfileIds: this.#approvedOf(this.editForm.approved),
@@ -1590,12 +1586,18 @@ export class DevicesScreen extends LitElement {
     this.api.liveData?.invalidate([{ type: "devices" }]);
     if (epoch !== this.#editEpoch) return;
     // The reader save below can fail and keep the dialog open, which then edits what was just saved.
-    const { name: label, profileId: deviceProfileId, approvedProfileIds } = sent;
+    const {
+      name: label,
+      profileId: deviceProfileId,
+      receiptPrinterId,
+      paymentSlipPrinterId,
+    } = submittedDevice;
+    const { approvedProfileIds } = sent;
     this.editing = {
       ...device,
       equipment: [],
-      receiptPrinterId: sent.receiptPrinterId ?? null,
-      paymentSlipPrinterId: sent.paymentSlipPrinterId ?? null,
+      receiptPrinterId,
+      paymentSlipPrinterId,
       ...(sent.cashDrawerPrinterId === undefined
         ? {}
         : { cashDrawerPrinterId: sent.cashDrawerPrinterId }),

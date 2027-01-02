@@ -390,9 +390,9 @@ export class DevicesApi extends KitchenApi {
   updateDevice(
     id: string,
     input: {
-      name: string;
-      profileId: string;
-      /** Required for ordering profiles; kitchen profiles omit printer choices. Null is Use default. */
+      name?: string;
+      profileId?: string;
+      /** Omitted choices stay as they are. Null is Use default. */
       receiptPrinterId?: string | null;
       paymentSlipPrinterId?: string | null;
       /** Absent leaves the stored drawer choice; null is Use default. */

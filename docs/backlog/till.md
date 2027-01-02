@@ -635,11 +635,10 @@ cuts the work into pull requests. Every point below is the owner's unless marked
   notice ("… with no live notice, read once, and once more on the notice" in
   `apps/dashboard/src/screens/devices-screen.test.ts`).
 
-- **Editing a device still has to send its name, its profile and, unless the profile is a kitchen
-  display, its receipt and payment-slip printer choices (lane B, 2026-11-18; kept by the watcher 2026-11-24, not asked).** The edit request (`PATCH /management-api/devices/:id`) does not treat every
-  field as optional, as #1235's review suggested: its one caller, the Devices screen's Edit
-  (`updateDevice` in `apps/dashboard/src/api/devices-api.ts`), always sends them, so that would add a
-  path nothing uses.
+- **Renaming a device leaves the profile and printers alone (owner, 2027-01-01, A2796 §4).**
+  In Devices, Edit sends only the name when you rename a till. The box keeps the profile and
+  printer choices it has when it receives the request, even if a waiter changed them while
+  Edit was open.
 
 - **A returning device keeps its previous proof until its first verified status check or Pair
   (A1687, cleared by the watcher on 2026-11-30).** If the reply to a returning ask is lost, the

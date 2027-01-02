@@ -737,6 +737,7 @@ export function mountDeviceApi(root: Hono, deps: DeviceApiDeps, log: Logger): vo
         if (!isUuid(id)) throw new AppError("device.not_found", { deviceId: id });
         const [device] = await tx
           .select({
+            label: devices.label,
             active: devices.active,
             formFactor: deviceProfiles.formFactor,
             deviceProfileId: devices.deviceProfileId,
@@ -752,20 +753,21 @@ export function mountDeviceApi(root: Hono, deps: DeviceApiDeps, log: Logger): vo
         if (device === undefined || !device.active) {
           throw new AppError("device.not_found", { deviceId: id });
         }
-        const label = requireDeviceName(body.name);
-        const profileId = requireBodyUuid(body.profileId, "profileId");
+        const label = body.name === undefined ? device.label : requireDeviceName(body.name);
+        const profileId =
+          body.profileId === undefined
+            ? device.deviceProfileId
+            : requireBodyUuid(body.profileId, "profileId");
         const profile = await requireDeviceProfile(tx, profileId);
         const kitchen = profile.formFactor === "kds";
-        const chosen: Partial<Record<ProfilePrinterRole, string | null>> = kitchen
-          ? {}
-          : {
-              receipt: requireNullableBodyUuid(body.receiptPrinterId, "receiptPrinterId"),
-              payment_slip: requireNullableBodyUuid(
-                body.paymentSlipPrinterId,
-                "paymentSlipPrinterId",
-              ),
-            };
-        // Absent leaves the stored drawer and invoice choices alone.
+        const chosen: Partial<Record<ProfilePrinterRole, string | null>> = {};
+        if (!kitchen && body.receiptPrinterId !== undefined)
+          chosen.receipt = requireNullableBodyUuid(body.receiptPrinterId, "receiptPrinterId");
+        if (!kitchen && body.paymentSlipPrinterId !== undefined)
+          chosen.payment_slip = requireNullableBodyUuid(
+            body.paymentSlipPrinterId,
+            "paymentSlipPrinterId",
+          );
         if (!kitchen && body.cashDrawerPrinterId !== undefined) {
           chosen.cash_drawer = requireNullableBodyUuid(
             body.cashDrawerPrinterId,

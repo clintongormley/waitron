@@ -2198,11 +2198,7 @@ describe("the Edit dialog", () => {
       await rename(el, "Cash till 2");
       await save(el);
       await vi.waitFor(() => expect(api.updateDevice).toHaveBeenCalledTimes(1));
-      expect(vi.mocked(api.updateDevice).mock.calls[0]![1]).toMatchObject({
-        name: "Cash till 2",
-        receiptPrinterId: "pr4",
-        paymentSlipPrinterId: "pr3",
-      });
+      expect(vi.mocked(api.updateDevice).mock.calls[0]![1]).toEqual({ name: "Cash till 2" });
     });
 
     it("can be swapped for one the profile lists, and is not offered to take back", async () => {
@@ -2244,7 +2240,7 @@ describe("the Edit dialog", () => {
       await rename(el, "Cash till 2");
       await save(el);
       await vi.waitFor(() => expect(api.updateDevice).toHaveBeenCalledTimes(1));
-      expect(vi.mocked(api.updateDevice).mock.calls[0]![1].receiptPrinterId).toBe("pr4");
+      expect(vi.mocked(api.updateDevice).mock.calls[0]![1]).toEqual({ name: "Cash till 2" });
     });
   });
 
@@ -2261,7 +2257,6 @@ describe("the Edit dialog", () => {
     await vi.waitFor(() => expect(q(el, "[data-test=edit-device-modal]")).toBeNull());
     expect(api.updateDevice).toHaveBeenCalledExactlyOnceWith("t1", {
       name: "Cash till 2",
-      profileId: "pa",
       receiptPrinterId: "pr1",
       paymentSlipPrinterId: null,
       madeHereStationIds: ["s1"],
@@ -2269,6 +2264,22 @@ describe("the Edit dialog", () => {
     // The reader did not change, so its own route is not called.
     expect(api.setDeviceReader).not.toHaveBeenCalled();
     expect(api.listDevices).toHaveBeenCalledTimes(1);
+  });
+
+  it("renames without restoring a profile or printer changed on the till while Edit was open", async () => {
+    const liveData = new LiveData();
+    const api = Object.assign(editApi(), { liveData });
+    const el = await openEdit(api);
+    const reads = vi.mocked(api.listDevices).mock.calls.length;
+    vi.mocked(api.listDevices).mockResolvedValue([
+      { ...till, deviceProfileId: "pb", receiptPrinterId: "pr1" },
+      kitchen,
+    ]);
+    liveData.invalidate([{ type: "devices", id: "t1" }]);
+    await vi.waitFor(() => expect(api.listDevices).toHaveBeenCalledTimes(reads + 1));
+    await rename(el, "Front counter");
+    await save(el);
+    expect(api.updateDevice).toHaveBeenCalledExactlyOnceWith("t1", { name: "Front counter" });
   });
 
   it("a saved edit reaches the list with no live notice, read once, and once more on the notice", async () => {
@@ -3097,7 +3108,6 @@ describe("the Edit dialog", () => {
       await save(el);
       expect(api.updateDevice).toHaveBeenCalledExactlyOnceWith("k1", {
         name: "Display 2",
-        profileId: "pk",
       });
     });
 
@@ -3609,8 +3619,8 @@ describe("the Edit dialog", () => {
     await vi.waitFor(() => expect(q(el, "[data-test=edit-device-modal]")).toBeNull());
     const sent = vi.mocked(api.updateDevice).mock.calls.map(([, input]) => input);
     expect(sent).toHaveLength(2);
-    expect(sent[1]).toEqual(sent[0]);
-    expect(sent[1]).toMatchObject({
+    expect(sent[1]).toEqual({});
+    expect(sent[0]).toMatchObject({
       name: "Cash till 2",
       profileId: "pb",
       receiptPrinterId: "pr2",
