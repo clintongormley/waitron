@@ -344,7 +344,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
     expect(paid.sentence).toBe("€10.00");
     expect(paid.shadowRoot!.querySelector("[data-print-payment-slip]")).toBeNull();
     emit(paid, "paid-next");
-    await flush(el);
+    await expect.poll(() => ticket.isConnected).toBe(false);
     expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-4", OWED_PRINT);
   });
 
