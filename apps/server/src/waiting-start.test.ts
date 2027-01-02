@@ -832,16 +832,15 @@ describe("the waiting start", () => {
       sockets.push(socket);
       return { incoming: { socket } };
     };
-    const page = async (secure = true, locale = "en-GB") =>
-      (
-        await h
-          .app()
-          .request(
-            "https://box.test/",
-            { headers: { "accept-language": locale } },
-            secure ? tls() : {},
-          )
-      ).text();
+    const open = (secure = true, locale = "en-GB") =>
+      h
+        .app()
+        .request(
+          "https://box.test/",
+          { headers: { "accept-language": locale } },
+          secure ? tls() : {},
+        );
+    const page = async (secure = true, locale = "en-GB") => (await open(secure, locale)).text();
     const post = (fields: Record<string, string>, secure = true, locale = "en-GB") =>
       h.app().request(
         "https://box.test/carry-on",
@@ -1375,9 +1374,15 @@ describe("the waiting start", () => {
       try {
         const tab = await browser.newPage({ javaScriptEnabled });
         const action = tab.getByRole("button", { name: "Take over as the main box" });
-        await tab.route("https://box.test/", async (route) =>
-          route.fulfill({ contentType: "text/html", body: await page() }),
-        );
+        await tab.route("https://box.test/", async (route) => {
+          const answer = await open();
+          // Without the real page's headers, its own script takes the wait as over and reloads it.
+          await route.fulfill({
+            status: answer.status,
+            headers: Object.fromEntries(answer.headers),
+            body: await answer.text(),
+          });
+        });
         let posts = 0;
         await tab.route("https://box.test/carry-on", async (route) => {
           posts++;
