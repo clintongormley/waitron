@@ -227,6 +227,8 @@ function equipmentSentence(error: unknown, field: EditField): string | undefined
 
 /** Refusals of a Pair or Edit save about one field, by code alone; others read their params first. */
 const FIELD_BY_CODE: Record<string, EditField> = {
+  "reader.not_found": "reader",
+  "reader.payment_in_progress": "reader",
   "device.name_taken": "name",
   "device_profile.not_found": "profile",
   "device_profile.incompatible": "approved",
@@ -604,11 +606,8 @@ export class DevicesScreen extends LitElement {
   #saveTurn = 0;
   #editLeave?: LeaveCoordinator;
   #editScope?: DraftScope<Parameters<DashboardApi["updateDevice"]>[1]>;
-  #readerScope?: DraftScope<string>;
   readonly #beforeEditClose = async (reason: LeaveReason): Promise<boolean> => {
-    const scopes = [this.#editScope, this.#readerScope].flatMap((scope) =>
-      scope ? [scope.id] : [],
-    );
+    const scopes = this.#editScope ? [this.#editScope.id] : [];
     return (
       !this.#editLeave ||
       (await this.#editLeave.request({ scopes, reason, proceed() {} })) === "proceeded"
@@ -629,12 +628,25 @@ export class DevicesScreen extends LitElement {
       if (this.stations && !this.#sameMadeHere(device.madeHereStationIds, this.editForm.madeHere))
         changes.madeHereStationIds = this.#madeHereToSend(this.stations);
     }
+    const reader = this.#readerChange();
+    if (reader !== undefined) changes.cardReaderId = reader;
     return changes;
+  }
+
+  #readerChange() {
+    if (
+      this.readerState !== "ready" ||
+      !this.#readerIsOffered() ||
+      this.chosenReaderId === this.#readerOnProfile()
+    )
+      return undefined;
+    return this.chosenReaderId || null;
   }
 
   #editSnapshot() {
     return {
       ...this.#identityPayload(this.editForm),
+      cardReaderId: this.#readerChange(),
       receiptPrinterId: this.#editPrinterChoice(PRINTER_ROLES[0]),
       paymentSlipPrinterId: this.#editPrinterChoice(PRINTER_ROLES[1]),
       cashDrawerPrinterId: this.#editPrinterChoice(PRINTER_ROLES[2]),
@@ -654,6 +666,7 @@ export class DevicesScreen extends LitElement {
       snapshot: (value) => structuredClone(value),
       equal: (a, b) =>
         a.name === b.name &&
+        a.cardReaderId === b.cardReaderId &&
         a.profileId === b.profileId &&
         a.receiptPrinterId === b.receiptPrinterId &&
         a.paymentSlipPrinterId === b.paymentSlipPrinterId &&
@@ -668,16 +681,8 @@ export class DevicesScreen extends LitElement {
     this.#editScope = scope;
   }
 
-  /** One Save covers the device and, once it has loaded, its card reader. */
   #editSaveState() {
-    return saveActionState({
-      isDirty: () => Boolean(this.#editScope?.isDirty() || this.#readerScope?.isDirty()),
-    });
-  }
-
-  #disposeReaderDraft(): void {
-    this.#readerScope?.dispose();
-    this.#readerScope = undefined;
+    return saveActionState(this.#editScope);
   }
 
   override connectedCallback(): void {
@@ -754,8 +759,8 @@ export class DevicesScreen extends LitElement {
   }
 
   #hideReader(): void {
-    this.#disposeReaderDraft();
     this.readerState = "hidden";
+    this.#editScope?.changed();
     this.readerReadError = null;
     this.editRefusal = clearedRefusal(this.editRefusal, "reader");
   }
@@ -1215,13 +1220,6 @@ export class DevicesScreen extends LitElement {
       this.#storedReader = { id: readerId, profileId };
       this.chosenReaderId = readerId ?? "";
       this.readerState = "ready";
-      this.#readerScope = draftScopeFor(this, {
-        id: {},
-        current: () => this.#editReaderChoice(),
-        snapshot: (value: string) => value,
-        equal: (a, b) => a === b,
-        restore: () => {},
-      }).scope;
       const chosen = this.editForm.profileId;
       if (chosen !== (profileId ?? "")) {
         this.chosenReaderId = "";
@@ -1261,13 +1259,12 @@ export class DevicesScreen extends LitElement {
       const firstRead = !this.profileReaders.has(profileId);
       this.profileReaders = new Map([...this.profileReaders, [profileId, list]]);
       this.#storedReader = { id: readerId, profileId: this.editing!.deviceProfileId };
-      this.#readerScope?.commit(readerId ?? "");
       if (
         firstRead ||
         !this.#readerOptions().some((option) => option.value === this.chosenReaderId)
       ) {
         this.chosenReaderId = this.#readerOnProfile();
-        this.#readerScope?.changed();
+        this.#editScope?.changed();
       }
     } catch (error) {
       if (!current()) return;
@@ -1286,7 +1283,6 @@ export class DevicesScreen extends LitElement {
     this.#editEpoch++;
     this.#editScope?.dispose();
     this.#editScope = undefined;
-    this.#disposeReaderDraft();
     this.#editLeave = undefined;
     this.editing = null;
     this.editSaving = false;
@@ -1344,7 +1340,7 @@ export class DevicesScreen extends LitElement {
       patch[role.form] = this.#printerOnProfile(role, profileId) ?? "";
     this.#setEdit(patch, "profile", "receipt", "slip", "drawer", "invoice", "reader", "approved");
     this.chosenReaderId = this.#readerOnProfile();
-    this.#readerScope?.changed();
+    this.#editScope?.changed();
     if (this.readerReadError?.profileOnly) this.readerReadError = null;
     else if (this.readerReadError) return;
     if (this.readerState === "ready" && !this.profileReaders.has(profileId))
@@ -1359,7 +1355,7 @@ export class DevicesScreen extends LitElement {
       this.profileReaders = new Map([...this.profileReaders, [profileId, list]]);
       if (this.editForm.profileId === profileId) {
         this.chosenReaderId = this.#readerOnProfile();
-        this.#readerScope?.changed();
+        this.#editScope?.changed();
       }
     } catch (error) {
       if (epoch !== this.#editEpoch) return;
@@ -1440,14 +1436,6 @@ export class DevicesScreen extends LitElement {
 
   #readerIsOffered(profile = this.#editProfile()): boolean {
     return this.readerState !== "hidden" && profileOffersEquipment(profile, "card_terminal");
-  }
-
-  #editReaderChoice(): string {
-    if (this.#readerIsOffered()) return this.chosenReaderId;
-    // The device save may finish while the separate reader reset still needs a retry.
-    return this.editForm.profileId === (this.#storedReader.profileId ?? "")
-      ? (this.#storedReader.id ?? "")
-      : "";
   }
 
   #printerChoice(printer: RolePrinter, drawer: boolean): ComboboxOption {
@@ -1559,10 +1547,7 @@ export class DevicesScreen extends LitElement {
     const sent = this.#editPayload();
     const submittedDevice = this.#editSnapshot();
     const editScope = this.#editScope;
-    const readerScope = this.#readerScope;
-    const submittedReader = this.#editReaderChoice();
-    const readerChanged =
-      this.readerState === "ready" && submittedReader !== this.#readerOnProfile();
+    const submittedReader = this.#readerIsOffered() ? this.chosenReaderId : this.#readerOnProfile();
     try {
       await this.api.updateDevice(device.id, sent);
     } catch (error) {
@@ -1572,6 +1557,7 @@ export class DevicesScreen extends LitElement {
         "name",
         "profile",
         ...this.#editPrinterRoles().map(({ field }) => field),
+        ...(this.#readerIsOffered() ? (["reader"] as const) : []),
         ...(this.#approvalChoices().length > 0 ? (["approved"] as const) : []),
       ]);
       if (field === null) this.editError = codeOf(error);
@@ -1581,14 +1567,14 @@ export class DevicesScreen extends LitElement {
           code: codeOf(error),
           sentence: equipmentSentence(error, field),
         };
+      if (field === "reader" && codeOf(error) === "reader.not_found")
+        void this.#rereadReaders(device.id, epoch, turn);
       return;
     }
-    if (epoch === this.#editEpoch) editScope?.commit(submittedDevice);
     if (epoch === this.#editEpoch && sent.invoicePrinterId !== undefined)
       this.#editInvoiceId = sent.invoicePrinterId;
     this.api.liveData?.invalidate([{ type: "devices" }]);
     if (epoch !== this.#editEpoch) return;
-    // The reader save below can fail and keep the dialog open, which then edits what was just saved.
     const {
       name: label,
       profileId: deviceProfileId,
@@ -1614,37 +1600,11 @@ export class DevicesScreen extends LitElement {
           ? device.approvedProfileIds
           : [deviceProfileId, ...approvedProfileIds],
     };
-    const readerId = submittedReader === "" ? null : submittedReader;
-    if (readerChanged && this.readerState === "ready") {
-      // Saved separately: the reader belongs to the payments module.
-      try {
-        await this.api.setDeviceReader(device.id, readerId);
-        if (epoch !== this.#editEpoch) return;
-      } catch (error) {
-        if (epoch !== this.#editEpoch) return;
-        // Hidden since Save was pressed: the reader is no longer this session's to set, so the saved
-        // device closes the dialog as any saved edit does.
-        if (this.readerState === "ready") {
-          this.editSaving = false;
-          if (this.#readerIsOffered())
-            this.editRefusal = {
-              field: "reader",
-              code: codeOf(error),
-              sentence: equipmentSentence(error, "reader"),
-            };
-          else this.editError = codeOf(error);
-          if (this.#readerIsOffered() && codeOf(error) === "reader.not_found")
-            void this.#rereadReaders(device.id, epoch, turn);
-          return;
-        }
-      }
-    }
-    if (readerScope && readerScope === this.#readerScope) {
-      this.#storedReader = { id: readerId, profileId: deviceProfileId };
-      readerScope.commit(submittedReader);
-    }
+    this.#storedReader = { id: submittedReader || null, profileId: deviceProfileId };
+    // The reader change is relative to the stored choice, which now includes this save.
+    editScope?.commit({ ...submittedDevice, cardReaderId: undefined });
     this.editSaving = false;
-    if (editScope?.isDirty() || this.#readerScope?.isDirty()) return;
+    if (editScope?.isDirty()) return;
     const modal = this.renderRoot.querySelector<WtModal>("[data-test=edit-device-modal]");
     modal?.closeAfter("saved");
     this.#endEdit();
@@ -2421,7 +2381,7 @@ export class DevicesScreen extends LitElement {
       @wt-change=${(e: CustomEvent<{ value: string }>) => {
         if (!this.isConnected || epoch !== this.#editEpoch) return;
         this.chosenReaderId = e.detail.value;
-        this.#readerScope?.changed();
+        this.#editScope?.changed();
         this.editRefusal = clearedRefusal(this.editRefusal, "reader");
       }}
     ></wt-combobox>`;

@@ -386,7 +386,6 @@ export class DevicesApi extends KitchenApi {
   deleteDevice(id: string): Promise<DeleteImpact> {
     return this.#request(`/management-api/devices/${id}`, "DELETE");
   }
-  /** Everything about a device but its card reader, which `setDeviceReader` saves. */
   updateDevice(
     id: string,
     input: {
@@ -394,6 +393,7 @@ export class DevicesApi extends KitchenApi {
       profileId?: string;
       /** Omitted choices stay as they are. Null is Use default. */
       receiptPrinterId?: string | null;
+      cardReaderId?: string | null;
       paymentSlipPrinterId?: string | null;
       /** Absent leaves the stored drawer choice; null is Use default. */
       cashDrawerPrinterId?: string | null;
