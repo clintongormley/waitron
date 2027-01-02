@@ -91,6 +91,7 @@ import {
 } from "./testing/bill-venue.js";
 import {
   departed,
+  departedTableOpen,
   placedIssuedBill,
   provisionOrderVenue,
   type OrderVenue,
@@ -2066,9 +2067,7 @@ describe("Reopen bill on a bill its party left unpaid", () => {
   it("credits a departed bill's receipt once, printed on the till's receipt printer, and sends the kitchen nothing", async () => {
     await torteAtPrintingStation();
     const unsent = kitchenSent();
-    const party = await seat(TORTE);
-    await fixture.openAnotherBill(venue, party.partyId);
-    await leaveUnpaid(party.partyId, party.tabId);
+    const party = await departedTableOpen(venue, TORTE);
     const receipt = await invoiceOf(party.tabId);
     const sent = kitchenSent();
     // The order and the departure's cancellation reached Torte's printer, so a job would show.
@@ -2092,9 +2091,7 @@ describe("Reopen bill on a bill its party left unpaid", () => {
     onTestFinished(() => {
       venue.db.run(sql`update taxpayer set taxpayer_domicile = null`);
     });
-    const party = await seat(TORTE);
-    await fixture.openAnotherBill(venue, party.partyId);
-    await leaveUnpaid(party.partyId, party.tabId);
+    const party = await departedTableOpen(venue, TORTE);
     const receipt = await invoiceOf(party.tabId);
     const made = await send(
       venue.app,
@@ -2129,9 +2126,7 @@ describe("Reopen bill on a bill its party left unpaid", () => {
   });
 
   it("a reopened departed bill left unpaid again takes its own row", async () => {
-    const party = await seat(TORTE);
-    await fixture.openAnotherBill(venue, party.partyId);
-    await leaveUnpaid(party.partyId, party.tabId);
+    const party = await departedTableOpen(venue, TORTE);
     const answer = await split(party.tabId, venue.cookie);
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     const reopened = answer.json.billId as string;

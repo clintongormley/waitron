@@ -99,7 +99,7 @@ export async function splitAfterPrint(
 
 /** How a bill is reopened: `read` is the bill as the caller has read it in this transaction, when
  * it has; `expectedRevision`, the revision the till showed the bill at. */
-export interface ReopenOptions {
+interface ReopenOptions {
   read?: BillRead;
   stop?: UnservedStop;
   expectedRevision?: number;
@@ -107,7 +107,7 @@ export interface ReopenOptions {
 
 /** Reopen bill's refusals, which write nothing; answers the bill's party and ticket, and the
  * unserved dishes `stopUnserved` lets through. */
-export async function refuseReopen(
+async function refuseReopen(
   tx: Transaction,
   deps: Pick<TillSaleDeps, "admission" | "backend">,
   cfg: DeviceRequestConfig,

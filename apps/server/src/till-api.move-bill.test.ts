@@ -1251,6 +1251,7 @@ describe("the move route", () => {
     ["expectedPartyRevision", -1],
     ["expectedOtherPartyRevision", "3"],
     ["otherPartyId", "not-a-uuid"],
+    ["closedZoneId", "not-a-uuid"],
   ])("answers a malformed %s with 400 management.request_invalid", async (field, value) => {
     const { firstParty, secondParty, billId } = await splitAtTwoParties([TORTE, "Octopus"], [2]);
 

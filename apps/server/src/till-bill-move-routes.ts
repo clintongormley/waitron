@@ -301,7 +301,7 @@ async function refuseBillDestination(
   tx: Transaction,
   session: { device: { deviceProfileId: string } },
   to: MoveTarget,
-  also: ZoneSubject[] = [],
+  also: ZoneSubject[],
 ): Promise<void> {
   await checkZones(tx, session, [
     ...also,
