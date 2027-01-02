@@ -91,7 +91,11 @@ s’executa. Comprova que aquell dispositiu estiga encés i connectat a la xarxa
 Per canviar el nom, l’amplària del paper, la resolució, el calaix o l’ús portàtil
 d’una impressora de tiquets, tria **Edita**. Si és de xarxa, també pots canviar
 l’adreça i escriure el número de port. Activa **És portàtil?** per triar què
-imprimirà quan algú l’arreplegue. Tria **Calibra la impressora** per mesurar el paper
+imprimirà quan algú l’arreplegue.
+
+Quan marques una impressora com a portàtil, s’assigna a l’únic dispositiu actiu que l’hereta per a tiquets o comprovants de pagament. Si l’hereten diversos dispositius, tria-la en el que vulgues usar.
+
+Tria **Calibra la impressora** per mesurar el paper
 o provar el calaix.
 
 Al menú de la fila, **Imprimix una pàgina de prova** imprimix un tiquet de mostra

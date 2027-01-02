@@ -9,7 +9,7 @@ import {
   printers,
 } from "@waitron/db";
 import type { StoredPrinterLists, Transaction } from "@waitron/db";
-import { and, eq, inArray, isNull, notInArray } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, notInArray } from "drizzle-orm";
 import { refuseDeletedPrinters } from "@waitron/printing";
 import { AppError, equipmentRole, equipmentChanges, checkEquipmentPick } from "@waitron/shared";
 import type { EquipmentRoleState, EquipmentVia } from "@waitron/shared";
@@ -569,14 +569,10 @@ export async function clearUnlistedPrinterChoices(
   await clearUnlisted(tx, device, await listedAt(tx, device.profileId));
 }
 
-/**
- * After the profile's lists change: clears each of its devices' choices no longer listed for that
- * role (a switched-off listed printer stays chosen) and lets go of what
- * they no longer use, acquiring nothing.
- */
 export async function settleProfilePrinterDevices(
   tx: Transaction,
   profileId: string,
+  previous?: StoredPrinterLists,
 ): Promise<void> {
   const onProfile = await tx
     .select(CHOICE_COLUMNS)
@@ -609,13 +605,58 @@ export async function settleProfilePrinterDevices(
       .set(NO_HOLDER)
       .where(and(isReceiptPrinter(), inArray(printers.id, released)));
   }
+  if (!previous) return;
+  const changes = HELD_ROLES.flatMap((role) => {
+    const id = listed[role]?.defaultId;
+    const old = previous[role]?.defaultId;
+    if (!id || id === old) return [];
+    return [{ id, role, holder: held.find((row) => row.printerId === old)?.deviceId }];
+  });
+  await assignFreeDefaults(tx, changes);
 }
 
-/**
- * Marking a printer portable puts every device that chose it for receipts or slips back on Use
- * default and gives it to nobody; marking it fixed drops its holder and leaves the choices. Drawer
- * and invoice choices are never touched.
- */
+async function assignFreeDefaults(
+  tx: Transaction,
+  changes: { id: string; role?: (typeof HELD_ROLES)[number]; holder?: string | null | undefined }[],
+): Promise<void> {
+  if (!changes.length) return;
+  const followers = await tx
+    .select({
+      id: devices.id,
+      receiptPrinterId: devices.receiptPrinterId,
+      paymentSlipPrinterId: devices.paymentSlipPrinterId,
+      lists: deviceProfiles.printerLists,
+    })
+    .from(devices)
+    .innerJoin(deviceProfiles, eq(deviceProfiles.id, devices.deviceProfileId))
+    .where(and(eq(devices.active, true), ne(deviceProfiles.formFactor, "kds")));
+  for (const { id, role: changed, holder } of changes) {
+    const candidates = followers.filter((device) =>
+      HELD_ROLES.some(
+        (role) => device[COLUMN[role]] === null && device.lists[role]?.defaultId === id,
+      ),
+    );
+    const target =
+      candidates.length === 1
+        ? candidates[0]
+        : changed &&
+          candidates.find((device) => device.id === holder && device[COLUMN[changed]] === null);
+    if (!target) continue;
+    await tx
+      .update(printers)
+      .set({ heldByDeviceId: target.id, heldAt: nowIso() })
+      .where(
+        and(
+          isReceiptPrinter(),
+          eq(printers.id, id),
+          eq(printers.portable, true),
+          isNull(printers.heldByDeviceId),
+          isNull(printers.deletedAt),
+        ),
+      );
+  }
+}
+
 export async function setPrinterPortable(
   tx: Transaction,
   printerId: string,
@@ -631,5 +672,8 @@ export async function setPrinterPortable(
     .update(printers)
     .set(portable ? { portable } : { portable, ...NO_HOLDER })
     .where(and(isReceiptPrinter(), eq(printers.id, printerId)));
-  if (portable) await clearPrinterChoices(tx, printerId, HELD_ROLES);
+  if (portable) {
+    await clearPrinterChoices(tx, printerId, HELD_ROLES);
+    await assignFreeDefaults(tx, [{ id: printerId }]);
+  }
 }

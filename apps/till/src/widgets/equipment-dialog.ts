@@ -19,6 +19,7 @@ import "./equipment-scanner.js";
 import { trackDialog } from "./track-dialog.js";
 import {
   equipmentOption,
+  freeToChoose,
   inheritEquipmentOption,
   noneFor,
   pickedUpMessage,
@@ -591,8 +592,8 @@ export class TillEquipmentDialog extends LitElement {
     return this.#refusedField() === null ? codeMessage(this.error.code) : "";
   }
 
-  #unheldDefaultReader(equipment: RoleEquipment): EquipmentItem | null {
-    return equipment.role === "card_terminal" &&
+  #unheldDefault(equipment: RoleEquipment): EquipmentItem | null {
+    return equipment.default?.portable &&
       equipment.selection === "default" &&
       equipment.resolved === null
       ? equipment.default
@@ -603,8 +604,8 @@ export class TillEquipmentDialog extends LitElement {
     const shown = equipment.selection === "item" ? equipment.chosen : equipment.default;
     if (shown?.heldBy)
       return carriedText(shown.name, shown.heldBy, "equipment.held_by", "equipment.held_by_person");
-    const reader = this.#unheldDefaultReader(equipment);
-    const named = equipment.resolved ?? reader;
+    const item = this.#unheldDefault(equipment);
+    const named = equipment.resolved ?? item;
     if (named !== null && !named.available)
       return fill(
         t(
@@ -614,9 +615,9 @@ export class TillEquipmentDialog extends LitElement {
         ),
         { item: named.name },
       );
-    if (reader !== null)
-      return reader.busy
-        ? fill(t("equipment.option_busy"), { item: reader.name })
+    if (item !== null)
+      return item.busy
+        ? fill(t("equipment.option_busy"), { item: item.name })
         : t("equipment.free_to_choose");
     return null;
   }
@@ -624,12 +625,9 @@ export class TillEquipmentDialog extends LitElement {
   #onPick(equipment: RoleEquipment, value: string): void {
     if (this.saving) return;
     const current = equipment.selection === "default" ? "" : (equipment.chosenId ?? "");
-    if (value === current) {
-      const reader = this.#unheldDefaultReader(equipment);
-      if (reader === null || !reader.available || reader.busy || reader.heldBy !== null) {
-        this.#forgetPick(equipment.role);
-        return;
-      }
+    if (value === current && !freeToChoose(equipment)) {
+      this.#forgetPick(equipment.role);
+      return;
     }
     if (value === "") {
       this.#stage({ role: equipment.role, selection: "default", via: "list", takeOver: false });

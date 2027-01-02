@@ -415,6 +415,19 @@ function cardOnBill(billId: string, cookie: string, readerId?: string) {
 }
 
 describe("choosing a portable printer, by scan or by a confirmed list choice", () => {
+  it("lets one of two phones claim the free default through Inherit", async () => {
+    await printerLists({ receiptPrinterDefaultId: pp });
+    expect(await printerHolder(pp)).toBeNull();
+    expect((await choose(venue.cookie, "receipt", "default", "list")).status).toBe(200);
+    expect(await printerHolder(pp)).toBe(a);
+    expect(roleOf(await equipmentOf(venue.cookie), "receipt")).toMatchObject({
+      selection: "default",
+      chosenId: null,
+      resolved: { id: pp },
+    });
+    expect(roleOf(await equipmentOf(venue.cookie2), "receipt").resolved).toBeNull();
+  });
+
   it("scan and confirmed list reach the same assignment", async () => {
     expect((await choose(venue.cookie, "receipt", { id: pp }, "list")).status).toBe(200);
     expect(await printerHolder(pp)).toBe(a);

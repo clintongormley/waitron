@@ -149,7 +149,7 @@ export async function setProfilePrinterLists(
     .update(deviceProfiles)
     .set({ printerLists: storedPrinterListsFrom(lists) })
     .where(eq(deviceProfiles.id, profileId));
-  await settleProfilePrinterDevices(tx, profileId);
+  await settleProfilePrinterDevices(tx, profileId, profile?.lists);
   return lists;
 }
 

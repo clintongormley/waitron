@@ -281,12 +281,19 @@ describe("till-equipment-dialog", () => {
     ]);
   });
 
-  it("shows None until this device holds the profile's portable printer", async () => {
+  it("names a free portable printer and takes it through Inherit only on Save", async () => {
     const el = await mountDialog({
       equipment: equipment({ receipt: onDefault("receipt", PP, [PP], null) }),
     });
     const picker = combobox(el, "receiptPrinterId")!;
-    expect(picker.options[0]?.valueLabel).toBe("None");
+    const seen = changes(el);
+    expect(picker.options[0]?.valueLabel).toBe("Portable printer");
+    expect(contextText(el, "receipt")).toBe("Free to choose");
+    await page.getByRole("combobox", { name: t("equipment.receipt") }).click();
+    await page.getByRole("option", { name: "Inherit: Portable printer" }).click();
+    expect(seen).toEqual([]);
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    expect(seen).toEqual([{ role: "receipt", selection: "default", via: "list", takeOver: false }]);
     el.equipment = equipment({ receipt: onDefault("receipt", PP, [PP]) });
     await el.updateComplete;
     expect(picker.options[0]?.valueLabel).toBe("Portable printer");

@@ -1456,6 +1456,13 @@ export class DevicesScreen extends LitElement {
     return { value: printer.id, label: printer.name, trailing };
   }
 
+  #savedInheritance(role: EquipmentRole) {
+    if (this.editForm.profileId !== this.editing?.deviceProfileId) return undefined;
+    return this.editing.equipment.find(
+      (entry) => entry.role === role && entry.selection === "default",
+    );
+  }
+
   #printerOptions(role: PrinterRole, profile: DeviceProfile | undefined): ComboboxOption[] {
     const ids = profile?.[role.list] ?? [];
     const drawer = role.field === "drawer" || role.field === "invoice";
@@ -1464,9 +1471,13 @@ export class DevicesScreen extends LitElement {
       const printer = pool.find((p) => p.id === id);
       return printer === undefined ? [] : [printer];
     });
+    const saved = this.#savedInheritance(role.role);
     const fallback = pool.find((p) => p.id === profile?.[role.defaultKey]);
-    const followed =
-      fallback === undefined || this.#printerBusy(fallback, drawer) ? undefined : fallback;
+    const followed = saved
+      ? pool.find((p) => p.id === saved.resolved?.id)
+      : fallback && !this.#printerBusy(fallback, drawer)
+        ? fallback
+        : undefined;
     const inheritance =
       profile !== undefined || this.editForm.profileId === ""
         ? [
@@ -1518,14 +1529,16 @@ export class DevicesScreen extends LitElement {
       this.editForm.profileId === this.#storedReader.profileId
         ? this.readers.find((r) => r.id === this.#storedReader.id && !r.active)
         : undefined;
+    const saved = this.#savedInheritance("card_terminal");
     const fallback = this.readers.find((r) => r.id === list.defaultReaderId && r.active);
     const holder = fallback && this.readerHolders.get(fallback.id)?.holder;
-    const resolved =
-      fallback === undefined || (holder && holder.deviceId !== this.editing?.id)
-        ? null
-        : this.#readerLabel(fallback);
+    const followed = saved
+      ? this.readers.find((r) => r.id === saved.resolved?.id)
+      : holder && holder.deviceId !== this.editing?.id
+        ? undefined
+        : fallback;
     return [
-      inheritEquipment(resolved ?? t("equipment.none")),
+      inheritEquipment(followed ? this.#readerLabel(followed) : t("equipment.none")),
       ...listed.map((reader) => ({ value: reader.id, label: this.#readerChoiceLabel(reader) })),
       ...(kept === undefined
         ? []
@@ -1581,6 +1594,7 @@ export class DevicesScreen extends LitElement {
     const { name: label, profileId: deviceProfileId, approvedProfileIds } = sent;
     this.editing = {
       ...device,
+      equipment: [],
       receiptPrinterId: sent.receiptPrinterId ?? null,
       paymentSlipPrinterId: sent.paymentSlipPrinterId ?? null,
       ...(sent.cashDrawerPrinterId === undefined

@@ -1,3 +1,4 @@
+import { freeToChoose } from "../widgets/equipment-labels.js";
 import { invoiceFallbackNote } from "../widgets/invoice-fallback-note.js";
 import { fieldLoading, failedReadPanel } from "../widgets/first-read-notice.js";
 import type { FirstReadView } from "@waitron/ui/src/first-read.js";
@@ -148,6 +149,8 @@ export function receiptPrinterNote(
           ${printerReadFailure(t("document.printer_read_failed"), state.loading, state.read)}
         </div>`;
   if (state.loading || state.blocked) return nothing;
+  if (state.listOpen && freeToChoose(role))
+    return html`<p data-test="receipt-no-printer">${t("equipment.free_to_choose")}</p>`;
   const fault = receiptPrinterFault(
     role,
     designation === "duplicate"

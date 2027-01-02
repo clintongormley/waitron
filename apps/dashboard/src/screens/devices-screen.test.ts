@@ -3658,6 +3658,50 @@ describe("the Edit dialog", () => {
       });
     }
 
+    it("shows no inherited reader when the free default is not assigned to this device", async () => {
+      const reader: RoleEquipment = {
+        role: "card_terminal",
+        selection: "default",
+        chosenId: null,
+        resolved: null,
+      };
+      const el = await openEdit(
+        equipmentApi({
+          listDevices: vi.fn().mockResolvedValue([{ ...onDefault, equipment: [reader] }, kitchen]),
+          getDeviceReader: vi.fn().mockResolvedValue({ readerId: null }),
+          getProfileReaders: vi
+            .fn()
+            .mockResolvedValue({ readerIds: ["r2"], defaultReaderId: "r2" }),
+          listReaderHolders: vi.fn().mockResolvedValue([]),
+        }),
+      );
+      expect(field(el, "edit-reader").options).toEqual([
+        inheritOption(),
+        { value: "r2", label: "Bar (Zeta Pay)" },
+      ]);
+    });
+
+    it("shows no inherited slip printer when the free default is not assigned to this device", async () => {
+      const slip: RoleEquipment = {
+        role: "payment_slip",
+        selection: "default",
+        chosenId: null,
+        resolved: null,
+      };
+      const el = await openEdit(
+        equipmentApi({
+          listDevices: vi.fn().mockResolvedValue([{ ...onDefault, equipment: [slip] }, kitchen]),
+          listPrinters: vi
+            .fn()
+            .mockResolvedValue([editPrinters[0], { ...portableTerraza, holder: null }]),
+        }),
+      );
+      expect(field(el, "edit-slip-printer").options).toEqual([
+        inheritOption(printerNone()),
+        { value: "pr2", label: "Terrace", trailing: "80 mm" },
+      ]);
+    });
+
     it("marks an inherited printer while showing the same explicit printer without a mark", async () => {
       await wideDeviceTable();
       const inherited: RoleEquipment = {
@@ -4193,6 +4237,27 @@ describe("the Edit dialog", () => {
 
     it("does not offer an inactive reader after the profile saves and its new reader is refused", async () => {
       const api = equipmentApi({
+        listDevices: vi.fn().mockResolvedValue([
+          {
+            ...onDefault,
+            equipment: [
+              {
+                role: "receipt",
+                selection: "default",
+                chosenId: null,
+                resolved: { id: "pr1", name: "Kitchen", available: true },
+              },
+            ],
+          },
+          kitchen,
+        ]),
+        listPrinters: vi.fn().mockResolvedValue(editPrinters),
+        listDeviceProfiles: vi
+          .fn()
+          .mockResolvedValue([
+            withDefaults,
+            { ...editProfiles[1]!, receiptPrinterDefaultId: "pr2" },
+          ]),
         getDeviceReader: vi.fn().mockResolvedValue({ readerId: "r3" }),
         getProfileReaders: vi.fn().mockImplementation(async (id: string) => ({
           readerIds: id === "pa" ? ["r2", "r3"] : ["r2"],
@@ -4203,6 +4268,8 @@ describe("the Edit dialog", () => {
       const el = await openEdit(api);
       const reader = field(el, "edit-reader");
       await chooseOption(q(el, "[data-test=edit-profile]")!, "pb");
+      const receipt = () => field(el, "edit-receipt-printer").options[0];
+      expect(receipt()).toEqual(inheritOption("Terrace", "80 mm"));
       await chooseOption(reader, "r2");
       await save(el);
       await vi.waitFor(() => expect(reader.error).toBe(t("devices.err_reader_busy")));
@@ -4210,6 +4277,7 @@ describe("the Edit dialog", () => {
         "t1",
         expect.objectContaining({ profileId: "pb" }),
       );
+      expect(receipt()).toEqual(inheritOption("Terrace", "80 mm"));
       expect(reader.options.map(({ value }) => value)).toEqual(["", "r2"]);
     });
 

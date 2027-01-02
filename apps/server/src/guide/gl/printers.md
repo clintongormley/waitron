@@ -90,7 +90,11 @@ para ver onde funciona. Comproba que ese dispositivo estea aceso e conectado á 
 Nunha impresora de tíckets, escolle **Edita** para cambiar o nome, a largura do papel,
 a resolución de impresión, o caixón ou o uso portátil. Nunha impresora de rede tamén podes
 cambiar o enderezo e escribir o número de porto. Activa **É portátil?** para escoller
-que imprime cando alguén a recolle. Escolle **Calibra a impresora** para medir o papel
+que imprime cando alguén a recolle.
+
+Cando marcas unha impresora como portátil, asígnase ao único dispositivo activo que a herda para tíckets ou xustificantes de pagamento. Se a herdan varios dispositivos, escóllea no que queiras usar.
+
+Escolle **Calibra a impresora** para medir o papel
 ou probar o caixón. No menú da fila dunha impresora de tíckets, **Imprime unha páxina de proba**
 imprime un tícket de mostra coa cabeceira do local pero cun nome de empresa e un número fiscal
 inventados. Está no idioma dos tíckets do local e indica que é unha proba e non unha factura.

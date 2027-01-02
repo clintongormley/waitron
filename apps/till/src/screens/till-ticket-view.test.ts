@@ -2810,8 +2810,46 @@ describe("A790 recorded document then printer", () => {
     },
   );
 
-  it.each([null, { deviceId: "elsewhere", deviceName: "Patio till", personName: null }])(
-    "shows None when this device does not hold the profile’s portable printer (%o)",
+  it.each(["receipt", "invoice"] as const)(
+    "names a free belt printer under Inherit for %s",
+    async (role) => {
+      const belt = { ...bar, portable: true };
+      const { el } = await mountChoice({
+        [role + "Equipment"]: {
+          ...roleOf(role, null, [belt]),
+          default: belt,
+          resolved: role === "invoice" ? belt : null,
+        },
+      });
+      await press(el, "document-print-toggle");
+      await press(el, "document-" + role);
+      if (role === "receipt") expect(noPrinter(el)).toBe("Free to choose");
+      const field = el.shadowRoot!.querySelector("wt-combobox")!;
+      expect(field.options[0]).toEqual({
+        value: "",
+        inherited: true,
+        label: "Inherit: Bar",
+        valueLabel: "Bar",
+        trailing: "receipt paper",
+      });
+      if (role === "receipt") {
+        const changes: unknown[] = [];
+        el.addEventListener("equipment-change", (event) =>
+          changes.push((event as CustomEvent).detail),
+        );
+        await userEvent.click(field.shadowRoot!.querySelector<HTMLElement>(".trigger")!);
+        await field.updateComplete;
+        await userEvent.click(field.shadowRoot!.querySelector<HTMLElement>('[role="option"]')!);
+        expect(changes).toEqual([{ role, selection: "default", via: "list" }]);
+        expect(part(el, "invoice-printer-toggle")!.textContent!.trim().replace(/\s+/g, " ")).toBe(
+          "Receipt printer: None",
+        );
+      }
+    },
+  );
+
+  it.each([{ deviceId: "elsewhere", deviceName: "Patio till", personName: null }])(
+    "shows None when another device holds the profile’s portable printer (%o)",
     async (heldBy) => {
       const held = { ...bar, portable: true, heldBy };
       const { el } = await mountChoice(
