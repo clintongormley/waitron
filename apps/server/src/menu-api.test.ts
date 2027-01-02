@@ -1910,7 +1910,7 @@ it("requires menu management permission to change a product's course in the edit
   const id = await createNamedProductVia(app, "Soup");
   const path = `/management-api/products/${id}/editor`;
   const value = (await (await send(app, "GET", path)).json()) as Record<string, unknown>;
-  const body = { ...value, ...(await seedRouting()) };
+  const body = { ...editorFields(value), ...(await seedRouting()) };
   for (const [cookie, status, code] of [
     [null, 401, "management_session.required"],
     [staffCookie, 403, "authorization.not_permitted"],
