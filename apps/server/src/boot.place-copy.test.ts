@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } 
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFailed, vi } from "vitest";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { readModulePreparationRevisions } from "@waitron/provisioning";
 import { MODULE_RECORDS_DIR, PAIR_COPY_DIR } from "@waitron/store";
@@ -90,6 +90,9 @@ async function killedEntry(
     },
   );
   let output = "";
+  onTestFailed(() => {
+    realWrite(`Child output for crash at ${at}\n${output}`);
+  });
   child.stdout.on("data", (chunk) => {
     output += String(chunk);
   });
