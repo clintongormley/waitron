@@ -123,8 +123,6 @@ a table has several bills, guests pick theirs or start their own. An order goes 
 Cloud. While the venue's internet is down the page does not work; the till and the waiters carry on, because nothing external may
 block a sale (CLAUDE.md §5).
 
-It grows the parked [A guest paying from their own phone](payments.md#a-guest-paying-from-their-own-phone).
-
 ## A509. Online ordering for collection at the counter
 
 **A509 (owner, 2026-10-11; design approved 2026-12-22).** A customer orders from the venue's online menu for the same day, pays when
@@ -168,14 +166,6 @@ To decide before building:
 
 Left open:
 
-- **Refunds follow-up. A waiting dish on a paid bill moved to the counter cannot be
-  cancelled.** The counter command refuses it with `working_order.not_open`
-  (`apps/server/src/line-cancel-context.ts:72`), after the move detaches the bill in
-  `apps/server/src/move-bill.ts:342`. On an open bill, remove-charge works for an unstarted
-  dish. Keep-charge refuses it with
-  `management.request_invalid` (`apps/server/src/line-cancel.ts:226`). The 18 November
-  Lane H reproductions on `16a6986d4b` are in `receipts/counter-waiting-dish-paper/red.log`
-  and `red-expanded.log`. Route the paid case through the unified refunds work.
 - An extra counts its dish's percentage under a reason's per-line cap, and a dish the largest
   of its extras', which errs toward refusing. **Next action:** none unless staff find it gets
   in the way.
@@ -187,36 +177,10 @@ Left open:
   5%, answering that the dishes lose their discount; close both. The report lists 1.15 and 2.10, though
   only the 1.15 was taken off. What is charged and filed is right.
 
-## Tables, parties and bills — the till's table actions
-
-[plan](https://github.com/clintongormley/waitron/blob/f2e5e9fb5976f4c5f63cf1143b9befa22fe2cd12/docs/superpowers/plans/2026-09-28-table-actions.md).
-
-- **Task 7 (#864, move a whole bill).** The move moves the bill's revision on, open or
-  presented, without `bumpRevision`'s refusal of money in flight (plan P19): a decision, recorded
-  under Decisions and deliberate limits.
-- **Task 9 (#874, dishes arriving in a party get a kitchen group).** P16 is kept (owner,
-  2026-10-17; recorded in kitchen.md's Decisions).
-  The owner's replacement for C80's earlier course-placement rule is retained under
-  [Decisions and deliberate limits](kitchen.md#a-switched-off-course-uses-fire-now-owner-2026-10-17-c80).
-
 ## Printer identity at enrolment
 
 Printer identity remains sub-project C of the
 [device enrolment design](../superpowers/specs/2026-08-30-device-auth-enrolment-fail-closed-design.md).
-
-## Build good screens for each kind of device, and retire canvases (A182, owner 2026-10-01)
-
-What remains of A182 part 1 is the payment window,
-[A739](#a739-paying-hold--pay-and-one-payment-window); the screen designer was retired in
-[#1800](https://github.com/clintongormley/waitron/pull/1800) without redesigning them. A737 Part 2
-adds the separate durable post-invoice payment-refund path.
-
-## The till's home page (Task 9, #729)
-
-Every `/api/menu-state` read from an enrolled device reads the device, once
-per zone it polls (the counter's, and the open table's while its order shows), and each read also
-reads the till's setup (`readTillSetup`, `apps/server/src/till-setup.ts`) to name `setupRevision`; the token check is one SHA-256 of the token on every read, with nothing
-remembered between reads.
 
 ## A893. Owner review of every table state and its look
 
@@ -376,11 +340,11 @@ Printer identity is separate from the till route inventory.
 
 - **A508. A table's QR code: order, call a waiter, ask for the bill or pay (owner, 2026-10-11).**
   Each table's fixed code opens the menu on the guests' own phones, to order, call a waiter and
-  pay. Design approved 2026-12-22; not built.
+  pay. Design approved 2026-12-22; built on the test menu, not open to guests.
   [Detail](till.md#a508-a-tables-qr-code-order-call-a-waiter-ask-for-the-bill-or-pay)
 - **A509. Online ordering for collection at the counter (owner, 2026-10-11).** A customer orders
   from the venue's online menu and collects at the counter. Needs the internet, as A508 does.
-  Design approved 2026-12-22; not built.
+  Design approved 2026-12-22; built on the test menu, not open to guests.
   [Detail](till.md#a509-online-ordering-for-collection-at-the-counter)
 - **A1012. Delivery for online orders (owner, 2026-10-22).** An A509 online order taken to the
   customer's address instead of collected. Needs the internet, as A509 does, and comes after it.
@@ -422,10 +386,8 @@ drawn (Recommended)" (`~/waitron-campaign-shared/mockups/2026-12-09-calmer-phone
 and Paid keep their approved layout. The [plan](../superpowers/plans/2026-12-12-a1975-calmer-phone-till.md)
 cuts the work into pull requests. Every point below is the owner's unless marked as the critique's.
 
-- **Order screen:** Make "sends now ⇄" plain grey, drop "+ No course" and show "€14.30" in place of
+- **Order screen:** Make "sends now ⇄" plain grey and show "€14.30" in place of
   "+€14.30". Keep the drag grips (owner, 9 December, A1984 §7).
-- **One bill: no bill box.** A table with one bill shows no "Bill 1 €35.80" box; its ⋮ sits beside
-  the table name, as the approved drawing `till/g` has it (owner chose this, 9 December).
 - **Allergy question (critique):** two small answers and Cancel alone on a third row; make the two
   answers full width.
 - **Edges (critique):** the forgotten band is inset 8 px against the bill's 16; prices stop about
@@ -2005,25 +1967,6 @@ about 1228 px; the default layout keeps held cards inside Waiting, so a 1024 px 
 columns. The kitchen's tabs keep
 the layout's order and hidden columns but not collapse, which the pass's narrow list keeps (slice 9c D9).
 
-
-## A803. Bills and tables: one portion per order line, one bill switcher, one picker
-
-**A803. Bills and tables: one portion per order line, one bill switcher, one picker (owner,
-2026-10-18).** Owner-approved design; A773-1 has landed. Slice 1, portions and current
-ticket/receipt grouping, has landed. What it leaves open is A1195 and A1217 under
-_Modules, data and code health_. Slice 2, named bills that keep their number at the table, has
-landed. Slice 3, one bill switcher with + New bill, one ⋮ menu and no
-main bill, has landed (#2360). Slice
-4a, one dish picker behind the ⋮'s **Move dishes…** in place of Split by item and Transfer items,
-has landed (#2372); it leaves open A1292–A1294. Slice 4b, waiting dishes that leave with their own copy of the course, has landed (#2454). Slice 4c, Split a table through the same picker with any whole bills and single
-dishes in one panel, has landed. Remaining: pre-bills through A446, not
-scheduled for the foreseeable future (owner, 2026-11-17). One payment pays one bill. Station modes, pass naming and grouped cross-bill
-firing no longer wait for A773-2; the seams a cross-bill ticket changes are in the A803 plan's
-"A773-2 PR D handoff" paragraph. New Spanish wording requires approval
-during implementation. Each new seating starts at Bill 1
-(owner, 2026-10-19); bills staying at their table retain their numbers.
-[Spec](../superpowers/specs/2026-10-18-a803-bills-and-tables-design.md);
-[plan](../superpowers/plans/2026-10-19-a803-bills-and-tables.md).
 
 ## A2084. Order first and the till bar
 
