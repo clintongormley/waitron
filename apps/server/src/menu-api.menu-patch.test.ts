@@ -5,7 +5,7 @@ import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { Hono } from "hono";
 import { sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { CORE_MIGRATIONS, withTransaction } from "@waitron/db";
+import { activityLog, CORE_MIGRATIONS, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedTaxpayer, seedVenue } from "@waitron/db/testing/seed.js";
 import { startManagementSession } from "@waitron/identity";
@@ -213,6 +213,14 @@ describe("reading and patching a menu's live version", () => {
     });
     const after = await json<LiveMenu>(await live(app, menuId), 200);
     expect(after).toMatchObject({ versionId: result.versionId, number: 2 });
+    expect(
+      (await suite.db.select().from(activityLog)).filter((row) => row.data.menuId === menuId),
+    ).toMatchObject([
+      {
+        subjectId: after.document.offers[itemId]!.productId,
+        data: { from: "4.00", to: "4.50", live: true },
+      },
+    ]);
     expect(after.document.offers[itemId]).toMatchObject({ unitPrice: "4.50" });
   });
 

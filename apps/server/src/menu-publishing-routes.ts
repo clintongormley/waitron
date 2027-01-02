@@ -3,6 +3,9 @@ import { type Transaction, readVenueClock } from "@waitron/db";
 import {
   publishMenu,
   readLiveMenu,
+  livePrices,
+  recordPrices,
+  type MenuPatchChange,
   patchLiveMenu,
   correctMenuDeclarations,
   queueMenuPublication,
@@ -68,11 +71,26 @@ export function mountMenuPublishingRoutes(
       const menuId = requireUuidParam(c.req.param("id"), "MenuId");
       const { changes } = await readJsonBody<{ changes: unknown }>(c);
       return c.json(
-        await gated(c, sessionId, (tx, personId) =>
-          patchLiveMenu(tx, menuId, changes, personId, {
+        await gated(c, sessionId, async (tx, personId) => {
+          const at = new Date();
+          const before = await readLiveMenu(tx, menuId, at);
+          const result = await patchLiveMenu(tx, menuId, changes, personId, {
+            at,
             fallbackLanguage: deps.venueLocale ?? FALLBACK_LOCALE,
-          }),
-        ),
+          });
+          if (before && before.versionId !== result.versionId) {
+            const after = await readLiveMenu(tx, menuId, at);
+            const prices = changes as MenuPatchChange[];
+            if (after)
+              await recordPrices(
+                tx,
+                personId,
+                livePrices(before.document, prices),
+                livePrices(after.document, prices),
+              );
+          }
+          return result;
+        }),
       );
     }),
   );

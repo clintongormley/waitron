@@ -1,4 +1,4 @@
-import { CORE_MIGRATIONS, withTransaction } from "@waitron/db";
+import { activityLog, CORE_MIGRATIONS, withTransaction } from "@waitron/db";
 import { seedTaxpayer, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { startManagementSession } from "@waitron/identity";
@@ -198,6 +198,12 @@ it("updates a set menu's price", async () => {
   expect((await send("PATCH", `${menus}/${set.id}`, { setPrice: "19.50" })).status).toBe(204);
   const read = await json(await send("GET", draft), 200);
   expect(read).toMatchObject({ price: "19.50" });
+  expect(await suite.db.select().from(activityLog)).toContainEqual(
+    expect.objectContaining({
+      subjectId: set.id,
+      data: expect.objectContaining({ from: "14.00", to: "19.50" }),
+    }),
+  );
   expect(read).not.toHaveProperty("vatClass");
   expect(read).not.toHaveProperty("takeawayVatClass");
 });
@@ -266,6 +272,12 @@ it("sets a dish's supplement through the menu item price request", async () => {
   expect(await json(await f.send("GET", f.draft), 200)).toMatchObject({
     dishes: [{ menuItemId, surcharge: "2.50" }],
   });
+  expect(await suite.db.select().from(activityLog)).toContainEqual(
+    expect.objectContaining({
+      subjectId: f.soup.id,
+      data: expect.objectContaining({ from: null, to: "2.50", supplement: true }),
+    }),
+  );
 });
 
 it("returns saved variant choices and refuses an unrecognised variant", async () => {
@@ -305,6 +317,12 @@ it("returns saved variant choices and refuses an unrecognised variant", async ()
     ],
   });
   const variantId = crypto.randomUUID();
+  expect(await suite.db.select().from(activityLog)).toContainEqual(
+    expect.objectContaining({
+      subjectId: bowl!.id,
+      data: expect.objectContaining({ from: null, to: "1.50", supplement: true }),
+    }),
+  );
   await refused(
     await f.send("PUT", path, { variants: [{ variantId, included: true, surcharge: null }] }),
     400,

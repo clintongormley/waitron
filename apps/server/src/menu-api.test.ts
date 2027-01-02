@@ -12,6 +12,7 @@ import { Hono } from "hono";
 import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  activityLog,
   CORE_MIGRATIONS,
   writeNodeMembership,
   settings as settingsTable,
@@ -4270,6 +4271,20 @@ describe("mountMenuApi — extras lists", () => {
       },
     });
     expect(res.status).toBe(200);
+    expect(
+      (await suite.db.select().from(activityLog)).filter((row) => row.data.extraId === list.id),
+    ).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          subjectId: hotSauce,
+          data: expect.objectContaining({ from: "1.00", to: "1.25" }),
+        }),
+        expect.objectContaining({
+          subjectId: aioli,
+          data: expect.objectContaining({ from: "0.50", to: "1.00" }),
+        }),
+      ]),
+    );
     const { extraList } = (await res.json()) as { extraList: ExtraList };
     expect(extraList).toMatchObject({
       name: "Reordered and renamed list",
@@ -7403,4 +7418,25 @@ describe("scheduling and removing a product's takeaway VAT change", () => {
     expect(await removed.json()).toEqual({ error: { code: "clock.unconfirmed", params: {} } });
     expect(await rowsOf(id)).toEqual(rows);
   });
+});
+
+it("records the editor and both prices only when the price changes", async () => {
+  const app = mountApp();
+  const name = "Tea " + crypto.randomUUID();
+  const id = await createNamedProductVia(app, name);
+  for (const unitPrice of ["2.50", "2.50"]) {
+    const res = await send(app, "PUT", "/management-api/products/" + id + "/editor", {
+      body: { ...editorDefaults, name, unitPrice },
+    });
+    expect(res.status).toBe(200);
+  }
+  expect(
+    await suite.db.select().from(activityLog).where(eq(activityLog.subjectId, id)),
+  ).toMatchObject([
+    {
+      kind: "product.price_changed",
+      personId: managerPersonId,
+      data: { from: "1.00", to: "2.50" },
+    },
+  ]);
 });

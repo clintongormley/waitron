@@ -357,3 +357,10 @@ export {
   saveCustomerMenuFont,
   removeUnusedCustomerMenuFonts,
 } from "./customer-menu-fonts.js";
+export {
+  editorPrices,
+  recordPrices,
+  withMenuPrices,
+  withSetMenuPrices,
+  livePrices,
+} from "./price-activity.js";

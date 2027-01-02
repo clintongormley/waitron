@@ -174,6 +174,8 @@ To see who gave a discount, open **Activity log** under **System**. You need **M
 Search for the order number and choose **Orders** under **What happened**. The log covers the last 30 days.
 Open a row with an arrow to see the order.
 
+Under **Orders** you can also see who opened the cash drawer by hand or tested it. Openings for payments and refunds are omitted. Choose **Products and menus** to see who changed a price and compare the old and new amounts.
+
 ## Your own account {#own-account}
 
 On the till, open **More** and choose your name. In **You**, you can open your hours or schedule,

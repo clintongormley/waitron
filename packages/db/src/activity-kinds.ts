@@ -25,6 +25,16 @@ export interface ActivityKindData {
       | "break_glass";
   };
   readonly "menu_edition.rescheduled": { readonly from: string; readonly to: string };
+  readonly "menu.price_changed": { menuName: string; from: string; to: string };
+  readonly "product.price_changed": {
+    from: string | null;
+    to: string | null;
+    menuName?: string;
+    menuId?: string;
+    extraId?: string;
+    live?: boolean;
+    supplement?: boolean;
+  };
   readonly "product.takeaway_vat_corrected": {
     readonly from: string;
     readonly rate: string;
@@ -218,6 +228,8 @@ export const ACTIVITY_KINDS = {
   "dashboard.signed_in": { subject: "person" },
   "dashboard.signed_out": { subject: "person" },
   "menu_edition.rescheduled": { subject: "menu_version" },
+  "menu.price_changed": { subject: "menu" },
+  "product.price_changed": { subject: "product" },
   "product.takeaway_vat_corrected": { subject: "product" },
   "backup.master_key_checked": { subject: "node" },
   "upgrade.allow_requested": { subject: "node" },

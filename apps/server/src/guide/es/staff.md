@@ -179,6 +179,8 @@ Para ver quién aplicó un descuento, abre **Registro de actividad** en **Sistem
 Busca el número de pedido y elige **Pedidos** en **Qué ha pasado**. El registro abarca los últimos 30 días.
 Abre una fila con flecha para ver el pedido.
 
+En **Pedidos** también puedes ver quién abrió el cajón de efectivo a mano o hizo una prueba. Se omiten las aperturas por pagos y devoluciones. Elige **Productos y cartas** para ver quién cambió un precio y comparar el importe anterior con el nuevo.
+
 ## Tu propia cuenta {#own-account}
 
 En el terminal, abre **Más** y elige tu nombre. En **Tú** puedes consultar tus horas o tu horario,

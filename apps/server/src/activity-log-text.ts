@@ -69,6 +69,33 @@ export function activityText(
         entry.kind === "discount.given" ? words.reason + entry.data.reasonName : undefined,
       );
     }
+    case "menu.price_changed":
+    case "product.price_changed": {
+      const { from, to, menuName } = entry.data;
+      const product = entry.kind === "product.price_changed" ? entry.data : undefined;
+      const action = product?.supplement
+        ? words.supplement
+        : product?.extraId
+          ? words.extra
+          : words.price;
+      const amount = (value: string | null) =>
+        value === null ? words.included : formatMoney(value, locale);
+      const name =
+        entry.kind === "menu.price_changed"
+          ? entry.data.menuName
+          : names?.products.get(entry.subjectId)?.name;
+      return {
+        group: "products",
+        sentence: action + " " + (name ?? words.unnamedProduct),
+        detail: [
+          product?.live && words.liveMenu,
+          product && menuName,
+          amount(from) + " → " + amount(to),
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      };
+    }
     case "product.takeaway_vat_corrected":
       return {
         group: "products",

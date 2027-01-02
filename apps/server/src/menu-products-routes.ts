@@ -5,6 +5,8 @@ import {
   correctTakeawayVatRate,
   scheduleTakeawayVatRates,
   removeTakeawayVatChange,
+  editorPrices,
+  recordPrices,
   saveProductEditor,
   readProductEditor,
   readTakeawayVatRatesOf,
@@ -206,13 +208,14 @@ export function mountMenuProductEditorRoutes(
       const body = await readJsonBody<Record<string, unknown>>(c);
       const saveCourse = screenRouting(body);
       return c.json(
-        await gated(c, sessionId, async (tx) => {
+        await gated(c, sessionId, async (tx, personId) => {
           const family = [
             productId,
             ...(await listProductVariants(tx, productId)).map((v) => v.id),
           ];
           const before = await readProductDeclarationValues(tx, family);
           const at = deps.clock.now().instant;
+          const prices = editorPrices(await readProductEditor(tx, productId, at));
           const product = await saveProductEditor(
             tx,
             productId,
@@ -222,6 +225,7 @@ export function mountMenuProductEditorRoutes(
             at,
             saveCourse,
           );
+          if (product.active) await recordPrices(tx, personId, prices, editorPrices(product));
           const declarationMenus = await editorDeclarationMenus(tx, family, before);
           return { ...product, declarationMenus };
         }),

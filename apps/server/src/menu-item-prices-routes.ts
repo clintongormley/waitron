@@ -1,4 +1,4 @@
-import { updateMenuItem } from "@waitron/menu";
+import { withSetMenuPrices, updateMenuItem } from "@waitron/menu";
 import { type Logger, requireManagementSession, readJsonBody } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
 import type { Hono } from "hono";
@@ -24,12 +24,14 @@ export function mountMenuItemPriceRoutes(app: Hono, gated: GatedWork, log: Logge
           throw new AppError("management.request_invalid", { field: retired });
         }
       }
-      await gated(c, sessionId, (tx) =>
-        updateMenuItem(tx, menuId, menuItemId, {
-          ...(body.grossPrice === undefined
-            ? {}
-            : { grossPrice: body.grossPrice as string | null }),
-        }),
+      await gated(c, sessionId, (tx, personId) =>
+        withSetMenuPrices(tx, personId, menuId, () =>
+          updateMenuItem(tx, menuId, menuItemId, {
+            ...(body.grossPrice === undefined
+              ? {}
+              : { grossPrice: body.grossPrice as string | null }),
+          }),
+        ),
       );
       return c.body(null, 204);
     }),

@@ -25,6 +25,9 @@ import {
   optionListDependants,
   listExtraLists,
   createExtraList,
+  getExtraList,
+  extraPrices,
+  recordPrices,
   updateExtraList,
   disableExtraList,
   deleteExtraList,
@@ -169,7 +172,12 @@ export function mountMenuApi(app: Hono, deps: MenuApiDeps, log: Logger): void {
     itemKey: "extraList",
     list: listExtraLists,
     create: (tx, body) => createExtraList(tx, body, deps.venueLocale ?? FALLBACK_LOCALE),
-    update: (tx, id, body) => updateExtraList(tx, id, body, deps.venueLocale ?? FALLBACK_LOCALE),
+    update: async (tx, id, body, personId) => {
+      const before = await extraPrices(tx, await getExtraList(tx, id.toLowerCase()));
+      const list = await updateExtraList(tx, id, body, deps.venueLocale ?? FALLBACK_LOCALE);
+      await recordPrices(tx, personId, before, await extraPrices(tx, list));
+      return list;
+    },
     disable: disableExtraList,
     remove: deleteExtraList,
     // The products carrying the list and the menu offers publishing it. Both are detached by the

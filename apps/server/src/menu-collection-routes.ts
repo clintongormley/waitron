@@ -15,6 +15,7 @@ import {
   setVenueDefaultMenu,
   deleteMenu,
   duplicateMenu,
+  withSetMenuPrices,
   updateMenuDetails,
 } from "@waitron/menu";
 import {
@@ -184,19 +185,21 @@ export function mountMenuCollectionRoutes(
       if (presentation.internalName !== undefined && presentation.internalName.trim() === "")
         throw new AppError("management.request_invalid", { field: "name" });
       const terms = setMenuTerms(body);
-      await gated(c, sessionId, (tx) =>
-        updateMenuDetails(
-          tx,
-          menuId,
-          {
-            name: presentation.internalName,
-            names: presentation.names,
-            reviewedNames: body.reviewedNames,
-            image: presentation.image,
-            color: presentation.color,
-            ...terms,
-          },
-          deps.venueLocale ?? FALLBACK_LOCALE,
+      await gated(c, sessionId, (tx, personId) =>
+        withSetMenuPrices(tx, personId, menuId, () =>
+          updateMenuDetails(
+            tx,
+            menuId,
+            {
+              name: presentation.internalName,
+              names: presentation.names,
+              reviewedNames: body.reviewedNames,
+              image: presentation.image,
+              color: presentation.color,
+              ...terms,
+            },
+            deps.venueLocale ?? FALLBACK_LOCALE,
+          ),
         ),
       );
       return c.body(null, 204);

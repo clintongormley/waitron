@@ -277,3 +277,29 @@ it("keeps the recorded access role names and leaves out the permission list", ()
     });
   }
 });
+
+it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
+  "distinguishes included dishes and live extras in %s",
+  (locale) => {
+    const change = {
+      ...entry,
+      kind: "product.price_changed" as const,
+      subjectKind: "product",
+      data: { from: null, to: "2.00", menuName: "Lunch", supplement: true },
+    };
+    const dish = activityText(change, locale, "UTC");
+    expect(dish?.detail).toContain("Lunch");
+    expect(dish?.detail).not.toContain("0.00");
+    const extra = activityText(
+      {
+        ...change,
+        data: { from: "1.00", to: "2.00", extraId: "list", live: true, menuName: "Lunch" },
+      },
+      locale,
+      "UTC",
+    );
+    expect(extra?.sentence).not.toBe(dish?.sentence);
+    expect(extra?.detail).toContain("Lunch");
+    if (locale === "en-GB") expect(extra?.detail).toBe("Live menu · Lunch · €1.00 → €2.00");
+  },
+);

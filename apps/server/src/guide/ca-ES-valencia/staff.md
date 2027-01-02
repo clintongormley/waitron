@@ -179,6 +179,8 @@ Per a vore qui ha aplicat un descompte, obri **Registre d’activitat** en **Sis
 Busca el número de comanda i tria **Comandes** en **Què ha passat**. El registre inclou els últims 30 dies.
 Obri una fila amb fletxa per a vore la comanda.
 
+En **Comandes** també pots vore qui ha obert el calaix de diners a mà o ha fet una prova. S’ometen les obertures per pagaments i devolucions. Tria **Productes i cartes** per a vore qui ha canviat un preu i comparar l’import anterior amb el nou.
+
 ## El teu compte {#own-account}
 
 A la caixa, obri **Més** i tria el teu nom. A **Tu**, pots obrir les teues hores o el teu horari,

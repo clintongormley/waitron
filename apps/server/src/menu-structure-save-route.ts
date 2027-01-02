@@ -1,5 +1,5 @@
 import type { Hono } from "hono";
-import { saveMenuStructure } from "@waitron/menu";
+import { withMenuPrices, saveMenuStructure } from "@waitron/menu";
 import {
   normaliseUuid,
   type CalendarColour,
@@ -89,7 +89,11 @@ export function mountMenuStructureSaveRoute(
       const sessionId = requireManagementSession(c);
       const menuId = normaliseUuid(c.req.param("id"), "MenuId");
       const body = bodyOf(await readJsonBody<unknown>(c));
-      return c.json(await gated(c, sessionId, (tx) => saveMenuStructure(tx, menuId, body)));
+      return c.json(
+        await gated(c, sessionId, (tx, personId) =>
+          withMenuPrices(tx, personId, menuId, () => saveMenuStructure(tx, menuId, body)),
+        ),
+      );
     }),
   );
 }

@@ -122,6 +122,8 @@ Para ver quen aplicou un desconto, abre **Rexistro de actividade** en **Sistema*
 Busca o número de pedido e escolle **Pedidos** en **Que ocorreu**. O rexistro abrangue os últimos 30 días.
 Abre unha fila con frecha para ver o pedido.
 
+En **Pedidos** tamén podes ver quen abriu o caixón de efectivo á man ou fixo unha proba. Omítense as aperturas por pagamentos e devolucións. Escolle **Produtos e cartas** para ver quen cambiou un prezo e comparar o importe anterior co novo.
+
 ## A túa conta {#own-account}
 
 No punto de venda, abre **Máis** e escolle o teu nome. En **Ti** podes consultar as horas ou o horario, cambiar o PIN, escoller o idioma ou actualizar o teléfono. Cando cambias o PIN, o punto de venda volve á pantalla de inicio de sesión. Usa alí o PIN novo.
