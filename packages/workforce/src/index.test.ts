@@ -13,6 +13,7 @@ describe("the public surface", () => {
         "WORKFORCE_CLASSIFICATION",
         "WORKFORCE_CONFIGURATION_TRANSFER",
         "WORKFORCE_HANDOVER",
+        "workforceUnreturnedDays",
         "WORKFORCE_MIGRATIONS",
         "WORKFORCE_PERMISSIONS",
         "maySelfApproveAttendance",

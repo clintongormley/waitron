@@ -1,4 +1,3 @@
-import { divertToPhone } from "@waitron/ui/src/phone-action.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 import {
   dashboardReadNotice,
@@ -15,7 +14,6 @@ import {
   ListRefusalActions,
   TickingClock,
   focusFirstInvalid,
-  saveFile,
   rowActionTail,
   baseStyles,
   pageTitleStyles,
@@ -281,9 +279,6 @@ export class ServersScreen extends LitElement {
         font-weight: var(--wt-font-weight-bold);
         letter-spacing: var(--wt-letter-spacing-wide);
       }
-      .download-action {
-        margin-top: var(--wt-space-3);
-      }
       .declarations {
         display: flex;
         flex-direction: column;
@@ -345,7 +340,6 @@ export class ServersScreen extends LitElement {
   @state() private target: { action: Action; row: ServerRow } | null = null;
   @state() private actionErrorKey: string | null = null;
   @state() private busy = false;
-  @state() private downloading = false;
   @state() private declared = { switchedOff: false, noRecovery: false };
   /** Set when a Remove without the declarations was refused because the spare finished joining
    * after the list was read. */
@@ -971,12 +965,8 @@ export class ServersScreen extends LitElement {
     return this.#declaring(action, row) && !(this.declared.switchedOff && this.declared.noRecovery);
   }
 
-  get #working(): boolean {
-    return this.busy || this.downloading;
-  }
-
   #close(): void {
-    if (this.#working) return;
+    if (this.busy) return;
     this.target = null;
     this.actionErrorKey = null;
     this.#forgetDeclarations();
@@ -988,7 +978,7 @@ export class ServersScreen extends LitElement {
 
   async #confirm(): Promise<void> {
     const target = this.target;
-    if (!target || this.#working) return;
+    if (!target || this.busy) return;
     this.confirmationTried =
       this.#undeclared(target.action, target.row) || this.#unticked(target.action, target.row);
     if (this.confirmationTried) {
@@ -1027,21 +1017,6 @@ export class ServersScreen extends LitElement {
     this.#focusTarget = null;
     this.#close();
     await this.#reread();
-  }
-
-  async #downloadOldBoxData(row: ServerRow): Promise<void> {
-    if (divertToPhone()) return;
-    if (this.#working) return;
-    this.downloading = true;
-    this.actionErrorKey = null;
-    try {
-      const file = await this.api.downloadOldBoxData(row.nodeId);
-      saveFile(file.blob, file.fileName ?? "waitron-old-main-box.xlsx");
-    } catch (error) {
-      this.actionErrorKey = codeOf(error);
-    } finally {
-      this.downloading = false;
-    }
   }
 
   /** The dashboard does not know the venue's network name, so any https address is offered. */
@@ -1146,32 +1121,18 @@ export class ServersScreen extends LitElement {
     }
     const [before, after] = t("servers.reset_download").split("{address}");
     return html`<p class="explanation follows" data-test="reset-download">
-        ${before}${
-          webAddress(target.contactUrl)
-            ? html`<a
-                data-box-address
-                href=${target.contactUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                >${target.contactUrl}</a
-              >`
-            : target.contactUrl
-        }${after}
-      </p>
-      ${
-        target.reset === "ordered"
-          ? nothing
-          : html`<div class="download-action">
-              <wt-button
-                variant="secondary"
-                data-test="reset-download-button"
-                ?disabled=${this.busy}
-                .loading=${this.downloading}
-                @click=${() => void this.#downloadOldBoxData(target)}
-                >${t("servers.reset_download_button")}</wt-button
-              >
-            </div>`
-      }`;
+      ${before}${
+        webAddress(target.contactUrl)
+          ? html`<a
+              data-box-address
+              href=${target.contactUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              >${target.contactUrl}</a
+            >`
+          : target.contactUrl
+      }${after}
+    </p>`;
   }
 
   #renderCaution(target: ServerRow): TemplateResult | typeof nothing {
@@ -1272,7 +1233,7 @@ export class ServersScreen extends LitElement {
       data-test=${`${action}-dialog`}
       heading=${t(keys.title)}
       .open=${target !== null}
-      .dismissible=${!this.#working}
+      .dismissible=${!this.busy}
       @wt-close=${() => {
         // The browser reports a close a task later, by when the other dialog may have opened.
         if (this.target === null || this.target.action === action) this.#close();
@@ -1314,14 +1275,14 @@ export class ServersScreen extends LitElement {
           slot="cancel"
           variant="secondary"
           data-test=${`cancel-${action}`}
-          ?disabled=${this.#working}
+          ?disabled=${this.busy}
           @click=${() => this.#close()}
           >${t("action.cancel")}</wt-button
         >
         <wt-button
-          variant=${undeclared || this.downloading ? "secondary" : "danger"}
+          variant=${undeclared ? "secondary" : "danger"}
           data-test=${`confirm-${action}`}
-          .disabled=${undeclared || this.downloading}
+          .disabled=${undeclared}
           .loading=${this.busy && target !== null}
           @click=${() => void this.#confirm()}
           >${t(keys.verb)}</wt-button

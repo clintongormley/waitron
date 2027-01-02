@@ -370,7 +370,6 @@ it("keeps joining, handover, spare boxes and printer discovery on site", async (
     ["POST", "handover"],
     ["POST", "%68andover"],
     ["GET", "servers"],
-    ["POST", "servers/one/old-box-data"],
     ["POST", "printer-discovery/probe"],
     ["GET", "discovered-printers"],
     ["POST", "print-agents/one/bluetooth/pair"],

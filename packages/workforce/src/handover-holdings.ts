@@ -73,3 +73,30 @@ export async function workforceLacking(
   }
   return lacking;
 }
+
+/**
+ * The first and last local days of this database's entries that another box's `holdings` do not
+ * cover, or null when there are none. A chain is not covered at all when this database holds no
+ * record with the named hash at the named position, nor is any chain when no holdings are given.
+ */
+export async function workforceUnreturnedDays(
+  query: BackupQuery,
+  holdings: HoldingsValue | undefined,
+): Promise<{ first: string; last: string } | null> {
+  const held = holdings === undefined ? [] : readHoldings(holdings);
+  for await (const { first, last } of query.rows(
+    `with covered as materialized (
+       select t.node_id, t.sequence_no from json_each(?) h
+       join time_entries t on t.node_id = h.value ->> 'nodeId'
+         and t.sequence_no = h.value ->> 'sequenceNo' and t.entry_hash = h.value ->> 'entryHash'
+     )
+     select min(day) as first, max(day) as last from (
+       select date(e.event_at, e.event_offset_minutes || ' minutes') as day from time_entries e
+       where e.sequence_no > coalesce(
+         (select max(c.sequence_no) from covered c where c.node_id = e.node_id), 0)
+     )`,
+    [JSON.stringify(held)],
+  ))
+    if (typeof first === "string" && typeof last === "string") return { first, last };
+  return null;
+}

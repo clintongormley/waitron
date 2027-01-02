@@ -271,15 +271,12 @@ Mentre esperes els registres i les hores, o després de triar **No tornarà**, t
 **Esborra i treu del local**. El diàleg t’avisa que encara no ha tornat tot. Abans d’esborrar-se,
 l’antic fa un últim intent d’enviament. Després aparta les bases de dades i deixa de fer-les
 servir, però les conserva. Abans de confirmar, marca que has descarregat les dades o que acceptes
-aquest resultat. També pots fer servir **Descarrega les dades del servidor principal anterior**
-al peu del diàleg.
+aquest resultat.
 
 Quan ja hagin tornat els registres i les hores, **Esborra i treu del local** no demana marcar
-cap casella. El diàleg t’avisa que a l’antic hi pot haver dades que falten al nou i mostra
-l’adreça si consta a la fila. Obre-la i [descarrega les dades](servers.md#handed-over) abans
-de confirmar. Quan comenci l’esborrament ja no podràs descarregar-les. També pots triar
-**Descarrega les dades del servidor principal anterior** perquè el nou les obtingui de l’antic.
-Si no hi pot contactar, fes servir la pàgina de l’antic. Si hi veus **ATENCIÓ**, els registres
+cap casella. El diàleg t’avisa que a l’antic hi pot haver registres de facturació i hores treballades
+que falten al nou i mostra l’adreça si consta a la fila. Obre-la i [descarrega’ls](servers.md#handed-over) abans
+de confirmar. Quan comenci l’esborrament ja no podràs descarregar-los. Si al diàleg veus **ATENCIÓ**, els registres
 recuperats només són al nou fins que facis una còpia de seguretat.
 
 Quan confirmis, la fila indicarà que has demanat l’esborrament. Quan l’antic estigui encès i
@@ -363,17 +360,19 @@ pendent, tria l’enllaç de progrés quan aparegui per acabar-lo al servidor de
 Deixa el servidor encès mentre retorna els registres de facturació i les hores treballades al
 principal. El principal continua enviant registres a Hisenda.
 
-Abans que el principal esborri aquest servidor, descarrega’n les dades. A l’apartat de descàrrega,
-escriu l’adreça electrònica i la contrasenya d’un administrador o d’un compte amb **Gestiona els servidors**
+Abans que el principal esborri aquest servidor, fes servir **Descarrega les factures i la
+jornada laboral que potser el nou servidor principal no té**. Escriu l’adreça electrònica i la contrasenya d’un administrador o d’un compte amb **Gestiona els servidors**
 que fossin vigents quan aquest servidor gestionava el local. Afegeix el codi d’autenticació si el
 compte en fa servir i tria **Descarrega**. També pots iniciar sessió amb una clau d’accés que
 el compte ja tingués llavors. El fitxer es descarrega de seguida. Aquí no pots entrar amb Google.
 
 La pestanya de factures mostra els registres de facturació. La primera línia indica si hi són
-tots o només els que faltaven al principal. Després d’un [canvi d’emergència](servers.md#emergency)
-també hi trobaràs les comandes, els pagaments i l’efectiu, les hores treballades i l’activitat.
-La primera línia de cada pestanya indica què inclou. Normalment comença poc abans de l’última
-venda o comanda de la còpia amb què va arrencar el nou principal.
+tots o només els que faltaven al principal. Si al principal li poden faltar hores
+treballades, la pestanya **Jornada laboral** mostra els dies des de just abans del primer fitxatge que
+falta fins a l’últim, i sencer qualsevol mes tancat que toquin. Potser el principal ja en té alguns.
+
+Si la pàgina no ofereix la descàrrega, aquest servidor encara no ha connectat amb el nou principal des que
+s’ha engegat. Deixa tots dos encesos i connectats i torna a carregar la pàgina.
 
 Quan algú tria **Esborra i treu del local** al principal, aquest servidor s’esborra.
 La pàgina t’ho indica i aviat torna a la configuració inicial per
@@ -389,9 +388,8 @@ al principal. L’antic apartarà les bases de dades, inclosos els registres que
 
 Si la pàgina diu que el principal no ha pogut desar algunes hores treballades, els registres
 de facturació ja hi han arribat. Descarrega les dades abans que ningú triï **Esborra i treu del local**.
-Després d’un canvi d’emergència, la pestanya d’hores treballades inclou les hores d’aquest
-servidor a partir del moment indicat a la primera línia, si hi consta. Reiniciar-lo no ho resol.
-Quan s’esborri, apartarà les bases de dades i també hi conservarà les hores anteriors.
+La pestanya **Jornada laboral** del fitxer inclou les hores que falten al principal. Reiniciar-lo no
+ho resol. Quan s’esborri, apartarà les bases de dades en lloc d’esborrar-les.
 
 Després d’un traspàs d’emergència, si els servidors discrepen sobre un pagament de la mateixa factura i el retorn pot acabar, el servidor nou conserva les seves xifres. A **Intervals del traspàs**, obre **Diferències de pagament** per comparar els registres o descarregar el full de càlcul. Si el servidor anterior encara estava retornant part d’aquest pagament, els imports apareixen a **Avisos**. Si tots dos servidors han demanat obrir el calaix per la mateixa devolució en efectiu, veuràs els dos apunts, però la devolució compta una sola vegada.
 
@@ -454,7 +452,7 @@ sumar-hi els imports de la llista.
 
 Si en arrencar el servidor principal no pot contactar amb el servidor de reserva, espera perquè l’altre podria haver pres el relleu. Mentre espera, no accepta vendes ni envia registres a Hisenda.
 
-Si **L’altre servidor ha respost** mostra una adreça i una descàrrega sense el formulari per prendre el relleu, aquest servidor no pot confirmar quin és el principal. Pots desar les seves dades, però no pot prendre el relleu mentre l’altre respongui.
+Si **L’altre servidor ha respost** mostra una adreça sense el formulari per prendre el relleu, aquest servidor no pot confirmar quin és el principal. No pot prendre el relleu mentre l’altre respongui.
 
 Si veus **Un altre servidor principal continua actiu**, compara l’hora de l’última venda amb les vendes dels terminals. Si vols fer servir aquest servidor, apaga l’altre o desconnecta’l de la xarxa. Quan l’altre deixi de respondre, si aquest servidor ja l’havia substituït, començarà a acceptar vendes automàticament. Si no, apareixerà el formulari per prendre el relleu.
 
@@ -469,12 +467,9 @@ d’aquest servidor. A **Pren el relleu com a servidor principal**, inicia sessi
 i marca les dues declaracions. El servidor continua consultant l’altre. Si comprova que l’altre ha pres el relleu, deixa de vendre. Si l’altre és una reserva que ja no et cal, quan el principal
 estigui en marxa [retira-la](servers.md#remove-a-spare) perquè no l’esperi cada vegada.
 
-Abans d’esborrar el servidor que no faràs servir, descarrega’n les dades per conservar les vendes. Mantén-lo apagat fins que l’esborris.
+Mantén apagat el servidor que no faràs servir fins que l’esborris.
 
 Si l’altre servidor respon, aquest continua aturat. Si el servidor de reserva falla després d’un [canvi d’emergència](servers.md#emergency), apaga’l i torna a obrir la pàgina del servidor anterior. Quan aparegui el formulari, pots tornar a intentar prendre el relleu. Un traspàs planificat ja acabat és definitiu.
-
-Sota el formulari també pots descarregar les dades igual que en
-[un servidor que ja no gestiona el local](servers.md#handed-over).
 
 Si la còpia confirma que un altre servidor ha pres el relleu, aquest no pot fer-ho.
 Si l’altre servidor funciona, prem **Obre l’altre servidor**. Si ha fallat i està apagat, tria **Recupera una còpia de seguretat** si apareix. Torna a iniciar sessió i tingues a mà la clau mestra. Si la confirmació arriba després que aquest servidor prengui el relleu, aquest deixa

@@ -1,8 +1,4 @@
-import {
-  FILE_TIME_LIMIT_MS,
-  type DashboardRequest,
-  type DownloadedFile,
-} from "@waitron/dashboard-kit";
+import type { DashboardRequest } from "@waitron/dashboard-kit";
 import { isInstant, type StreamStatusView } from "./backup-api.js";
 import { PrintingApi } from "./printing-api.js";
 
@@ -457,14 +453,6 @@ export class ServersApi extends PrintingApi {
     return this.#request(`/management-api/servers/${encodeURIComponent(nodeId)}/reset`, "POST", {
       acceptLoss,
     });
-  }
-  downloadOldBoxData(nodeId: string): Promise<DownloadedFile> {
-    return this.#request<DownloadedFile>(
-      `/management-api/servers/${encodeURIComponent(nodeId)}/old-box-data`,
-      "POST",
-      undefined,
-      { as: "file", timeLimitMs: FILE_TIME_LIMIT_MS },
-    );
   }
   /** Needs a fresh sign-in. */
   checkBoxJoin(requestId: string): Promise<BoxJoinCheck> {

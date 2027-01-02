@@ -337,7 +337,6 @@ import { mountPersonalDataExportApi, personalDataServerParts } from "./personal-
 import { mountBoxJoinApi, mountBoxJoinPersonApi } from "./box-join-api.js";
 import { createBoxJoinRequests } from "./box-join-requests.js";
 import { mountMembershipRemovalApi } from "./membership-removal-api.js";
-import { mountOldBoxDataDownloadApi } from "./old-box-data-download-api.js";
 import { assertBuiltApp, mountBuiltApps } from "./spa-api.js";
 import { type SetupClockSet, raiseSetupClockSteps } from "./setup-clock-set.js";
 import {
@@ -1282,7 +1281,6 @@ async function bootServer(
     log,
     now,
     health,
-    modules: enabledAtStart,
     cors: corsForVenue(allowOrigin),
     pageCheck: ownPageCheck,
     store: seams.stream?.store,
@@ -3622,22 +3620,6 @@ async function bootServer(
     },
     log,
   );
-  mountOldBoxDataDownloadApi(
-    app,
-    {
-      db,
-      node: store.node,
-      ring,
-      nodeId: tradingContext.nodeId,
-      modules: enabledAtStart,
-      now,
-      stateDir: config.stateDir,
-      lookup: seams.boxLookup,
-      venueLocale,
-    },
-    log,
-  );
-
   if (cloudConnection) {
     readCloudEmergency = () => cloudConnection.emergencyHints(config.managementOrigin);
     await cloudConnection

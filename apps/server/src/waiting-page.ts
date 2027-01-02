@@ -1,6 +1,4 @@
-import { BOX_PAGE_DISCLOSURE_STYLE } from "./box-page-disclosure-style.js";
 import type { Context, Hono } from "hono";
-import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { FALLBACK_LOCALE, guideLanguage, isAppError, isDashboardPath } from "@waitron/shared";
 import {
   BUCKET_WAIT_WORDS,
@@ -55,24 +53,19 @@ export function leaveWhenDone(destination: string, state = "1"): string {
   return `<script>${leaveWhenDoneScript(destination, state)}</script>\n`;
 }
 
-export function leaveWhenDoneScript(destination: string, state: string): string {
+/** `stayIf` is the script expression that keeps the page from leaving. */
+export function leaveWhenDoneScript(destination: string, state: string, stayIf = "false"): string {
   return `
 (() => {
   const destination = ${JSON.stringify(destination).replaceAll("<", "\\u003c")};
-  document.addEventListener("formdata", ({target}) => {
-    if (target.getAttribute("action") !== "/old-box-data") return;
-    const form = document.getElementById("old-box-data-email").form;
-    for (const input of form.querySelectorAll('input:not([type="hidden"])'))
-      input.value = "";
-  });
   const ask = async () => {
     try {
       const response = await fetch(destination, { cache: "no-store", headers: { accept: "text/html" }, signal: AbortSignal.timeout(5000) });
       const waiting = response.headers.get("${WAITING_HEADER.toLowerCase()}");
       const changed = waiting && waiting !== ${JSON.stringify(state)};
-      const editing = changed && waiting !== "replaced" && [...document.querySelectorAll('form input:not([type="hidden"], details:not([open]) *)')].some(input =>
+      const editing = changed && waiting !== "replaced" && [...document.querySelectorAll('form input:not([type="hidden"])')].some(input =>
         input.type === "checkbox" ? input.checked : input.value !== "");
-      if (response.ok && (!waiting || (changed && !editing))) {
+      if (!${stayIf} && response.ok && (!waiting || (changed && !editing))) {
         if (destination === "/" && location.pathname === "/" && location.hash === "#box-guides")
           return location.reload();
         return location.replace(destination);
@@ -125,11 +118,6 @@ export function withBoxAddress(message: string, address: string, locale: Waiting
 
 export function openBoxButton(url: string, label: string): string {
   return `<p><a class="box-button" href="${escapeHtml(url)}">${escapeHtml(label)}</a></p>`;
-}
-
-export function foldedDownload(heading: string, content: string, open: boolean): string {
-  return `<details class="others"${open ? " open" : ""}><summary>${escapeHtml(heading)}</summary>
-${content}</details>\n`;
 }
 
 /** The waiting page, with `section` (escaped HTML, such as the carry-on form) below its body. */
@@ -193,19 +181,15 @@ ${section}`;
 ${blocked ? "" : body}
 ${sale}${section === "" ? "" : `<section>\n${section}</section>\n`}${leaveWhenDone(pageReturnPath(destination), live ? (live.main ?? "answered") : "1")}`,
     `${WAITING_FORM_STYLE}
-${BOX_PAGE_DISCLOSURE_STYLE}
 .box-name { display: inline-block; max-width: 100%; }
 section > p:has(> .box-button) { margin: var(--wt-space-3) 0 0; }
-details.others:not(:first-child) { margin-top: var(--wt-space-6); }
-details.others > form:last-of-type { margin-block-end: var(--wt-space-4); }
-summary:focus-visible { outline: var(--wt-focus-ring); outline-offset: var(--wt-focus-offset); }
 h1, h2 { overflow-wrap: anywhere; }\nsection > h2:not(:first-child) { margin-top: var(--wt-space-6); }`,
   );
 }
 
 /**
- * Draws what the page shows below its body for this request (the carry-on form or why not, and the
- * download form), or a whole `page` in place of the waiting page.
+ * Draws what the page shows below its body for this request (the carry-on form or why not), or a
+ * whole `page` in place of the waiting page.
  */
 export type WaitingPageSection = (
   c: Context,
@@ -254,21 +238,19 @@ export function mountReplacementPage(app: Hono, log: Logger): void {
   )(app);
 }
 
-/** The waiting page as `waitingPageRoute` answers it, with `status` and the page's `returnTo`. */
-export async function waitingPageAnswer(
+async function waitingPageAnswer(
   c: Context,
   names: () => Promise<readonly (string | null)[]>,
   log: Logger,
   section?: WaitingPageSection,
-  status: ContentfulStatusCode = 200,
-  returnTo: unknown = new URL(c.req.url).pathname + new URL(c.req.url).search,
 ): Promise<Response> {
   const locale = pageLanguage(
     WAITING_PAGE_WORDS,
     resolveLoginLocale(c.req.header("Accept-Language"), FALLBACK_LOCALE),
     "en-GB",
   );
-  const destination = pageReturnPath(returnTo);
+  const { pathname, search } = new URL(c.req.url);
+  const destination = pageReturnPath(pathname + search);
   c.header("Cache-Control", "no-store");
   c.header("Vary", "Accept-Language");
   c.header(WAITING_HEADER, "1");
@@ -290,6 +272,5 @@ export async function waitingPageAnswer(
   }
   return c.html(
     typeof below === "string" ? renderWaitingPage(other, locale, below, destination) : below.page,
-    status,
   );
 }

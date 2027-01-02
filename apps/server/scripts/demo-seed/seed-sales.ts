@@ -20,11 +20,11 @@ import {
 } from "../../src/bill-payment-rows.js";
 import { insertRefundReservation } from "../../src/tender-refund-reservation.js";
 import { completeRefundReservation } from "../../src/tender-refund-completion.js";
-import { OLD_BOX_DATA_WORDS } from "../../src/i18n/old-box-data.js";
 import { recordManualCardPayment } from "@waitron/payments";
 import { billPaymentFingerprint } from "../../src/bill-payment-fingerprint.js";
 import { fingerprint } from "../../src/parties.js";
 import { eq } from "drizzle-orm";
+import { receiptLabelsFor } from "@waitron/country-packs";
 import { recordSale } from "@waitron/core";
 import type { RecordSaleInput } from "@waitron/core";
 import { prepareIssueClock, type FiscalBackend, type TrustedClock } from "@waitron/fiscal";
@@ -64,7 +64,6 @@ import {
   nodeId as brandNodeId,
   seriesId as brandSeriesId,
   jobOrigin,
-  outputLanguage,
   workingOrderId as brandWorkingOrderId,
   type DatedRate,
 } from "@waitron/shared";
@@ -392,7 +391,7 @@ export async function seedSales(
           method: "cash" as const,
           submissionId: newRowId(),
           appliedAmount: half,
-          reason: OLD_BOX_DATA_WORDS[outputLanguage(invoiceLocale)].paymentKinds.refund,
+          reason: receiptLabelsFor(invoiceLocale).refund,
           requestedBy,
           authorizedBy: requestedBy,
           createdAt,

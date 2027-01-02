@@ -99,7 +99,6 @@ async function signedOrder(
   order: { orderId: string; acceptLoss: boolean } | null,
   lacking: Record<string, CanonicalValue[]> = { sample: [] },
   holdings?: CanonicalValue,
-  extra: Record<string, CanonicalValue> = {},
 ) {
   return Response.json(
     await signAsThisBox({ node: suite.node, ring, nodeId: receiver }, "reset-order", {
@@ -108,7 +107,6 @@ async function signedOrder(
       order,
       lacking,
       ...(holdings === undefined ? {} : { holdings }),
-      ...extra,
     }),
   );
 }
@@ -418,38 +416,6 @@ it("keeps a verified answer's summary of the main box with the time its question
   await duty.stop();
 });
 
-it("keeps the last copy time it heard through a refusal and through a later answer without one", async () => {
-  const first = Date.parse("2026-11-12T09:41:07.123Z");
-  const later = Date.parse("2026-11-12T09:50:00.000Z");
-  const seenCopies: unknown[] = [];
-  const running: { duty?: ReturnType<typeof start>["duty"] } = {};
-  const main = await standIn((seen, index) => {
-    seenCopies.push(running.duty?.mainCopy());
-    if (index === 1) return refused();
-    const extra: Record<string, CanonicalValue> = [
-      { lastChangeAtMs: first },
-      {},
-      {},
-      { lastChangeAtMs: later },
-    ][index]!;
-    return signedOrder(seen, null, { sample: [] }, undefined, extra);
-  });
-  const { time, sleep, resume } = parkedClock(4);
-  const { duty } = start(main.fetch, time);
-  running.duty = duty;
-  await vi.waitFor(() => expect(sleep).toHaveBeenCalledTimes(4));
-  expect(main.seen).toHaveLength(4);
-  expect(seenCopies).toEqual([
-    null,
-    { lastChangeAtMs: first },
-    { lastChangeAtMs: first },
-    { lastChangeAtMs: first },
-  ]);
-  expect(duty.mainCopy()).toEqual({ lastChangeAtMs: later });
-  resume();
-  await duty.stop();
-});
-
 it.each([
   ["carries none", undefined],
   ["carries one that is not a summary", "not a summary"],
@@ -472,9 +438,8 @@ it.each([
   await duty.stop();
 });
 
-it("keeps the summary and copy time of an order it may not act on yet because its own return is unconfirmed, and saves nothing", async () => {
+it("keeps the summary of an order it may not act on yet because its own return is unconfirmed, and saves nothing", async () => {
   const MAIN_HELD = { sample: [{ chain: "main-box", count: 9 }] };
-  const copyAt = Date.parse("2026-11-12T09:41:07.123Z");
   const unconfirmed: WaitronModule[] = [
     {
       ...modules[0]!,
@@ -485,9 +450,7 @@ it("keeps the summary and copy time of an order it may not act on yet because it
     },
   ];
   const main = await standIn((seen) =>
-    signedOrder(seen, { orderId: "order-1", acceptLoss: false }, { sample: [] }, MAIN_HELD, {
-      lastChangeAtMs: copyAt,
-    }),
+    signedOrder(seen, { orderId: "order-1", acceptLoss: false }, { sample: [] }, MAIN_HELD),
   );
   const { time, sleep, resume } = parkedClock();
   const { duty, restart } = start(main.fetch, time, { modules: unconfirmed });
@@ -496,7 +459,6 @@ it("keeps the summary and copy time of an order it may not act on yet because it
     holdings: MAIN_HELD,
     heardAt: new Date("2026-11-22T10:00:00Z"),
   });
-  expect(duty.mainCopy()).toEqual({ lastChangeAtMs: copyAt });
   expect(await markerOnDisk()).toBeNull();
   expect(main.seen.every((seen) => seen.body.ack === undefined)).toBe(true);
   expect(restart).not.toHaveBeenCalled();

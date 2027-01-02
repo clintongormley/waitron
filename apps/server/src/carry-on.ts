@@ -49,12 +49,12 @@ import { resolveLoginLocale } from "./login-locale.js";
 import type { NewerBucketMain } from "./stream-host.js";
 import type { Logger } from "./logger.js";
 import { requireNodeOperationHttps } from "./node-operation-https.js";
-import { createPasswordThrottle, type PasswordThrottle } from "./password-throttle.js";
+import { createPasswordThrottle } from "./password-throttle.js";
 import { isSecure } from "./encrypted-connection.js";
 import { FORM_MESSAGE_STYLE } from "@waitron/ui-core/form-message-style";
 import { escapeHtml } from "./html-page.js";
 import { formLine, pageLanguage, renderLogoBoxPage } from "./guide-pages.js";
-import { readSuccessor, successorText, type OldBoxDownloadState } from "./restricted-page.js";
+import { readSuccessor, successorText } from "./restricted-page.js";
 import {
   emergencyStop,
   knownHandoverSuccessor,
@@ -120,7 +120,6 @@ export interface CarryOnDeps {
     locale: WaitingUiLocale,
     destination: string,
     lastSale: string,
-    download?: OldBoxDownloadState,
     refused?: boolean,
   ) => string | undefined;
   waitingForSpare: (other: string, locale: WaitingUiLocale) => boolean;
@@ -131,8 +130,6 @@ export interface CarryOnDeps {
   beginCarryOn: () => Promise<CarryOnTurn>;
   readNewerMain?: () => Promise<NewerBucketMain | null>;
   shutdown?: () => Promise<void>;
-  /** Shared with any other password form on the page, so one email gets one set of attempts. */
-  throttle?: PasswordThrottle;
   log: Logger;
 }
 
@@ -289,9 +286,9 @@ export function mountCarryOn(
   app: Hono,
   deps: CarryOnDeps,
 ): (
-  ...args: [...Parameters<WaitingPageSection>, OldBoxDownloadState?]
+  ...args: Parameters<WaitingPageSection>
 ) => Promise<{ page: string } | { section: string; sale: string; blocked?: boolean }> {
-  const passwordThrottle = deps.throttle ?? createPasswordThrottle();
+  const passwordThrottle = createPasswordThrottle();
   const lastSale = async (locale: WaitingUiLocale) => {
     if (deps.shutdown) return "";
     try {
@@ -512,7 +509,7 @@ export function mountCarryOn(
       case "failed":
         return page(drawForm({ ...view, message: words.failed }), 500);
       case "live": {
-        const live = deps.livePage(c, locale, destination, await lastSale(locale), undefined, true);
+        const live = deps.livePage(c, locale, destination, await lastSale(locale), true);
         return live === undefined
           ? page(formLine(words.peerAnsweredTitle), 409)
           : c.html(live, 409);
@@ -648,7 +645,7 @@ export function mountCarryOn(
     return carriedOn();
   });
 
-  return async (c, other, locale, destination, download) => {
+  return async (c, other, locale, destination) => {
     const words = WAITING_PAGE_WORDS[locale].carryOn;
     const shutdown = deps.shutdown === undefined ? undefined : SHUTDOWN_WAIT_WORDS[locale];
     const successor = deps.emergency ? null : await knownHandoverSuccessor(deps.node, deps.nodeId);
@@ -661,7 +658,7 @@ export function mountCarryOn(
         ),
       };
     const sale = await lastSale(locale);
-    const live = deps.livePage(c, locale, destination, sale, download);
+    const live = deps.livePage(c, locale, destination, sale);
     if (live !== undefined) return { page: live };
     const secure = (deps.secure ?? isSecure)(c);
     const url = refusedUrl;

@@ -1010,20 +1010,16 @@ describe("the restricted page after the main box asks this box to reset", () => 
 describe("the restricted page's download section", () => {
   const DOWNLOAD = {
     "en-GB": {
-      heading: "Download this box's data",
-      emergency:
-        "This box may hold data that the new main box does not have. To keep it, download it here before this box is wiped.",
-      planned: "Download the invoice records this box holds that the new main box does not.",
-      waiting:
-        "If another box took over running the venue while this box was off or out of reach, this box may hold data that box does not have. To keep it, download it here before this box is wiped.",
+      heading: "Download invoices and working hours the new main box may not have",
       email: "Email",
       password: "Password",
       totp: "Authenticator code",
       action: "Download",
-      insecure: "This box's data cannot be downloaded over HTTP.",
+      insecure: "The invoices and working hours cannot be downloaded over HTTP.",
       signInRefused:
         "That email and password do not match an account on this box. This box knows the accounts as they were when it last ran the venue. Nothing was changed.",
-      notPermitted: "This account cannot download this box's data. Nothing was changed.",
+      notPermitted:
+        "This account cannot download this box's invoices and working hours. Nothing was changed.",
       busy: "This box is already making the file.",
       otherPage: "The download request came from another page. Nothing was changed.",
       passkeyAction: "Sign in with a passkey",
@@ -1032,26 +1028,22 @@ describe("the restricted page's download section", () => {
       passkeyExpired: "The passkey request expired. Nothing was changed.",
       passkeyCancelled: "The passkey sign-in did not finish.",
       throttled: "Too many incorrect attempts. The lockout ends in 2 minutes. Nothing was changed.",
-      wipeUnderWay: "This box is being wiped, so its data can no longer be downloaded.",
+      wipeUnderWay:
+        "This box is being wiped, so its invoices and working hours can no longer be downloaded.",
       failed: "Request unsuccessful, please try again.",
     },
     "es-ES": {
-      heading: "Descargar los datos de este servidor",
-      emergency:
-        "Este servidor puede tener datos que el nuevo servidor principal no tiene. Para conservarlos, descárgalos aquí antes de borrarlo.",
-      planned:
-        "Descarga los registros de facturación que tiene este servidor y que el nuevo servidor principal no tiene.",
-      waiting:
-        "Si otro servidor tomó el relevo mientras este estaba apagado o sin conexión, este servidor puede tener datos que ese no tiene. Para conservarlos, descárgalos aquí antes de borrarlo.",
+      heading:
+        "Descargar facturas y horas de trabajo que quizá no tenga el nuevo servidor principal",
       email: "Correo electrónico",
       password: "Contraseña",
       totp: "Código del autenticador",
       action: "Descargar",
-      insecure: "No se pueden descargar los datos de este servidor por HTTP.",
+      insecure: "No se pueden descargar las facturas y las horas de trabajo por HTTP.",
       signInRefused:
         "Ese correo electrónico y esa contraseña no coinciden con ninguna cuenta de este servidor. Este servidor conoce las cuentas tal como estaban la última vez que llevó el local. No se ha cambiado nada.",
       notPermitted:
-        "Esta cuenta no puede descargar los datos de este servidor. No se ha cambiado nada.",
+        "Esta cuenta no puede descargar las facturas y horas de trabajo de este servidor. No se ha cambiado nada.",
       busy: "Este servidor ya está creando el archivo.",
       otherPage: "La solicitud de descarga procede de otra página. No se ha cambiado nada.",
       passkeyAction: "Entrar con llave de acceso",
@@ -1061,7 +1053,8 @@ describe("the restricted page's download section", () => {
       passkeyCancelled: "El inicio de sesión con llave de acceso no ha terminado.",
       throttled:
         "Demasiados intentos incorrectos. El bloqueo termina en 2 minutos. No se ha cambiado nada.",
-      wipeUnderWay: "Este servidor se está borrando, así que ya no se pueden descargar sus datos.",
+      wipeUnderWay:
+        "Este servidor se está borrando, así que ya no se pueden descargar sus facturas y horas de trabajo.",
       failed: "No se pudo completar la solicitud. Inténtalo de nuevo.",
     },
   } as const;
@@ -1103,18 +1096,6 @@ describe("the restricted page's download section", () => {
     }
   }
 
-  async function noOperation(): Promise<void> {
-    await withNodeTransaction(suite.node, (tx) =>
-      recordHandoverRestrictionTx(tx, {
-        nodeId: NODE,
-        operationId: null,
-        kind: "superseded",
-        successorNodeId: RECEIVER,
-        membershipTerm: 3,
-      }),
-    );
-  }
-
   /** The download section's opening tag to its end. */
   function section(html: string): string {
     const start = html.indexOf("<section");
@@ -1134,9 +1115,6 @@ describe("the restricted page's download section", () => {
       const expected = DOWNLOAD[locale];
       expect({
         heading: words.heading,
-        emergency: words.emergency,
-        planned: words.planned,
-        waiting: words.waiting,
         email: words.email,
         password: words.password,
         totp: words.totp,
@@ -1157,39 +1135,19 @@ describe("the restricted page's download section", () => {
     }
   });
 
-  it.each(LANGUAGES)(
-    "asks for the data after an emergency switch, below the status line, in %s",
-    async (locale, header) => {
-      await handOver(await seedSuccessor("Counter box"), "emergency");
+  it.each(
+    LANGUAGES.flatMap(([locale, header]) =>
+      (["emergency", "controlled"] as const).map((kind) => [kind, locale, header] as const),
+    ),
+  )(
+    "after %s, heads the form with what the file holds, below the status line, in %s",
+    async (kind, locale, header) => {
+      await handOver(await seedSuccessor("Counter box"), kind);
       const { html } = await answer(header);
       inOrder(html, [
         `<p>${escapeHtml(WORDS[locale].waiting)}</p>`,
-        `<h2>${escapeHtml(DOWNLOAD[locale].heading)}</h2>`,
-        `<p>${escapeHtml(DOWNLOAD[locale].emergency)}</p>`,
-        "<form",
+        `<h2>${escapeHtml(DOWNLOAD[locale].heading)}</h2>\n<form`,
       ]);
-      expect(html).not.toContain(escapeHtml(DOWNLOAD[locale].planned));
-    },
-  );
-
-  it("uses the emergency sentence when the restriction names no operation", async () => {
-    await seedSuccessor("Counter box");
-    await noOperation();
-    for (const [locale, header] of LANGUAGES) {
-      const { html } = await answer(header);
-      expect(section(html)).toContain(`<p>${escapeHtml(DOWNLOAD[locale].emergency)}</p>`);
-    }
-  });
-
-  it.each(LANGUAGES)(
-    "names the invoice records after a planned handover, in %s",
-    async (locale, header) => {
-      await handOver(await seedSuccessor("Counter box"));
-      const { html } = await answer(header);
-      const drawn = section(html);
-      expect(drawn).toContain(`<h2>${escapeHtml(DOWNLOAD[locale].heading)}</h2>`);
-      expect(drawn).toContain(`<p>${escapeHtml(DOWNLOAD[locale].planned)}</p>`);
-      expect(drawn).not.toContain(escapeHtml(DOWNLOAD[locale].emergency));
     },
   );
 
@@ -1293,7 +1251,6 @@ describe("the restricted page's download section", () => {
       // An alert only when it answers a refused download.
       const alert = download === undefined ? "" : ' role="alert"';
       expect(drawn).toContain(`<p${alert}>${escapeHtml(DOWNLOAD[locale].wipeUnderWay)}</p>`);
-      expect(drawn).not.toContain(escapeHtml(DOWNLOAD[locale].emergency));
       expect(html).not.toMatch(/<form|<input|<button/);
     }
   });
@@ -1459,7 +1416,7 @@ describe("the restricted page's download section", () => {
 });
 
 it("a stopped emergency box explains the HTTP restriction instead of promising Take over", () => {
-  const view = { follow: true, planned: false, returnState: null };
+  const view = { follow: true, returnState: null };
   expect(renderRestrictedPage(view, "en-GB", true)).toContain("this page will offer");
   const insecure = renderRestrictedPage(view, "en-GB", false);
   expect(insecure).toContain("This box cannot take over as the main box over HTTP.");

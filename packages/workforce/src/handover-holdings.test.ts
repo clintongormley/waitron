@@ -7,7 +7,11 @@ import { MalformedHoldingsError } from "@waitron/module";
 import { jobOrigin } from "@waitron/shared";
 import { WORKFORCE_MIGRATIONS } from "./migrations.js";
 import type { TimeEntryAppend } from "./chain.js";
-import { workforceHoldings, workforceLacking } from "./handover-holdings.js";
+import {
+  workforceHoldings,
+  workforceLacking,
+  workforceUnreturnedDays,
+} from "./handover-holdings.js";
 import { WORKFORCE_HANDOVER } from "./handover-return.js";
 import { appendChainEntries, copyRows, seedFixtureVenue, seedPerson } from "../test/fixtures.js";
 
@@ -139,6 +143,41 @@ describe("workforceLacking", () => {
     ["a position given as text", [{ nodeId: "n", sequenceNo: "1", entryHash: "A" }]],
   ])("refuses holdings with %s", async (_, holdings) => {
     await expect(lackingIn(other.db, holdings)).rejects.toBeInstanceOf(MalformedHoldingsError);
+  });
+});
+
+describe("workforceUnreturnedDays", () => {
+  const on = (day: number): TimeEntryAppend => ({
+    ...clockIn(0),
+    eventAt: new Date(Date.UTC(2026, 0, day, 23, 30)).toISOString(),
+    eventOffsetMinutes: 60,
+  });
+  const daysIn = (holdings?: Parameters<typeof workforceUnreturnedDays>[1]) =>
+    workforceUnreturnedDays(liveBackupQuery(suite.db), holdings);
+
+  it("gives the local days from the first to the last entry the holdings do not cover", async () => {
+    const nodeId = await seedNode(suite.db);
+    await appendChainEntries(suite.db, nodeId, [on(1), on(4)]);
+    const held = await holdingsOf(suite.db);
+    expect(await daysIn(held)).toBeNull();
+    const added = await seedNode(suite.db);
+    await appendChainEntries(suite.db, nodeId, [on(9), on(7)]);
+    await appendChainEntries(suite.db, added, [on(12)]);
+
+    expect(await daysIn(held)).toEqual({ first: "2026-01-08", last: "2026-01-13" });
+  });
+
+  it("gives every day of a chain whose record at that position differs, and of all with no holdings", async () => {
+    const nodeId = await seedNode(suite.db);
+    await appendChainEntries(suite.db, nodeId, [on(1), on(4)]);
+    const every = { first: "2026-01-02", last: "2026-01-05" };
+    const [head] = await holdingsOf(suite.db);
+    expect(await daysIn([{ ...head!, entryHash: "0".repeat(64) }])).toEqual(every);
+    expect(await daysIn()).toEqual(every);
+  });
+
+  it("gives nothing for a database with no entries", async () => {
+    expect(await daysIn()).toBeNull();
   });
 });
 

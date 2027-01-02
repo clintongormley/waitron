@@ -14,7 +14,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { setupVenue } from "./testing/venue-fixtures.js";
 import { renderWaitingPage, waitingPageRoute } from "./waiting-page.js";
 import { chromium } from "playwright";
-import { downloadForm, readBoxAddresses } from "./restricted-page.js";
+import { readBoxAddresses, renderRestrictedPage } from "./restricted-page.js";
 
 async function page(names: readonly (string | null)[], language: string): Promise<string> {
   const app = new Hono();
@@ -53,7 +53,6 @@ function openPage(
     fetch,
     location: { replace },
     document: {
-      addEventListener: vi.fn(),
       querySelectorAll: () => [{ type: "email", value: editing() ? "a" : "" }],
     },
     setTimeout: add,
@@ -227,52 +226,78 @@ describe("the waiting page", () => {
     expect(response.headers.get("content-type")).not.toContain("text/html");
   });
 
-  it("refreshes after downloading even if the browser fills the closed form again", async () => {
+  it.each(
+    ["password", "passkey"].flatMap((signIn) => [
+      [signIn, "the box starts waiting", { "X-Waitron-Waiting": "1" }] as const,
+      [signIn, "a wipe is ordered", {}] as const,
+    ]),
+  )(
+    "lets a slow download after a %s sign-in finish when %s meanwhile",
+    async (signIn, _change, headers) => {
+      const browser = await chromium.launch({ headless: true });
+      try {
+        const tab = await browser.newPage();
+        tab.setDefaultTimeout(5000);
+        const html = renderRestrictedPage({ follow: true, returnState: null }, "en-GB", true);
+        const soon = html.replaceAll("setTimeout(ask, 5000)", "setTimeout(ask, 100)");
+        expect(soon).not.toBe(html);
+        let answers: Record<string, string> = { "X-Waitron-Waiting": "replaced" };
+        let asked = 0;
+        await tab.route("https://box.example/", (route) => {
+          if (answers === headers) asked++;
+          return route.fulfill({ contentType: "text/html", body: soon, headers: answers });
+        });
+        let send = () => {};
+        const made = new Promise<void>((resolve) => (send = resolve));
+        await tab.route("https://box.example/old-box-data", async (route) => {
+          await made;
+          await route
+            .fulfill({
+              headers: { "Content-Disposition": "attachment; filename=data.xlsx" },
+              body: "data",
+            })
+            .catch(() => {});
+        });
+        await tab.goto("https://box.example/");
+        const posted = tab.waitForRequest("**/old-box-data");
+        const saved = tab.waitForEvent("download").catch(() => "cut off" as const);
+        if (signIn === "password") {
+          await tab.locator("#old-box-data-email").fill("owner@example.com");
+          await tab.locator("#old-box-data-password").fill("secret");
+          await tab.locator('button[type="submit"]').click({ noWaitAfter: true });
+        } else {
+          await tab.evaluate(() =>
+            document.querySelector<HTMLFormElement>("#old-box-data-passkey-form")!.submit(),
+          );
+        }
+        await posted;
+        answers = headers;
+        // The second request shows that the page has acted on the first one's answer.
+        await expect.poll(() => asked).toBeGreaterThan(1);
+        send();
+        expect(await saved).not.toBe("cut off");
+      } finally {
+        await browser.close();
+      }
+    },
+  );
+
+  it("moves the replaced box's open page on by itself once the box starts waiting, with no sign-in sent", async () => {
     const browser = await chromium.launch({ headless: true });
     try {
       const tab = await browser.newPage();
-      const now = Date.now();
-      await tab.clock.install({ time: now });
-      await tab.clock.pauseAt(now + 60000);
-      const form = downloadForm("", "en-GB", true, undefined, "/", true, "secondary");
-      const html = renderWaitingPage("Spare", "en-GB", form, "/", {
-        urls: ["https://main.example/"],
-        main: "manual",
-        lastSale: "",
-        refused: false,
-        secure: true,
-      });
+      tab.setDefaultTimeout(5000);
+      const html = renderRestrictedPage({ follow: true, returnState: null }, "en-GB", true);
+      const soon = html.replaceAll("setTimeout(ask, 5000)", "setTimeout(ask, 100)");
+      expect(soon).not.toBe(html);
+      let answer = { body: soon, headers: { "X-Waitron-Waiting": "replaced" } };
       await tab.route("https://box.example/", (route) =>
-        route.fulfill({
-          contentType: "text/html",
-          body: html,
-          headers: { "X-Waitron-Waiting": "1" },
-        }),
-      );
-      await tab.route("https://box.example/old-box-data", (route) =>
-        route.fulfill({
-          headers: { "Content-Disposition": "attachment; filename=data.xlsx" },
-          body: "data",
-        }),
+        route.fulfill({ contentType: "text/html", ...answer }),
       );
       await tab.goto("https://box.example/");
-      await tab.locator("summary").click();
-      const email = tab.locator("#old-box-data-email");
-      const password = tab.locator("#old-box-data-password");
-      await email.fill("owner@example.com");
-      await password.fill("secret");
-      const posted = tab.waitForRequest("**/old-box-data");
-      const saved = tab.waitForEvent("download");
-      await tab.locator('details button[type="submit"]').click();
-      await saved;
-      expect((await posted).postData()).toContain("password=secret");
-      expect.soft(await password.inputValue()).toBe("");
-      expect.soft(await email.inputValue()).toBe("");
-      await email.fill("saved@example.com");
-      await tab.locator("summary").click();
-      const refreshed = tab.waitForRequest((r) => r.isNavigationRequest(), { timeout: 3000 });
-      await tab.clock.fastForward(5000);
-      expect((await refreshed).url()).toBe("https://box.example/");
+      expect(await tab.locator("#old-box-data-email").count()).toBe(1);
+      answer = { body: "<h1>Waiting</h1>", headers: { "X-Waitron-Waiting": "1" } };
+      await expect.poll(() => tab.locator("h1").innerText(), { timeout: 5000 }).toBe("Waiting");
     } finally {
       await browser.close();
     }

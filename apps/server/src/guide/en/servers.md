@@ -245,15 +245,12 @@ While its invoice records and working hours are still awaited, or after **Will n
 **Wipe and remove**. Its dialog warns that the old box has not returned all its invoice records and
 working hours: before it wipes itself it tries once more to send them, then its databases are set aside on it
 instead of deleted, and are no longer used. Tick that you have downloaded its data, or that you
-accept this, before you confirm. The dialog's **Download the old main box's data** button, below,
-works here too.
+accept this, before you confirm.
 
 Once its invoice records and working hours are back, **Wipe and remove** needs no tick. The dialog says the old
-main box may hold data that this box does not have and gives the old box's address when its row
-has one: open it and [download that data](servers.md#handed-over) before you confirm, because once
-the wipe starts it can no longer be downloaded. Or choose **Download the old main box's data**
-under that line: this box fetches the old box's data from it. If this box cannot reach it, use
-the old box's own page. A **CAUTION** line in the dialog means the recovered
+main box may hold invoice records and working hours that this box does not have and gives the old
+box's address when its row has one: open it and [download them](servers.md#handed-over) before you
+confirm, because once the wipe starts they can no longer be downloaded. A **CAUTION** line in the dialog means the recovered
 records exist only on this box until a backup is made. Once you confirm, the row says
 **Wipe asked**. The old main box wipes itself and leaves the list the next time it is on and can
 reach this box, then restarts on setup's first page:
@@ -329,16 +326,19 @@ handover on the spare.
 Keep this box running while it returns its invoice records and working hours to the main box. Filing with the tax
 agency continues on the main box.
 
-Before the main box wipes this box, download its data under **Download this box's data**. Enter the
+Before the main box wipes this box, use **Download invoices and working hours the new main
+box may not have**. Enter the
 email and password of an administrator, or of an account with **Manage boxes**, as they were when
 this box last ran the venue, and the authenticator code if the account uses one, then choose
 **Download**. Or choose **Sign in with a passkey** and use a passkey that account had then; the file
 then downloads straight away. Google sign-in does not work here. The file's **Invoices** tab lists the invoice
 records; its first line says whether they are only those the main box did not have or every one this
-box holds. After an [emergency switch](servers.md#emergency), the file also has **Orders**,
-**Payments and cash**, **Working hours** and **Activity** tabs. Each tab's first line says what it
-lists, normally from shortly before the last sale or order in the copy
-the new main box started from.
+box holds. If the main box may lack any working
+hours, a **Working hours** tab lists the days from just before the first missing entry to the last,
+and the whole of any closed month they touch. The main box may already have some of them.
+
+If the page has no download, this box has not yet reached the new main box since it started. Keep
+both boxes switched on and connected, then reload the page.
 
 When someone chooses **Wipe and remove** on the main box, this box wipes itself. The
 page then says so, and the box restarts shortly on setup's first page, ready to [join again as a
@@ -355,9 +355,8 @@ not return.
 
 If the page says the main box could not store some of this box's working hours, its invoice
 records are back. Download this box's data before anyone chooses **Wipe and remove** on the main
-box: after an emergency switch, the file's **Working hours** tab lists this box's hours, from the
-time its first line gives when it gives one. Restarting this box does not help. The wipe then sets
-this box's databases aside instead of deleting them, so any earlier hours are kept there too.
+box: the file's **Working hours** tab includes the hours the main box lacks. Restarting this box does
+not help. The wipe then sets this box's databases aside instead of deleting them.
 
 After an emergency switch, the new box keeps its figures when the two boxes disagree about a payment on the same invoice and the return can finish. Open **Payment differences** in **Handover intervals** to compare the two entries or download the spreadsheet. If the old box was still refunding part of that payment, the amounts are in **Alerts** instead. If both boxes asked to open a drawer for the same cash refund, the report shows both entries but the refund counts once.
 
@@ -420,7 +419,7 @@ do not add the list’s amounts to report totals.
 
 If the main box cannot reach the spare box at startup, it waits because the spare may have taken over. While it waits, it takes no sales and sends nothing to the tax agency.
 
-If **The other box answered** shows an address and a download without a takeover form, this box cannot confirm which box is in charge. You can save its data, but it cannot take over while the other box answers.
+If **The other box answered** shows an address without a takeover form, this box cannot confirm which box is in charge. It cannot take over while the other box answers.
 
 If you see **Another main box is still live**, compare the time of the last sale on this box with the sales on your tills. To use this box, switch the other one off or unplug it from the network. If this box previously replaced the other one, it starts taking sales automatically once the other box stops answering. Otherwise, the takeover form appears.
 
@@ -435,12 +434,9 @@ at its `https://` address, sign in as an administrator under **Take over as the 
 tick both statements. This box keeps checking the other box. If it learns that the other box has taken over, it stops taking sales. If the other box is a spare you no longer need, [remove it](servers.md#remove-a-spare)
 once this box is running, so it stops waiting for that spare at each start.
 
-Before you wipe the box you won’t use, download its data to keep a copy of its sales. Leave it switched off until you wipe it.
+Leave the box you won’t use switched off until you wipe it.
 
 If the other box answers, this box stays stopped. If the replacement fails after an [emergency switch](servers.md#emergency), switch it off and reopen the old box’s page. You can try to take over again when the form appears. A completed planned handover is final.
-
-Below the form, the page also offers **Download this box's data**, the same download as on
-[a box that no longer runs the venue](servers.md#handed-over).
 
 If the backup confirms that another box has taken over, this box cannot take over.
 If the other box is running, choose **Open the other box**. If it has failed and is switched off, choose **Recover from backup** when offered. Sign in again and have your master key ready. If the backup confirms the switch after this box takes over, this box stops taking sales.

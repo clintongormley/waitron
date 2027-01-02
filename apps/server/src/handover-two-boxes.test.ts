@@ -13,13 +13,11 @@ import { loadKeyRing, type KeyRing } from "@waitron/credentials";
 import {
   devices,
   insertReservedNodeTx,
-  liveBackupQuery,
   nodes,
   readNodeMembership,
   readTaxpayer,
   openVenueDatabase,
   readDeploymentEnvironment,
-  recordActivity,
   savePackRecord,
   readSettings,
   RECOVERY_PACK_SETTINGS,
@@ -27,13 +25,7 @@ import {
   type DeploymentEnvironment,
   writeNodeMembership,
 } from "@waitron/db";
-import {
-  seedDevice,
-  seedDeviceProfiles,
-  seedKitchenStation,
-  seedVenue,
-} from "@waitron/db/testing/seed.js";
-import { seedFiredOrder } from "@waitron/reporting/test/fixtures.js";
+import { seedDeviceProfiles, seedVenue } from "@waitron/db/testing/seed.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { readChain, verifyChain, WorkforceBackend, WORKFORCE_HANDOVER } from "@waitron/workforce";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -54,7 +46,6 @@ import {
 } from "./handover-acceptance.js";
 import { captureFinalCopy, finalCopyPath } from "./handover-capture.js";
 import { compareFinalCopy } from "./handover-compare.js";
-import { latestChangeAtMsFromMaxima } from "./handover-emergency-check.js";
 import { mountHandoverDestinationApi } from "./handover-destination-api.js";
 import { receivedCopyPath } from "./handover-destination-duty.js";
 import { mountHandoverEmergencyApi } from "./handover-emergency-api.js";
@@ -75,10 +66,7 @@ import { mountResetOrderApi } from "./reset-order-api.js";
 import { ASK_AFTER_REFUSAL_MS, startResetOrderDuty } from "./reset-order-duty.js";
 import { ALL_MODULES } from "./modules.js";
 import { OLD_BOX_DATA_WORDS } from "./i18n/old-box-data.js";
-import { sinceRule } from "./old-box-data-since.js";
 import { makeOldBoxWorkbook } from "./old-box-data-workbook.js";
-import { mountOldBoxDataDownloadApi } from "./old-box-data-download-api.js";
-import { mountOldBoxDataPeerApi } from "./old-box-data-peer-api.js";
 import { readNodeIdentityKey } from "./node-identity.js";
 import { listServers, removeStandby } from "./membership-removal.js";
 import { mountMembershipRemovalApi } from "./membership-removal-api.js";
@@ -94,7 +82,7 @@ import { ephemeralServerFixture } from "./testing/ephemeral-server-fixture.js";
 import { TOTP_KEY_RING } from "./testing/authenticator.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
 import { fiscalRows } from "./testing/fiscal-rows.js";
-import { row, sheetNamed } from "./testing/xlsx-rows.js";
+import { row, sheetNamed, worksheetRows } from "./testing/xlsx-rows.js";
 import {
   boxRequest,
   fiscalRowsOf,
@@ -140,28 +128,6 @@ const RING: KeyRing = loadKeyRing({
 });
 const OP = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const EMERGENCY_OP = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
-
-/** `ms` as the test venue's Europe/Madrid wall clock, `YYYY-MM-DD HH:MM:SS.mmm+HH:MM`. */
-function madridWallClock(ms: number): string {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Europe/Madrid",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      hourCycle: "h23",
-      timeZoneName: "longOffset",
-    })
-      .formatToParts(new Date(ms))
-      .map(({ type, value }) => [type, value]),
-  );
-  const millis = String(ms % 1000).padStart(3, "0");
-  const offset = parts.timeZoneName!.slice("GMT".length);
-  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}:${parts.second}.${millis}${offset}`;
-}
 
 const migrations = migrationOptionsFor(manifestSets(), null);
 const mainBox = useVenueDb({ migrations, timeoutMs: 60_000 });
@@ -570,11 +536,6 @@ async function oldBoxBackRestricted(
     { db: mainBox.db, node: mainBox.node, nodeId: mainId },
     () => undefined,
   );
-  mountOldBoxDataPeerApi(
-    oldBox,
-    { db: mainBox.db, node: mainBox.node, ring: RING, nodeId: mainId, modules: boxes.main.modules },
-    () => undefined,
-  );
   const posted = await oldBox.request("/api/node/membership", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -606,20 +567,6 @@ async function oldBoxBackRestricted(
     { db: b.venue, node: b.node, ring: RING, nodeId: spareId, reloadStream: async () => {} },
     () => undefined,
   );
-  mountOldBoxDataDownloadApi(
-    servers,
-    {
-      db: b.venue,
-      node: b.node,
-      ring: RING,
-      nodeId: spareId,
-      modules,
-      venueLocale: "en-GB",
-      fetch: ((url: string, init: RequestInit) =>
-        oldBox.request(new URL(url).pathname, init)) as typeof fetch,
-    },
-    () => undefined,
-  );
   const serversRequest = async (path: string, body: unknown) => {
     const response = await servers.request(path, {
       method: "POST",
@@ -631,12 +578,7 @@ async function oldBoxBackRestricted(
     });
     return { status: response.status, body: (await response.json()) as unknown };
   };
-  const downloadOldBoxData = () =>
-    servers.request(`/management-api/servers/${mainId}/old-box-data`, {
-      method: "POST",
-      headers: { cookie: `${MANAGEMENT_COOKIE}=${boxes.main.session.token}` },
-    });
-  return { newMain, serversRequest, downloadOldBoxData };
+  return { newMain, serversRequest };
 }
 
 /**
@@ -708,7 +650,6 @@ async function runOldBoxDuty(
     logged,
     answer: duty.answer(),
     mainHoldings: duty.mainHoldings(),
-    mainCopy: duty.mainCopy(),
   };
 }
 
@@ -1584,46 +1525,23 @@ describe("an emergency switch whose return cannot complete, then Wipe and remove
       const boxes = await joined("production");
       const { mainId, spareId } = boxes;
       const { b, modules } = await emergencySwitch(boxes, waitUntil, opened);
-      const copyLatest = await latestChangeAtMsFromMaxima(liveBackupQuery(b.venue));
-      expect(copyLatest).not.toBeNull();
-      const copyAt = copyLatest!;
 
-      // On the old box, after the copy: a sale, an order with a line sent two minutes after the
-      // copy's latest change, and two sign-ins, one after that and one more than ten minutes before.
+      // On the old box, after the copy: a sale and a clock-in.
       vi.advanceTimersByTime(60_000);
       const afterCopy = await saleOn(mainBox.db, mainId);
-      const { deviceId } = await seedDevice(mainBox.db);
-      const stationId = await seedKitchenStation(mainBox.db, { name: "Kitchen", isDefault: false });
-      const { orderId } = await seedFiredOrder(
-        mainBox.db,
-        { deviceId, nodeId: asNodeId(mainId), stationId },
-        { orderNumber: 4242, ageMinutes: 0 },
+      const clockedIn = new Date();
+      const [worker] = await seedPersons(mainBox.db, { displayName: "Lucy Ferrer" });
+      await withTransaction(mainBox.db, (tx) =>
+        new WorkforceBackend().clockIn(tx, {
+          nodeId: mainId,
+          personId: worker!.id,
+          at: clockedIn.toISOString(),
+          offsetMinutes: 0,
+          origin: jobOrigin("dashboard"),
+        }),
       );
-      const sentAt = new Date(copyAt + 2 * 60_000).toISOString();
-      await mainBox.db.run(
-        sql`update working_order_lines set sent_at = ${sentAt} where working_order_id = ${orderId}`,
-      );
-      const LATE_SUBJECT = "11111111-1111-4111-8111-111111111111";
-      const EARLY_SUBJECT = "22222222-2222-4222-8222-222222222222";
-      for (const [subjectId, atMs] of [
-        [LATE_SUBJECT, copyAt + 3 * 60_000],
-        [EARLY_SUBJECT, copyAt - 11 * 60_000],
-      ] as const)
-        await withTransaction(mainBox.db, (tx) =>
-          recordActivity(tx, {
-            kind: "dashboard.signed_in",
-            subjectId,
-            personId: null,
-            data: { method: "password" },
-            at: new Date(atMs),
-          }),
-        );
 
-      const { newMain, serversRequest, downloadOldBoxData } = await oldBoxBackRestricted(
-        boxes,
-        b,
-        modules,
-      );
+      const { newMain, serversRequest } = await oldBoxBackRestricted(boxes, b, modules);
       const listed = async () =>
         (await listServers(b.venue, b.node, spareId)).nodes.find((n) => n.nodeId === mainId);
       expect(await listed()).toMatchObject({
@@ -1661,12 +1579,9 @@ describe("an emergency switch whose return cannot complete, then Wipe and remove
         },
       });
       expect(heard.answer).toMatchObject({ order: null });
-      expect(heard.mainCopy).toEqual({ lastChangeAtMs: copyAt });
       expect(heard.mainHoldings).not.toBeNull();
 
       // The download as the old box's page makes it.
-      const since = await sinceRule(mainBox.db, heard.mainCopy);
-      expect(since).toEqual({ kind: "copy", fromMs: copyAt - 10 * 60_000 });
       const files = unzipSync(
         (
           await makeOldBoxWorkbook({
@@ -1675,7 +1590,6 @@ describe("an emergency switch whose return cannot complete, then Wipe and remove
             mainHoldings: heard.mainHoldings,
             madeAt: new Date(),
             language: "en",
-            since,
           })
         ).bytes,
       );
@@ -1689,41 +1603,13 @@ describe("an emergency switch whose return cannot complete, then Wipe and remove
       const invoices = dataRows(tab(words.invoiceSheet));
       expect(invoices).toHaveLength(1);
       expect(invoices[0]![0]).toBe(afterCopy.record.sale_id);
-      const cutoffTime = madridWallClock(copyAt - 10 * 60_000);
-      for (const name of [words.ordersSheet, words.hoursSheet, words.activitySheet])
-        expect(row(tab(name), 1), name).toEqual([
-          words.sinceCopyIntro.replace("{time}", cutoffTime),
-        ]);
-      expect(row(tab(words.paymentsSheet), 1)).toEqual([
-        words.paymentsCopyIntro.replace("{time}", cutoffTime),
-      ]);
-      expect(dataRows(tab(words.ordersSheet))).toEqual([
-        expect.arrayContaining(["4242", madridWallClock(copyAt + 2 * 60_000)]),
-      ]);
-      const activity = dataRows(tab(words.activitySheet)).flat();
-      expect(activity).toContain(LATE_SUBJECT);
-      expect(activity).not.toContain(EARLY_SUBJECT);
-
-      // The same file through the new main box's Download button.
-      const downloaded = await downloadOldBoxData();
-      expect(downloaded.status).toBe(200);
-      const fetched = unzipSync(new Uint8Array(await downloaded.arrayBuffer()));
-      const fetchedTab = (name: string) => sheetNamed(fetched, name)!;
-      expect(dataRows(fetchedTab(words.invoiceSheet))).toEqual(invoices);
-      for (const name of [
-        words.ordersSheet,
-        words.paymentsSheet,
-        words.hoursSheet,
-        words.activitySheet,
-      ])
-        expect(row(fetchedTab(name), 1), name).toEqual(row(tab(name), 1));
-      expect(
-        b.venue
-          .all<{ subject_id: string }>(
-            sql`select subject_id from activity_log where kind = 'handover.old_box_data_downloaded'`,
-          )
-          .map((entry) => entry.subject_id),
-      ).toEqual([mainId]);
+      const [hoursHeadings, ...hours] = worksheetRows(tab(words.hoursSheet));
+      const hoursCell = (key: string) => hoursHeadings!.indexOf(key);
+      const entries = hours.filter((cells) => cells[0] === "history");
+      expect(entries.map((cells) => cells[hoursCell("personName")])).toEqual(["Lucy Ferrer"]);
+      expect(entries[0]![hoursCell("eventAtLocal")]).toContain(
+        clockedIn.toISOString().slice(11, 16),
+      );
 
       // Wipe and remove, accepting the loss.
       const ordered = await serversRequest(`/management-api/servers/${mainId}/reset`, {
@@ -1735,12 +1621,6 @@ describe("an emergency switch whose return cannot complete, then Wipe and remove
       expect((await readHandoverOperation(b.node, spareId, EMERGENCY_OP))?.state).toBe(
         "return_abandoned",
       );
-      const afterOrder = await downloadOldBoxData();
-      expect(afterOrder.status).toBe(409);
-      expect(((await afterOrder.json()) as { error: { code: string } }).error.code).toBe(
-        "handover.old_box_data_wipe_ordered",
-      );
-
       // The duty runs until it asks for a restart; its extra return pass still clashes.
       const passes: unknown[] = [];
       let restartAsked!: () => void;

@@ -36,7 +36,7 @@ import {
   type RestrictedDownloadWords,
 } from "./i18n/restricted-page.js";
 import { emergencyStop } from "./start-peer-check.js";
-import { foldedDownload, leaveWhenDoneScript, WAITING_HEADER } from "./waiting-page.js";
+import { leaveWhenDoneScript, WAITING_HEADER } from "./waiting-page.js";
 import { LIVE_BOX_WORDS, WAITING_PAGE_WORDS, type WaitingUiLocale } from "./i18n/waiting-page.js";
 import { mainBoxToAsk } from "./main-box-answer.js";
 import type { ReplacedResetMarker } from "./replaced-reset.js";
@@ -78,8 +78,6 @@ export interface OldBoxDownloadState {
   retryAfterSeconds?: number;
   /** Whether the refused form held the authenticator code field. */
   askCode?: boolean;
-  /** The refused form's `returnTo`, as posted; only the waiting page draws one. */
-  returnTo?: string;
   /** Whether the passkey form was posted: its line is drawn above that form's button instead. */
   passkey?: true;
 }
@@ -87,9 +85,9 @@ export interface OldBoxDownloadState {
 interface RestrictedView {
   follow?: boolean;
   returnState: ReturnState | null;
-  /** Whether this box handed over in a planned handover, not an emergency switch. */
-  planned: boolean;
   download?: OldBoxDownloadState;
+  /** The waiting start draws this page and serves no download. */
+  noDownload?: true;
   successorUrl?: string;
   handoverPage?: string;
   reset?: "ordered" | "setAsideRefused";
@@ -225,15 +223,6 @@ async function readRestriction(
   return { restriction, operation };
 }
 
-const isPlanned = (operation: HandoverOperation | null) => operation?.scenario === "controlled";
-
-/** Whether this box was replaced by a planned handover rather than an emergency switch. */
-export async function readPlannedHandover(
-  deps: Pick<RestrictedPageDeps, "node" | "nodeId">,
-): Promise<boolean> {
-  return isPlanned((await readRestriction(deps)).operation);
-}
-
 async function readView(
   deps: RestrictedPageDeps,
   requestId: string,
@@ -261,7 +250,6 @@ async function readView(
             progressPage(deps, operation, restriction, read?.chart, returnState),
           ),
     returnState,
-    planned: isPlanned(operation),
     reset,
     follow: !reset && emergencyStop(restriction, read?.chart ?? null),
     ...(download === undefined ? {} : { download }),
@@ -395,37 +383,20 @@ function downloadSection(view: RestrictedView, locale: WaitingUiLocale, secure: 
     const alert = view.download === undefined ? "" : ' role="alert"';
     return `<section>\n${heading}<p${alert}>${escapeHtml(words.wipeUnderWay)}</p>\n</section>`;
   }
-  return `<section>\n${downloadForm(
-    view.planned ? words.planned : words.emergency,
-    locale,
-    secure,
-    view.download,
-    undefined,
-    true,
-  )}</section>`;
+  return `<section>\n${heading}${downloadForm(locale, secure, view.download)}</section>`;
 }
 
-/**
- * The download block, unwrapped so the page drawing it chooses its section: its heading,
- * `introText`, then the form, or over HTTP why not. Each form carries `returnTo` when given;
- * `withPasskey` adds the passkey form and its script, which the page's answer must allow.
- */
-export function downloadForm(
-  introText: string,
+/** The sign-in forms, or over HTTP why not; the page's answer must allow the passkey script. */
+function downloadForm(
   locale: WaitingUiLocale,
   secure: boolean,
-  download?: OldBoxDownloadState,
-  returnTo?: string,
-  withPasskey = false,
-  action: "primary" | "secondary" = "primary",
+  download: OldBoxDownloadState | undefined,
 ): string {
   const words = RESTRICTED_DOWNLOAD_WORDS[locale];
-  const heading = `<h2>${escapeHtml(words.heading)}</h2>\n`;
-  const intro = `<p>${escapeHtml(introText)}</p>\n`;
-  if (!secure) return `${heading}${intro}<p>${escapeHtml(words.insecure)}</p>\n`;
+  if (!secure) return `<p>${escapeHtml(words.insecure)}</p>\n`;
   const drawn = downloadMessages(download, words);
   // A refused passkey post's line goes above the passkey button, where the script draws its own.
-  const fromPasskey = withPasskey && download?.passkey === true;
+  const fromPasskey = download?.passkey === true;
   const shown = fromPasskey ? { askCode: false } : drawn;
   const passkeyLine = fromPasskey ? drawn.message : undefined;
   const firstError = shown.email ? "email" : shown.password ? "password" : "totp";
@@ -437,32 +408,27 @@ export function downloadForm(
     : "";
   const bottom =
     shown.message === undefined ? "" : `${formLine(shown.message, "old-box-data-message")}\n`;
-  const returnField =
-    returnTo === undefined
-      ? ""
-      : `<input type="hidden" name="returnTo" value="${escapeHtml(returnTo)}">\n`;
-  const passkeyForm = withPasskey
-    ? `<form method="post" action="/old-box-data" class="box-form" id="old-box-data-passkey-form">
-${returnField}<input type="hidden" name="passkey">
+  const passkeyForm = `<form method="post" action="/old-box-data" class="box-form" id="old-box-data-passkey-form">
+<input type="hidden" name="passkey">
 ${passkeyLine === undefined ? "" : `${formLine(passkeyLine, "old-box-data-passkey-message")}\n`}<p><button type="button" class="secondary" id="old-box-data-passkey" data-failed="${escapeHtml(words.passkeyCancelled)}" hidden>${escapeHtml(words.passkeyAction)}</button></p>
 </form>
 <script>${PASSKEY_SCRIPT}</script>
-`
-    : "";
-  const content = `${intro}<form method="post" action="/old-box-data" class="box-form" novalidate>
-${returnField}<p><label for="old-box-data-email">${escapeHtml(words.email)} <span class="required">*</span></label></p>
+`;
+  return `<form method="post" action="/old-box-data" class="box-form" novalidate>
+<p><label for="old-box-data-email">${escapeHtml(words.email)} <span class="required">*</span></label></p>
 <p>${emailInput("old-box-data-email", download?.email ?? "", invalid("email"))}</p>
 <p><label for="old-box-data-password">${escapeHtml(words.password)} <span class="required">*</span></label></p>
 <p>${passwordInput(shown.askCode && !shown.password ? " autofocus" : invalid("password"), "old-box-data-password")}</p>
-${code}${bottom}<p><button${action === "secondary" ? ' class="secondary"' : ""} type="submit">${escapeHtml(words.action)}</button></p>
+${code}${bottom}<p><button type="submit">${escapeHtml(words.action)}</button></p>
 </form>
 ${passkeyForm}`;
-  return action === "secondary"
-    ? foldedDownload(words.heading, content, download !== undefined)
-    : heading + content;
 }
 
-const follow = leaveWhenDoneScript("/", "replaced");
+// Leaving once a sign-in is sent would cancel the download while its file is being made.
+const follow = `let sent = false;
+document.addEventListener("formdata", ({target}) => {
+  sent ||= target.getAttribute("action") === "/old-box-data";
+});${leaveWhenDoneScript("/", "replaced", "sent")}`;
 export function renderRestrictedPage(
   view: RestrictedView,
   requested: WaitingUiLocale,
@@ -484,7 +450,7 @@ ${httpsLinkLine(view.successorUrl, text.openDashboard)}
 ${line === undefined ? "" : `<p>${escapeHtml(line)}</p>`}
 ${view.handoverPage === undefined || !/^https?:\/\//.test(view.handoverPage) ? "" : `<p><a href="${escapeHtml(view.handoverPage)}">${escapeHtml(text.progress)}</a></p>`}
 ${view.follow ? `<p>${escapeHtml(secure ? LIVE_BOX_WORDS[locale].how : WAITING_PAGE_WORDS[locale].carryOn.insecure)}</p><script>${follow}</script>` : ""}
-${downloadSection(view, locale, secure)}`,
+${view.noDownload ? "" : downloadSection(view, locale, secure)}`,
     BOX_FORM_STYLE,
   );
 }
@@ -499,13 +465,12 @@ function renderFailure(requested: SupportedLocale): string {
 /** The download route's settings on the restricted page, whose refusals answer this page again. */
 export function restrictedDownloadDeps(
   page: RestrictedPageDeps,
-): Pick<OldBoxDataDeps, "venue" | "log" | "resetOrdered" | "answer" | "planned"> {
+): Pick<OldBoxDataDeps, "venue" | "log" | "resetOrdered" | "answer"> {
   return {
     venue: page.venue,
     log: page.log,
     resetOrdered: page.resetOrdered,
     answer: (c, status, state) => restrictedPageAnswer(page, c, status, state),
-    planned: () => readPlannedHandover(page),
   };
 }
 

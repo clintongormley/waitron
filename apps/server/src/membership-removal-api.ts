@@ -39,7 +39,7 @@ export interface MembershipRemovalApiDeps {
   selfReset?: SelfReset;
 }
 
-export const MEMBERSHIP_API_STATUS: Record<string, ContentfulStatusCode> = {
+const MEMBERSHIP_API_STATUS: Record<string, ContentfulStatusCode> = {
   "management_session.required": 401,
   "management_session.expired": 401,
   "person.suspended": 403,

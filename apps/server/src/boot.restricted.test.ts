@@ -380,6 +380,16 @@ describe("a box holding a handover restriction starts restricted", () => {
     expect(await response.text()).toContain("<h1>This box no longer runs the venue</h1>");
   }, 60_000);
 
+  it("answers another box that asks for its data 404", async () => {
+    const { port } = start();
+    const response = await fetch(`http://127.0.0.1:${port}/api/node/old-box-data`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ body: {}, purpose: "x", signature: "x", signerNodeId: "x" }),
+    });
+    expect(response.status).toBe(404);
+  }, 60_000);
+
   it("reads the refused set-aside from this box's own state folder", async () => {
     const { port } = start();
     const text = RESTRICTED_RESET_WORDS["en-GB"].setAsideRefused;
@@ -422,6 +432,15 @@ describe("a full start's stepdown, through its test seam", () => {
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ email: "a@example.test", password: "x" }).toString(),
     });
+    expect(response.status).toBe(404);
+  }, 60_000);
+
+  it("a full start answers the Dashboard's request for an old box's data 404", async () => {
+    const { port } = await boot(suite, { restricted: false });
+    const response = await fetch(
+      `http://127.0.0.1:${port}/management-api/servers/${FINAL_COPY_OP}/old-box-data`,
+      { method: "POST" },
+    );
     expect(response.status).toBe(404);
   }, 60_000);
 

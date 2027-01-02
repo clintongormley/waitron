@@ -17,9 +17,7 @@ export type HandoverKind =
   | "switch-proof"
   | "agent-enrol"
   | "reset-query"
-  | "reset-order"
-  | "old-box-data-query"
-  | "old-box-data";
+  | "reset-order";
 
 export type HandoverPurpose = `waitron.handover.${HandoverKind}.v1`;
 
