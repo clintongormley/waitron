@@ -1139,6 +1139,9 @@ _Formerly B8, parts of B9, and the old Track C's correctness items; part of A9._
 
 The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-of-each-ui-design.md#a1795--keeping-it-one-of-each) to the watcher.
 
+- **A2823. Keep the code simple, at review, in CI and every night (owner, 2027-01-02).** Counts that may only go down for copied functions, code only tests use, requests nobody sends and long test files; and a reading of one section of the code each
+  night. See the [design](superpowers/specs/2027-01-02-a2823-code-hygiene-scan-design.md).
+
 - **A1308 closeout.** The November audit counted 174 tables and found no missed removals.
   A1325 retired `daily_closes` and A2691 retired `convenio_config`. A1323 owns the remaining conditional removal.
   The remaining checks cover a physical power cut and staff download timings on a physical box
