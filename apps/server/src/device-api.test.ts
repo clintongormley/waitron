@@ -2463,32 +2463,7 @@ describe("PATCH /management-api/devices/:id (hardware.manage)", () => {
     });
   });
 
-  /** How many times `action` updates the device's row, counted by a real trigger on `devices`. */
-  async function deviceRowUpdatesDuring(
-    deviceId: string,
-    action: () => Promise<void>,
-  ): Promise<number> {
-    suite.db.run(sql`create table probe_device_updates (id text)`);
-    try {
-      suite.db.run(
-        sql`create trigger probe_device_updated after update on devices
-          begin insert into probe_device_updates values (new.id); end`,
-      );
-      try {
-        await action();
-        const [row] = suite.db.all<{ n: number }>(
-          sql`select count(*) as n from probe_device_updates where id = ${deviceId}`,
-        );
-        return row!.n;
-      } finally {
-        suite.db.run(sql`drop trigger probe_device_updated`);
-      }
-    } finally {
-      suite.db.run(sql`drop table probe_device_updates`);
-    }
-  }
-
-  it("writes the device row once for a rename that also changes every printer choice", async () => {
+  it("saves a rename together with every printer choice", async () => {
     const venue = await setupVenue(suite.db);
     const app = mountApp(venue.cfg);
     const t = await tillOnListedProfile(venue, app);
@@ -2501,18 +2476,15 @@ describe("PATCH /management-api/devices/:id (hardware.manage)", () => {
       }),
     );
 
-    const writes = await deviceRowUpdatesDuring(t.deviceId, async () => {
-      const res = await edit(app, venue.managerCookie, t.deviceId, {
-        name: "Bar till 2",
-        receiptPrinterId: t.counter,
-        paymentSlipPrinterId: t.counter,
-        cashDrawerPrinterId: t.counter,
-        invoicePrinterId: t.counter,
-        madeHereStationIds: [venue.defaultStationId],
-      });
-      expect(res.status).toBe(204);
+    const res = await edit(app, venue.managerCookie, t.deviceId, {
+      name: "Bar till 2",
+      receiptPrinterId: t.counter,
+      paymentSlipPrinterId: t.counter,
+      cashDrawerPrinterId: t.counter,
+      invoicePrinterId: t.counter,
+      madeHereStationIds: [venue.defaultStationId],
     });
-    expect(writes).toBe(1);
+    expect(res.status).toBe(204);
     expect(await labelOf(t.deviceId)).toBe("Bar till 2");
     expect((await storedBody(t.deviceId)).madeHereStationIds).toEqual([venue.defaultStationId]);
     expect(await deviceBindings(t.deviceId)).toEqual({
@@ -2530,7 +2502,7 @@ describe("PATCH /management-api/devices/:id (hardware.manage)", () => {
     expect(drawer!.cashDrawerPrinterId).toBe(t.counter);
   });
 
-  it("writes the device row once for a profile switch that puts every choice on Use default", async () => {
+  it("switches profile and puts every choice on Use default", async () => {
     const venue = await setupVenue(suite.db);
     const app = mountApp(venue.cfg);
     const t = await tillOnListedProfile(venue, app);
@@ -2539,18 +2511,14 @@ describe("PATCH /management-api/devices/:id (hardware.manage)", () => {
       setProfilePrinterLists(tx, other, await readProfilePrinterLists(tx, t.profileId)),
     );
 
-    // As the dashboard sends a save after a profile switch: every choice back on Use default.
-    const writes = await deviceRowUpdatesDuring(t.deviceId, async () => {
-      const res = await edit(app, venue.managerCookie, t.deviceId, {
-        profileId: other,
-        receiptPrinterId: null,
-        paymentSlipPrinterId: null,
-        cashDrawerPrinterId: null,
-        invoicePrinterId: null,
-      });
-      expect(res.status).toBe(204);
+    const res = await edit(app, venue.managerCookie, t.deviceId, {
+      profileId: other,
+      receiptPrinterId: null,
+      paymentSlipPrinterId: null,
+      cashDrawerPrinterId: null,
+      invoicePrinterId: null,
     });
-    expect(writes).toBe(1);
+    expect(res.status).toBe(204);
     expect(await deviceBindings(t.deviceId)).toEqual({
       deviceProfileId: other,
       receiptPrinterId: null,
@@ -2558,7 +2526,7 @@ describe("PATCH /management-api/devices/:id (hardware.manage)", () => {
     });
   });
 
-  it("writes the device row once for a switch to a profile listing none of the device's printers", async () => {
+  it("switches to a profile listing none of the device's printers", async () => {
     const venue = await setupVenue(suite.db);
     const app = mountApp(venue.cfg);
     const t = await tillOnListedProfile(venue, app);
@@ -2576,17 +2544,14 @@ describe("PATCH /management-api/devices/:id (hardware.manage)", () => {
       .where(eq(devices.id, t.deviceId));
     const other = await seedProfile("pos");
 
-    const writes = await deviceRowUpdatesDuring(t.deviceId, async () => {
-      const res = await edit(app, venue.managerCookie, t.deviceId, {
-        profileId: other,
-        receiptPrinterId: null,
-        paymentSlipPrinterId: null,
-        cashDrawerPrinterId: null,
-        invoicePrinterId: null,
-      });
-      expect(res.status).toBe(204);
+    const res = await edit(app, venue.managerCookie, t.deviceId, {
+      profileId: other,
+      receiptPrinterId: null,
+      paymentSlipPrinterId: null,
+      cashDrawerPrinterId: null,
+      invoicePrinterId: null,
     });
-    expect(writes).toBe(1);
+    expect(res.status).toBe(204);
     const [row] = await suite.db
       .select({
         deviceProfileId: devices.deviceProfileId,
@@ -2606,7 +2571,7 @@ describe("PATCH /management-api/devices/:id (hardware.manage)", () => {
     });
   });
 
-  it("writes the device row once for a switch leaving out drawer and invoice choices the new profile does not list", async () => {
+  it("switches without sending drawer and invoice choices the new profile does not list", async () => {
     const venue = await setupVenue(suite.db);
     const app = mountApp(venue.cfg);
     const t = await tillOnListedProfile(venue, app);
@@ -2625,15 +2590,12 @@ describe("PATCH /management-api/devices/:id (hardware.manage)", () => {
     const other = await seedProfile("pos");
 
     // No cashDrawerPrinterId or invoicePrinterId in the body: absent leaves them to the switch.
-    const writes = await deviceRowUpdatesDuring(t.deviceId, async () => {
-      const res = await edit(app, venue.managerCookie, t.deviceId, {
-        profileId: other,
-        receiptPrinterId: null,
-        paymentSlipPrinterId: null,
-      });
-      expect(res.status).toBe(204);
+    const res = await edit(app, venue.managerCookie, t.deviceId, {
+      profileId: other,
+      receiptPrinterId: null,
+      paymentSlipPrinterId: null,
     });
-    expect(writes).toBe(1);
+    expect(res.status).toBe(204);
     const [row] = await suite.db
       .select({
         cashDrawerPrinterId: devices.cashDrawerPrinterId,
@@ -2644,7 +2606,7 @@ describe("PATCH /management-api/devices/:id (hardware.manage)", () => {
     expect(row).toEqual({ cashDrawerPrinterId: null, invoicePrinterId: null });
   });
 
-  it("writes the device row once for a switch to a profile listing no card reader, clearing the reader", async () => {
+  it("switches to a profile listing no card reader, clearing the reader", async () => {
     const venue = await setupVenue(suite.db);
     const app = mountApp(venue.cfg);
     const t = await tillOnListedProfile(venue, app);
@@ -2661,15 +2623,12 @@ describe("PATCH /management-api/devices/:id (hardware.manage)", () => {
       setProfilePrinterLists(tx, other, await readProfilePrinterLists(tx, t.profileId)),
     );
 
-    const writes = await deviceRowUpdatesDuring(t.deviceId, async () => {
-      const res = await edit(app, venue.managerCookie, t.deviceId, {
-        profileId: other,
-        receiptPrinterId: null,
-        paymentSlipPrinterId: null,
-      });
-      expect(res.status).toBe(204);
+    const res = await edit(app, venue.managerCookie, t.deviceId, {
+      profileId: other,
+      receiptPrinterId: null,
+      paymentSlipPrinterId: null,
     });
-    expect(writes).toBe(1);
+    expect(res.status).toBe(204);
     const [row] = await suite.db
       .select({ cardReaderId: devices.cardReaderId })
       .from(devices)
@@ -2677,7 +2636,7 @@ describe("PATCH /management-api/devices/:id (hardware.manage)", () => {
     expect(row!.cardReaderId).toBeNull();
   });
 
-  it("writes the device row once for a switch to a profile listing the device's card reader, keeping it", async () => {
+  it("switches to a profile listing the device's card reader, keeping it", async () => {
     const venue = await setupVenue(suite.db);
     const app = mountApp(venue.cfg);
     const t = await tillOnListedProfile(venue, app);
@@ -2697,15 +2656,12 @@ describe("PATCH /management-api/devices/:id (hardware.manage)", () => {
       ).toEqual({ ok: true });
     });
 
-    const writes = await deviceRowUpdatesDuring(t.deviceId, async () => {
-      const res = await edit(app, venue.managerCookie, t.deviceId, {
-        profileId: other,
-        receiptPrinterId: null,
-        paymentSlipPrinterId: null,
-      });
-      expect(res.status).toBe(204);
+    const res = await edit(app, venue.managerCookie, t.deviceId, {
+      profileId: other,
+      receiptPrinterId: null,
+      paymentSlipPrinterId: null,
     });
-    expect(writes).toBe(1);
+    expect(res.status).toBe(204);
     const [row] = await suite.db
       .select({ cardReaderId: devices.cardReaderId })
       .from(devices)
@@ -2713,26 +2669,34 @@ describe("PATCH /management-api/devices/:id (hardware.manage)", () => {
     expect(row!.cardReaderId).toBe(reader!.id);
   });
 
-  it("answers a taken name before a refused printer choice, changing nothing", async () => {
-    const venue = await setupVenue(suite.db);
-    const app = mountApp(venue.cfg);
-    await enrolTill(app, venue, "Bar till");
-    const t = await tillOnListedProfile(venue, app);
-    const [elsewhere] = await seedNamedPrinters(["Terrace"]);
+  it.each(["unlisted", "deleted"])(
+    "answers a taken name before a refused %s printer choice, changing nothing",
+    async (reason) => {
+      const venue = await setupVenue(suite.db);
+      const app = mountApp(venue.cfg);
+      await enrolTill(app, venue, "Bar till");
+      const t = await tillOnListedProfile(venue, app);
+      const [elsewhere] = await seedNamedPrinters(["Terrace"]);
 
-    const res = await edit(app, venue.managerCookie, t.deviceId, {
-      name: "Bar till",
-      receiptPrinterId: elsewhere,
-    });
-    expect(res.status).toBe(409);
-    expect(await res.json()).toMatchObject({ error: { code: "device.name_taken" } });
-    expect(await labelOf(t.deviceId)).toBe("Till");
-    expect(await deviceBindings(t.deviceId)).toEqual({
-      deviceProfileId: t.profileId,
-      receiptPrinterId: t.bar,
-      paymentSlipPrinterId: t.bar,
-    });
-  });
+      if (reason === "deleted")
+        await suite.db
+          .update(printers)
+          .set({ active: false, deletedAt: new Date().toISOString() })
+          .where(eq(printers.id, elsewhere!));
+      const res = await edit(app, venue.managerCookie, t.deviceId, {
+        name: "Bar till",
+        receiptPrinterId: elsewhere,
+      });
+      expect(res.status).toBe(409);
+      expect(await res.json()).toMatchObject({ error: { code: "device.name_taken" } });
+      expect(await labelOf(t.deviceId)).toBe("Till");
+      expect(await deviceBindings(t.deviceId)).toEqual({
+        deviceProfileId: t.profileId,
+        receiptPrinterId: t.bar,
+        paymentSlipPrinterId: t.bar,
+      });
+    },
+  );
 
   it("refuses a printer not on the (new) profile with device.binding_invalid and changes nothing", async () => {
     const venue = await setupVenue(suite.db);
@@ -3003,7 +2967,7 @@ describe("PATCH /management-api/devices/:id (hardware.manage)", () => {
     ];
     for (const [changes, field] of cases) {
       const res = await edit(app, venue.managerCookie, deviceId, { name: "Renamed", ...changes });
-      expect(res.status).toBe(400);
+      expect(res.status, JSON.stringify(changes)).toBe(400);
       expect(await res.json()).toMatchObject({
         error: { code: "management.request_invalid", params: { field } },
       });

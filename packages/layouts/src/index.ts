@@ -57,7 +57,6 @@ export {
 export {
   PRINTER_ROLE_COLUMNS,
   checkDevicePrinterChoice,
-  choicesClearedOnProfile,
   chosenPrinterOf,
   clearDeletedPagePrinter,
   clearDeletedPrinter,
@@ -75,7 +74,6 @@ export {
 export type {
   DevicePrinterChoiceCheck,
   DevicePrinterChoiceInput,
-  DevicePrinterChoices,
   ListedPrinter,
   PrinterEquipment,
   PrinterInfo,

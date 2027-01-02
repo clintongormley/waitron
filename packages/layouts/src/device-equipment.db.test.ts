@@ -23,7 +23,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getDeviceProfileWithPrinters, listDeviceProfiles } from "./device-profile-store.js";
 import {
   checkDevicePrinterChoice,
-  choicesClearedOnProfile,
   clearDeletedPagePrinter,
   clearDeletedPrinter,
   clearUnlistedPrinterChoices,
@@ -1641,8 +1640,8 @@ describe("checkDevicePrinterChoice", () => {
   });
 });
 
-describe("choicesClearedOnProfile", () => {
-  it("returns the columns of each choice the profile does not list, cleared, and writes nothing", async () => {
+describe("clearUnlistedPrinterChoices", () => {
+  it("clears only unlisted choices and keeps the listed receipt and office printers", async () => {
     await seedFixtureVenue("Here");
     const { deviceId } = await seedDevice(suite.db, { label: "Till A" });
     const bar = await seedPrinter("Bar");
@@ -1669,9 +1668,9 @@ describe("choicesClearedOnProfile", () => {
       ),
     );
 
-    const cleared = await inTx((tx) => choicesClearedOnProfile(tx, stored, other));
-    expect(cleared).toEqual({ paymentSlipPrinterId: null, cashDrawerPrinterId: null });
-    expect(await columns(deviceId)).toEqual({ receipt: bar, slip: counter, drawer });
+    await suite.db.update(devices).set({ deviceProfileId: other }).where(eq(devices.id, deviceId));
+    await inTx((tx) => clearUnlistedPrinterChoices(tx, deviceId));
+    expect(await columns(deviceId)).toEqual({ receipt: bar, slip: null, drawer: null });
     expect(await invoiceChoice(deviceId)).toBe(page);
   });
 });
