@@ -104,6 +104,8 @@ describe.each(["light", "dark"] as const)("refund acknowledgment %s", (theme) =>
 });
 it("emits separate read, reprint and Back actions, and disables duplicate print/read while busy", async () => {
   const { el } = await mount();
+  const backButton = el.shadowRoot!.querySelector("[data-back-to-find-bill]")!;
+  expect(backButton.parentElement!.firstElementChild).toBe(backButton);
   const print = vi.fn(),
     original = vi.fn(),
     back = vi.fn();

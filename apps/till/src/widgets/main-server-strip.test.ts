@@ -326,8 +326,10 @@ it.each([
 
     const heading = strip.querySelector<HTMLElement>("#outage-heading")!;
     expect(heading.textContent!.trim()).toBe("Can't reach the box.");
-    expect(heading.parentElement!.parentElement).toBe(strip);
-    expect(heading.parentElement!.hasAttribute("data-danger-words")).toBe(true);
+    const group = heading.parentElement!.parentElement!;
+    expect(group.parentElement).toBe(strip);
+    expect(group.hasAttribute("data-danger-words")).toBe(true);
+    expect(group.querySelector(".button-row [data-try-now]")).not.toBeNull();
     expect(getComputedStyle(heading).fontWeight).toBe("600");
     const title = heading.getBoundingClientRect();
     expect(icon.getBoundingClientRect().right).toBeLessThan(title.left);
@@ -363,6 +365,7 @@ it.each([
     } else {
       expect(tryAgain!.top).toBeGreaterThanOrEqual(contact.bottom);
       expect(tryAgain!.left).toBeCloseTo(title.left, 0);
+      expect(panel.right - cloud!.right).toBeCloseTo(14, 0);
       expect(cloud!.top).toBeGreaterThanOrEqual(contact.bottom);
     }
     for (const host of buttons)

@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { baseStyles, TickingClock } from "@waitron/ui";
+import { baseStyles, buttonRowStyles, TickingClock } from "@waitron/ui";
 import { dangerIcon, dangerPanelStyles } from "@waitron/ui/src/danger-panel.js";
 import { elapsedAgo, fill, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
@@ -16,6 +16,7 @@ export class TillMainServerStrip extends LitElement {
 
   static override styles = [
     baseStyles,
+    buttonRowStyles,
     css`
       :host {
         display: block;
@@ -167,18 +168,7 @@ export class TillMainServerStrip extends LitElement {
               ${this.#lastContact()}
             </p>`
       }`;
-    const content = html`<div
-      class="strip"
-      role=${this.modal ? nothing : "alert"}
-      data-main-server-strip
-      ?data-danger-panel=${danger}
-    >
-      ${
-        danger
-          ? html`${dangerIcon("no-wifi")}
-              <div class="words" data-danger-words>${words}</div>`
-          : html`<div class="words">${words}</div>`
-      }
+    const actions = html`
       ${
         switchable
           ? html`<wt-button
@@ -218,6 +208,23 @@ export class TillMainServerStrip extends LitElement {
               >${t("cloud_emergency.start")}</wt-button
             >`
           : nothing
+      }
+    `;
+    const content = html`<div
+      class="strip"
+      role=${this.modal ? nothing : "alert"}
+      data-main-server-strip
+      ?data-danger-panel=${danger}
+    >
+      ${danger ? dangerIcon("no-wifi") : nothing}
+      ${
+        danger && this.showTryNow && this.showCloud
+          ? html`<div class="with-button-row" data-danger-words>
+              <div>${words}</div>
+              <div class="button-row">${actions}</div>
+            </div>`
+          : html`<div class="words" ?data-danger-words=${danger}>${words}</div>
+              ${actions}`
       }
       ${answering ? nothing : html`<p class="carries-on" data-carries-on>${t("server.carries_on")}</p>`}
       <slot></slot>

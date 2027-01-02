@@ -160,6 +160,7 @@ it("draws the question in a warning box, its two buttons 52 tall as the foot's A
   });
   host.style.setProperty("--wt-color-warning", "rgb(138, 83, 1)");
   const removal = el.shadowRoot!.querySelector<HTMLElement>(".allergen-removal")!;
+  expect(removal.querySelector(".cancel-removal + .remove-extras")).not.toBeNull();
   const drawn = getComputedStyle(removal);
   expect(drawn.borderTopStyle).toBe("solid");
   expect(drawn.borderTopColor).toBe("rgb(138, 83, 1)");

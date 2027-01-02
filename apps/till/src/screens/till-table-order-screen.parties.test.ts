@@ -506,7 +506,7 @@ describe("till-table-order-screen: Finish table", () => {
       [...refusal.querySelectorAll<HTMLElement>("wt-button")].map((button) =>
         button.textContent!.trim(),
       ),
-    ).toEqual([t("table.take_payment"), t("bill.print")]);
+    ).toEqual([t("bill.print"), t("table.take_payment")]);
     expect(refusal.querySelector(".finish-refusal-actions span")).toBeNull();
     expect(refusal.querySelector('[data-action="close-without-paying"]')).toBeNull();
   });

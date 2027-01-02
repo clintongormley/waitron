@@ -2495,6 +2495,7 @@ it("keeps the Spanish device Settings buttons apart at phone width", async () =>
     expect(zones.textContent?.trim()).toBe(t("device_zones.title", "es-ES"));
     const first = hardware.shadowRoot!.querySelector("button")!.getBoundingClientRect();
     const second = zones.shadowRoot!.querySelector("button")!.getBoundingClientRect();
+    expect(second.right).toBeCloseTo(zones.parentElement!.getBoundingClientRect().right, 0);
     expect(Math.max(second.top - first.bottom, second.left - first.right)).toBeGreaterThanOrEqual(
       8,
     );

@@ -845,7 +845,7 @@ export class TillPartyAllergyDialog extends LitElement {
       this.attempted = false;
       this.page = "guests";
     };
-    const guestActions = html`<div class="actions">
+    const guestActions = html`<div class="button-row">
       <wt-button data-add variant="link" ?disabled=${disabled} @click=${add}
         >+ ${t("allergy.another")}</wt-button
       >

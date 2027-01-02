@@ -1,5 +1,5 @@
 import { css } from "lit";
-import { baseStyles, visuallyHiddenStyles } from "@waitron/ui";
+import { buttonRowStyles, baseStyles, visuallyHiddenStyles } from "@waitron/ui";
 import { courseHeadingDragStyles } from "./course-heading-drag-paint.js";
 import { allergyMarkStyles } from "./party-allergy-mark.js";
 import { nutritionIconStyles } from "./nutrition-icons.js";
@@ -186,11 +186,12 @@ export const sentOrdersStyles = [
     .reminder-age {
       white-space: nowrap;
     }
-    .reminder-actions:not([hidden]) {
-      display: flex;
+    ${buttonRowStyles}
+    .reminder-actions[hidden] {
+      display: none;
+    }
+    .reminder-actions {
       grid-column: 2;
-      flex-wrap: wrap;
-      gap: var(--wt-space-2);
     }
     [data-reminder-fire] {
       min-inline-size: clamp(var(--wt-tap-min), 38%, calc(4 * var(--wt-space-5)));

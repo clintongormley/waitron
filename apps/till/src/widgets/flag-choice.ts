@@ -28,7 +28,7 @@ export function renderFlagChoice(view: FlagChoiceView) {
       ${line.blocked === "unavailable" ? fill(t("table.flag_sold_out"), { dish: name }) : ""}
       ${t("table.flag_choices")}
     </p>
-    <span class="flag-choice" role="group" aria-label=${name}>
+    <span class="button-row" role="group" aria-label=${name}>
       <wt-button
         class="flag-remove"
         variant="secondary"
@@ -62,11 +62,6 @@ export const flagChoiceStyles = [
 
     .flag-why-mark {
       color: var(--wt-color-warning);
-    }
-
-    .flag-choice {
-      display: flex;
-      gap: var(--wt-space-2);
     }
 
     .flag-remove:not([disabled]) {

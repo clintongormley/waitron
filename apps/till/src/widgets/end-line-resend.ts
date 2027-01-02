@@ -33,7 +33,7 @@ export function endLineResendControls(
   on: { sendAgain: (deliveryId: string) => void; print: () => void },
 ) {
   const { document, busy, print, sendAgain } = resend;
-  return html`<div class="end-line-controls">
+  return html`<div class="end-line-controls button-row">
     ${
       sendAgain === null
         ? nothing
