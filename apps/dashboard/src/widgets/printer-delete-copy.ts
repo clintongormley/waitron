@@ -1,7 +1,8 @@
 import type { DeleteImpact, DeleteImpactRefusal, PrinterDeleteImpact } from "@waitron/shared";
 import type { DeleteDialogCopy, DeleteDialogSummaryCopy } from "@waitron/ui";
 import { codeMessage } from "../i18n/codes.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { conjunctionList } from "../i18n/list.js";
+import { fill, t } from "../i18n/t.js";
 import { printerAddress } from "../navigation.js";
 import { countedDeleteLine, deleteTargetNames } from "./delete-copy-lines.js";
 
@@ -80,7 +81,7 @@ export function printerDeleteCopy(name: string, bluetooth = false): DeleteDialog
     heading: fill("printers.delete_named", { name }),
     summary: (impact) => {
       const names = assignmentNames(impact);
-      const targets = new Intl.ListFormat(currentLocale(), { type: "conjunction" }).format(names);
+      const targets = conjunctionList(names);
       let sentence = "";
       if (targets)
         sentence = fill(bluetooth ? "printers.delete_unpair_remove" : "printers.delete_remove", {

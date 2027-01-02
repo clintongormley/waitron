@@ -38,7 +38,7 @@ function chooser() {
     );
   };
   draw();
-  const buttons = () => [...root.querySelectorAll<HTMLElement>("button,wt-choice-tile")];
+  const buttons = () => [...root.querySelectorAll<HTMLElement>("button,wt-choice-tile,wt-button")];
   const press = (label: string) =>
     buttons()
       .find((b) => (b.getAttribute("label") ?? b.textContent.trim()) === label)!
@@ -61,7 +61,7 @@ it("offers seven available days, skipping Monday, then returns from the month wi
   ]);
   expect(root.querySelector("[selected]")?.getAttribute("label")).toBe("Tue 12");
   press("More…");
-  expect(root.textContent).toContain("January 2027");
+  expect(root.querySelector(".booking-month strong")?.textContent).toContain("January 2027");
   await Promise.resolve();
   root.querySelector('[label="11"]')!.shadowRoot!.querySelector("button")!.click();
   expect(choose).not.toHaveBeenCalled();
@@ -78,7 +78,7 @@ it("limits navigation to the available months and lets a guest return to today",
     root.querySelector<HTMLButtonElement>('[aria-label="' + label + ' month"]')!;
   expect(arrow("Previous").disabled).toBe(true);
   arrow("Next").click();
-  expect(root.textContent).toContain("February 2027");
+  expect(root.querySelector(".booking-month strong")?.textContent).toContain("February 2027");
   expect(arrow("Next").disabled).toBe(true);
   press("Today");
   expect(choose).toHaveBeenCalledWith("2027-01-09");
