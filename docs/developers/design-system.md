@@ -900,9 +900,9 @@ figure alone. Set `detailTone` to `warning` or `danger` to colour the note separ
 For a row action, pass a Lit template in `action` with a link-style `wt-button` whose spoken name
 identifies the row.
 
-Use the till’s [`amountPay()`](../../apps/till/src/widgets/amount-pay.ts) for **An amount** and **Tip** in
+Use the till’s [`amountPay()`](../../apps/till/src/widgets/amount-pay.ts) for **An amount** and **From tip** in
 Table and Counter Pay. Include `amountPayStyles`. Pass the current balance, entered amount and
-payer’s receipt choice. For **Tip**, pass the most staff can use as `tipLimit` and set `ownReceipt`
+payer’s receipt choice. For **From tip**, pass the most staff can use as `tipLimit` and set `ownReceipt`
 to `null`. Set `padValue` to an empty string until the first key replaces the suggested amount.
 The keypad matches the field’s width when it sits below it, and the
 notice about a reader taking less than requested is centred above the amount question. Keep
