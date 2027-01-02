@@ -2300,7 +2300,8 @@ The format-11 refusal is exercised by `apps/server/src/configuration-import.test
 
 From go-live, retiring a module also ships a way for an older export that names it to load (owner,
 2026-11-07), because setup answers an export refused as `setup.configuration_parts_differ` by
-telling the person to update this server. Until go-live a server is reset instead (CLAUDE.md §3).
+asking the person to choose a compatible export, and an older venue may have none.
+Until go-live a server is reset instead (CLAUDE.md §3).
 
 ### A configuration bundle value that is not a setup field stays out of the venue's own keys
 

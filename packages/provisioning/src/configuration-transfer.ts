@@ -782,6 +782,12 @@ export function validateConfigurationBundle(
   const versioned = modulesWithSets(modules);
   const serverSets = new Set(versioned.map((module) => module.name));
   const exportSets = new Set(Object.keys(bundle.modules));
+  const differences = [...exportSets]
+    .filter((name) => serverSets.has(name))
+    .map((name) => bundle.modules[name]! - targetVersions[name]!);
+  if (differences.some((difference) => difference > 0)) {
+    throw new AppError("setup.configuration_newer", {});
+  }
   const exportOnly = [...exportSets].filter((name) => !serverSets.has(name)).sort();
   const serverOnly = versioned
     .filter((module) => module.tier !== "toggleable" && !exportSets.has(module.name))
@@ -789,10 +795,6 @@ export function validateConfigurationBundle(
     .sort();
   if (exportOnly.length > 0 || serverOnly.length > 0) {
     throw new AppError("setup.configuration_parts_differ", { exportOnly, serverOnly });
-  }
-  const differences = [...exportSets].map((name) => bundle.modules[name]! - targetVersions[name]!);
-  if (differences.some((difference) => difference > 0)) {
-    throw new AppError("setup.configuration_newer", {});
   }
   if (differences.some((difference) => difference < 0)) {
     throw new AppError("setup.configuration_outdated", {});

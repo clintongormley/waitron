@@ -25,7 +25,7 @@ export const shellGl: Record<keyof typeof shellEn, string> = {
   "shell.configuration.parts_differ":
     "Este servidor e o que creou a exportación teñen instalados distintos compoñentes de Waitron. Escolle unha exportación compatible.",
   "shell.setup_not_accepted":
-    "Este servidor rexeitou a petición porque non chegou da súa propia páxina por unha conexión segura. Abre o enderezo deste servidor que comeza por https:// e téntao de novo.",
+    "Este servidor rexeitou a petición porque non chegou da súa propia páxina. Abre o enderezo deste servidor que comeza por https:// e téntao de novo.",
   "shell.setup_conflict":
     "Non se fixo o que pediches. Pode que a configuración cambiase desde a última consulta desta páxina. Volve cargar a páxina para ver como está agora.",
   "shell.provisioning.first_setup_held":

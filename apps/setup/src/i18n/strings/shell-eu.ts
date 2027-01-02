@@ -25,7 +25,7 @@ export const shellEu: Record<keyof typeof shellEn, string> = {
   "shell.configuration.parts_differ":
     "Zerbitzari honek eta esportazioa sortu zuenak Waitronen osagai desberdinak dituzte instalatuta. Aukeratu esportazio bateragarri bat.",
   "shell.setup_not_accepted":
-    "Zerbitzari honek eskaera ukatu du, ez delako zerbitzariaren orritik konexio seguru baten bidez iritsi. Ireki https:// hasiera duen zerbitzari honen helbidea eta saiatu berriro.",
+    "Zerbitzari honek eskaera ukatu du, ez delako zerbitzariaren orritik iritsi. Ireki https:// hasiera duen zerbitzari honen helbidea eta saiatu berriro.",
   "shell.setup_conflict":
     "Eskaera ez da gauzatu. Baliteke konfigurazioa aldatu izana orri honek azken aldiz irakurri zuenetik. Kargatu berriro orria konfigurazioa orain nola dagoen ikusteko.",
   "shell.provisioning.first_setup_held":

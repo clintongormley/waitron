@@ -288,7 +288,7 @@ const FIRST_SETUP_HELD = {
   ],
 } as const;
 const SETUP_NOT_ACCEPTED = [
-  "This box refused this request, because it didn't come from the box's own page over a secure connection. Open this box's own address, starting with https://, then try again.",
+  "This box refused this request, because it didn't come from the box's own page. Open this box's own address, starting with https://, then try again.",
   setupEs["shell.setup_not_accepted"],
 ] as const;
 const SETUP_CONFLICT = [
@@ -3130,6 +3130,23 @@ describe("resetting a join that stopped partway", () => {
     expect(outcome.textContent!.replace(/\s+/g, " ").trim()).toBe(message);
     expect(await screenText(el, "reset", "[data-test=reload]")).toBe("Reload");
     expect(screen.shadowRoot!.querySelector("[data-test=reset]")).toBeNull();
+  });
+
+  it("explains an insecure reset connection and ends at Reload", async () => {
+    const resetIncompleteAdopt = vi
+      .fn()
+      .mockRejectedValue({ code: "setup.connection_insecure", params: {}, status: 403 });
+    const el = await offerReset(stubApi({ finishJoin: incomplete(), resetIncompleteAdopt }));
+    await openReset(el);
+    await submitReset(el);
+    expect(resetIncompleteAdopt).toHaveBeenCalledOnce();
+    await expectEndsAtReload(
+      el,
+      "reset",
+      "[data-error]",
+      "This page isn't using a secure connection, so this box refused this request. Open this page at an address that starts with https://, then try again.",
+      "en-GB",
+    );
   });
 
   it.each(["setup.owner_required", "setup.attempt_uncertain", "setup.attempt_conflict"] as const)(
@@ -6798,24 +6815,6 @@ describe("Prepare and Live email setup journey", () => {
 });
 
 describe("first setup owner refusals", () => {
-  it("explains an insecure recovery connection and ends at Reload", async () => {
-    const restoreFromBucket = vi
-      .fn()
-      .mockRejectedValue({ code: "setup.connection_insecure", params: {}, status: 403 });
-    const el = await mountSetupApp(stubApi({ restoreFromBucket }));
-    bucketRequest(el);
-    await flush(el);
-    await flush(el);
-    expect(restoreFromBucket).toHaveBeenCalledOnce();
-    await expectEndsAtReload(
-      el,
-      "provisioning",
-      "[data-error]",
-      "This page isn't using a secure connection, so this box refused this request. Open this page at an address that starts with https://, then try again.",
-      "en-GB",
-    );
-  });
-
   it.each(
     (
       [

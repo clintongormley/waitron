@@ -266,7 +266,7 @@ describe("setup-drive-backups", () => {
     ],
     [
       "setup.owner_required",
-      "This box refused this request, because it didn't come from the box's own page over a secure connection. Open this box's own address, starting with https://, then try again.",
+      "This box refused this request, because it didn't come from the box's own page. Open this box's own address, starting with https://, then try again.",
     ],
   ])("each host refusal shows its words and Look again: %s", async (code, words) => {
     const list = lists({ code }, [NEWEST]);

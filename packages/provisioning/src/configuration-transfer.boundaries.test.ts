@@ -448,12 +448,19 @@ it("refuses table rows from an optional set whose version is absent", () => {
   ).toThrow(expect.objectContaining(invalid("tables")));
 });
 
-it("names every part that differs, both ways and sorted, before comparing versions", () => {
+it("reports a newer shared part even when the export adds another part", () => {
+  const bundle = { ...configurationBundle(), modules: { "synthetic-transfer": 99, extra: 1 } };
+  expect(() =>
+    validateConfigurationBundle(bundle, [moduleWith([])], { "synthetic-transfer": 1 }),
+  ).toThrow(expect.objectContaining({ code: "setup.configuration_newer", params: {} }));
+});
+
+it("names every part that differs, both ways and sorted, when shared versions match", () => {
   const second = { ...moduleWith([]), name: "synthetic-second" };
   const third = { ...moduleWith([]), name: "synthetic-alpha" };
   const bundle = {
     ...configurationBundle(),
-    modules: { "synthetic-transfer": 99, zeta: 1, beta: 1 },
+    modules: { "synthetic-transfer": 1, zeta: 1, beta: 1 },
   };
   expect(() =>
     validateConfigurationBundle(bundle, [moduleWith([{ name: "zz_parents" }]), second, third], {

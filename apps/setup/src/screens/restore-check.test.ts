@@ -794,7 +794,7 @@ it.each([
   ],
   [
     "setup.owner_required",
-    "This box refused this request, because it didn't come from the box's own page over a secure connection. Open this box's own address, starting with https://, then try again.",
+    "This box refused this request, because it didn't come from the box's own page. Open this box's own address, starting with https://, then try again.",
   ],
 ])("explains %s before preparing a restore", async (code, message) => {
   const checkSource = vi.fn().mockRejectedValue({ code });

@@ -168,7 +168,7 @@ describe("the backup location's page before", () => {
     ],
     [
       "setup.owner_required",
-      "This box refused this request, because it didn't come from the box's own page over a secure connection. Open this box's own address, starting with https://, then try again.",
+      "This box refused this request, because it didn't come from the box's own page. Open this box's own address, starting with https://, then try again.",
     ],
   ])("explains %s while finding and downloading backups", async (code, message) => {
     const { el, api } = await mount();
