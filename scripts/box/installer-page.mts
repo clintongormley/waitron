@@ -39,8 +39,8 @@ h1 { margin: 0; text-wrap: balance; font-size: 2.8vw; line-height: 1.25; font-we
 .big { margin: 1.2vw 0 0; font-size: 5vw; line-height: 1.15; font-weight: var(--wt-font-weight-bold); font-variant-numeric: tabular-nums; }
 .stop > svg, .warn > svg { inline-size: 4vw; block-size: 4vw; display: block; margin-block-end: 1vw; }
 .box-form { max-width: none; font-size: 1.5vw; --wt-text-control-font-size: 1.5vw; }
-.box-form.recovery-actions, .box-form .recovery-actions { margin-block-start: 2.4vw; gap: 1vw; }
-.box-form button { min-height: max(var(--wt-tap-min), 4vw); padding: .8vw 2vw; margin: 0; }
+.box-form.button-row, .box-form .button-row { margin-block-start: 2.4vw; gap: 1vw; }
+.box-form button { min-height: max(var(--wt-tap-min), 4vw); padding: .8vw 2vw; margin-block: 0; }
 .code { background: var(--wt-color-paper); border-radius: var(--wt-radius-lg); padding: .5vw; }
 .code svg { display: block; inline-size: 24vw; block-size: auto; }
 `;
@@ -74,7 +74,7 @@ function content(s: Screen, code: string, input: boolean, phone: boolean) {
   const big = (label: string) => `<p class="big">${label}</p>`;
   const seconds = big(`${s.remainingSeconds} s`);
   const usb = s.removal === "allowed" ? p(t("usbOut")) : "";
-  const actions = (buttons: string) => `<div class="box-form recovery-actions">${buttons}</div>`;
+  const actions = (buttons: string) => `<div class="box-form button-row">${buttons}</div>`;
   const button = (key: string) =>
     input ? actions(`<button type="button" class="secondary">${t(key)}</button>`) : "";
   const tag = phone ? null : s.returnNotice?.tag;

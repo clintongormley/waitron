@@ -69,12 +69,10 @@ describe("the question before a box is reset", () => {
     expect(calls.reset).toHaveBeenCalledOnce();
   });
 
-  it("keeps Stop on the leading side, and puts Reset beside it only on the box's own page", async () => {
-    const slots = ({ stop, reset }: Awaited<ReturnType<typeof draw>>) => [stop.slot, reset.slot];
-    const box = await draw({ boxPage: true });
-    expect(box.field.hasAttribute("label-above")).toBe(false);
-    expect(slots(box)).toEqual(["cancel", "cancel"]);
-    expect(slots(await draw())).toEqual(["cancel", ""]);
+  it("keeps Stop first and Reset on the other side of the footer", async () => {
+    const { field, stop, reset } = await draw();
+    expect(field.hasAttribute("label-above")).toBe(false);
+    expect([stop.slot, reset.slot]).toEqual(["cancel", ""]);
   });
 
   it("shows the error it is given", async () => {

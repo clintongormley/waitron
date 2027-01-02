@@ -689,7 +689,7 @@ ${formLine("Request unsuccessful, please try again.")}
       const page = await browser.newPage();
       for (const buttons of [
         `<p><button type="submit">Go</button></p>`,
-        `<p class="recovery-actions"><button class="secondary">Stop</button>
+        `<p class="button-row"><button class="secondary">Stop</button>
 <button class="danger">Move</button></p>`,
         `<form class="box-form"><button type="submit">Try again</button></form>`,
       ]) {
@@ -699,6 +699,11 @@ ${formLine("Request unsuccessful, please try again.")}
           : `<form class="box-form">${line}\n${buttons}</form>`;
         await page.setContent(renderBoxPage("en", "Form", form, BOX_FORM_STYLE));
         const drawn = (await page.locator("#line").boundingBox())!;
+        if (buttons.includes("button-row")) {
+          const row = (await page.locator(".button-row").boundingBox())!;
+          const last = (await page.locator("button").last().boundingBox())!;
+          expect(last.x + last.width).toBeCloseTo(row.x + row.width);
+        }
         for (const button of await page.locator(".box-form button").all())
           expect((await button.boundingBox())!.y - (drawn.y + drawn.height), buttons).toBe(12);
       }

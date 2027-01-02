@@ -187,9 +187,7 @@ it.each(["en-GB", "es-ES"] as const)(
     );
     expect(html).not.toContain('role="alert"');
     const failed = draw("notFinished");
-    expect(failed).toContain(
-      `${formLine(shared.carryOn.failed)}\n<p class="recovery-actions"><button`,
-    );
+    expect(failed).toContain(`${formLine(shared.carryOn.failed)}\n<p class="button-row"><button`);
     expect(failed).not.toContain("aria-invalid");
   },
 );

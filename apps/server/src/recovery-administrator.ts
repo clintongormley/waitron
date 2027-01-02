@@ -276,7 +276,7 @@ export function renderEnvironmentSection(input: {
   return `${explanation}${details}<form method="post" action="${escapeHtml(input.path ?? "/recovery-api/environment/start-again")}" class="box-form" novalidate>
 ${input.listed === undefined ? "" : `<input type="hidden" name="listed" value="${escapeHtml(input.listed)}">`}
 ${input.fields ? input.fields(error || undefined) : administratorPasswordField(locale, message, input.passwordId) + (error ? formLine(error) : "")}
-<p class="recovery-actions"><button class="secondary" type="submit" name="choice" value="${input.listed === undefined ? "keep" : "stop"}" formnovalidate${input.focusStop && message === undefined ? " autofocus" : ""}>${escapeHtml(text.stop)}</button>
+<p class="button-row"><button class="secondary" type="submit" name="choice" value="${input.listed === undefined ? "keep" : "stop"}" formnovalidate${input.focusStop && message === undefined ? " autofocus" : ""}>${escapeHtml(text.stop)}</button>
 <button class="${input.variant ?? "danger"}" type="submit" name="choice" value="move">${escapeHtml(text.move)}</button></p>
 </form>`;
 }

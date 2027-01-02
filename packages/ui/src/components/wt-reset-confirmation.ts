@@ -1,5 +1,5 @@
 import { isBoxBrowser } from "../box-browser.js";
-import { html, nothing } from "lit";
+import { html } from "lit";
 import type { RESET_BOX } from "@waitron/shared";
 import "./wt-input.js";
 import "./wt-form-actions.js";
@@ -14,7 +14,6 @@ export function resetConfirmation({
   change,
   stop,
   reset,
-  boxPage = false,
   beforeInput,
 }: {
   t: (key: keyof typeof RESET_BOX.en) => string;
@@ -24,7 +23,6 @@ export function resetConfirmation({
   change: (word: string) => void;
   stop: () => void;
   reset: () => void;
-  boxPage?: boolean;
   beforeInput?: unknown;
 }) {
   const expected = t("servers.self_reset_word");
@@ -55,7 +53,6 @@ export function resetConfirmation({
         >${t("servers.handover_stop")}</wt-button
       >
       <wt-button
-        slot=${boxPage ? "cancel" : nothing}
         variant=${ready || busy ? "danger" : "secondary"}
         ?disabled=${!ready}
         .loading=${busy}

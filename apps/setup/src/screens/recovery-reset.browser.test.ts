@@ -32,6 +32,9 @@ it.each([
     await expect.element(page.getByText("*", { exact: true }), { timeout: 1500 }).toBeVisible();
     expect(host.querySelector("h2")).toBeNull();
     await field.fill(RESET_BOX[lang]["servers.self_reset_word"]);
+    const actions = host.querySelector("wt-form-actions")!.getBoundingClientRect();
+    expect(stop.element().getBoundingClientRect().left).toBeCloseTo(actions.left);
+    expect(reset.element().getBoundingClientRect().right).toBeCloseTo(actions.right);
     await userEvent.keyboard("{Enter}");
     expect(opened).toEqual(["?opened-from"]);
     await stop.click();
