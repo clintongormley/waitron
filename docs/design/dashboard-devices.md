@@ -148,4 +148,7 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   when its profile's default printer or card reader is not assigned to it. After another profile is
   picked, or when a named choice is changed to Inherit, it shows the default that Save would give
   the device.
+  When another Device profile is chosen, each printer, the cash drawer and the card reader keep the
+  device's saved choice if the new profile lists it. The others go to Inherit. Choosing the saved
+  profile again brings the saved choices back. The fields show this before Save.
 - **Owner decision:** 4 Dec 2026, frame `m6`, with fields following what the profile supports (`2026-12-04-a1851-devices-and-pairing-design.md`, decision 10); 12 Dec 2026 ([receipts](../developers/design-decisions.md#list-rows)).
