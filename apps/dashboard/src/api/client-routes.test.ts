@@ -1154,7 +1154,7 @@ describe("DashboardApi routes", () => {
     ]);
   });
 
-  it("reads who holds each reader, and reads and replaces a profile's reader list", async () => {
+  it("reads who holds each reader and a profile's reader list", async () => {
     const holders = [
       {
         readerId: "r-1",
@@ -1166,18 +1166,15 @@ describe("DashboardApi routes", () => {
     const fetchImpl = vi
       .fn()
       .mockResolvedValueOnce(jsonResponse(holders))
-      .mockResolvedValueOnce(jsonResponse(list))
       .mockResolvedValueOnce(jsonResponse(list));
     const api = new DashboardApi("", fetchImpl);
 
     await expect(api.listReaderHolders()).resolves.toEqual(holders);
     await expect(api.getProfileReaders("p-1")).resolves.toEqual(list);
-    await expect(api.setProfileReaders("p-1", list)).resolves.toEqual(list);
 
     expect(callsOf(fetchImpl)).toEqual([
       ["/management-api/payments/reader-holders", "GET", undefined],
       ["/management-api/payments/device-profiles/p-1/readers", "GET", undefined],
-      ["/management-api/payments/device-profiles/p-1/readers", "PUT", list],
     ]);
   });
 

@@ -163,6 +163,7 @@ function toggleEquipment(
 }
 
 interface ProfileDraft {
+  readers: ProfileReaderList | null;
   name: string;
   capabilities: CapabilityFlag[];
   formFactor: FormFactor;
@@ -784,15 +785,16 @@ export class DeviceProfilesScreen extends LitElement {
   @state() private blockedHolders: readonly string[] = [];
 
   #draftScope?: DraftScope<ProfileDraft>;
-  /** The card readers are read after the editor opens, so their draft is a scope of its own under
-   * the editor's. */
-  #readerScope?: DraftScope<ProfileReaderList>;
   #leave?: LeaveCoordinator;
   #saveTurn = 0;
 
   #draftValue(): ProfileDraft {
     const ordering = this.#ordering();
     return {
+      readers:
+        this.readerState === "ready" && !sameReaders(this.draftReaders, this.#loadedReaders)
+          ? this.draftReaders
+          : null,
       name: this.draftName.trim(),
       capabilities: this.draftCapabilities
         .filter((flag) => ordering || sharedDisplayMay(flag))
@@ -819,6 +821,7 @@ export class DeviceProfilesScreen extends LitElement {
       snapshot: (value) => structuredClone(value),
       equal: sameValue,
       restore: (value) => {
+        this.draftReaders = value.readers ?? this.#loadedReaders;
         this.draftName = value.name;
         this.draftCapabilities = [...value.capabilities];
         this.draftFormFactor = value.formFactor;
@@ -843,7 +846,7 @@ export class DeviceProfilesScreen extends LitElement {
   /** One Save covers the profile and, once they have loaded, its card readers. */
   #saveState() {
     const state = saveActionState({
-      isDirty: () => Boolean(this.#draftScope?.isDirty() || this.#readerScope?.isDirty()),
+      isDirty: () => Boolean(this.#draftScope?.isDirty()),
     });
     const awaitingJobs = this.#ordering() && this.editingId === null && !this.jobRolesRead;
     return {
@@ -1268,8 +1271,6 @@ export class DeviceProfilesScreen extends LitElement {
     this.saving = false;
     this.#draftScope?.dispose();
     this.#draftScope = undefined;
-    this.#readerScope?.dispose();
-    this.#readerScope = undefined;
     this.#leave = undefined;
     this.#openingId = null;
     this.editingId = null;
@@ -1495,17 +1496,6 @@ export class DeviceProfilesScreen extends LitElement {
       this.#loadedReaders = list;
       this.draftReaders = list;
       this.readerState = "ready";
-      this.#readerScope?.dispose();
-      this.#readerScope = draftScopeFor<ProfileReaderList>(this, {
-        id: {},
-        parent: this,
-        current: () => this.draftReaders,
-        snapshot: (value) => structuredClone(value),
-        equal: sameReaders,
-        restore: (value) => {
-          this.draftReaders = value;
-        },
-      }).scope;
     } catch (error) {
       if (opened !== this.#opened) return;
       if (codeOf(error) === "authorization.not_permitted") {
@@ -1519,23 +1509,22 @@ export class DeviceProfilesScreen extends LitElement {
   }
 
   /** After a reader deleted elsewhere is refused, so it drops out of the list and the default. */
-  async #rereadReaders(profileId: string, opened: number, turn: number): Promise<void> {
+  async #rereadReaders(profileId: string | null, opened: number, turn: number): Promise<void> {
     try {
       const [readers, list] = await Promise.all([
         this.api.listReaders(),
-        this.api.getProfileReaders(profileId),
+        profileId === null ? NO_READERS : this.api.getProfileReaders(profileId),
       ]);
       if (opened !== this.#opened || turn !== this.#saveTurn) return;
       const exists = (id: string | null) => readers.some((reader) => reader.id === id);
       this.readers = readers;
       this.#loadedReaders = list;
-      this.#readerScope?.commit(list);
       const draft = this.draftReaders;
       this.draftReaders = {
         readerIds: draft.readerIds.filter(exists),
         defaultReaderId: exists(draft.defaultReaderId) ? draft.defaultReaderId : null,
       };
-      this.#readerScope?.changed();
+      this.#draftScope?.changed();
     } catch {
       // Keep the save refusal and the assignments the manager can still edit.
     }
@@ -1681,7 +1670,7 @@ export class DeviceProfilesScreen extends LitElement {
       defaultReaderId: unlisted ? null : this.draftReaders.defaultReaderId,
     };
     this.#clearRefusal("readerDefault");
-    this.#readerScope?.changed();
+    this.#draftScope?.changed();
   }
 
   #onReaderDefault(event: CustomEvent<{ value: string }>): void {
@@ -1691,7 +1680,7 @@ export class DeviceProfilesScreen extends LitElement {
       defaultReaderId: event.detail.value === "" ? null : event.detail.value,
     };
     this.#clearRefusal("readerDefault");
-    this.#readerScope?.changed();
+    this.#draftScope?.changed();
   }
 
   #equipmentToSend(): Partial<PrinterDraft> {
@@ -1822,11 +1811,15 @@ export class DeviceProfilesScreen extends LitElement {
     return { kitchenScreens: screens };
   }
 
-  #extrasToSend(formFactor: FormFactor): ProfileSaveExtras | undefined {
+  #extrasToSend(
+    formFactor: FormFactor,
+    readers: ProfileReaderList | null,
+  ): ProfileSaveExtras | undefined {
     const loaded = this.#loaded;
     const extras: ProfileSaveExtras = {
       ...this.#kitchenScreensToSend(),
       ...this.#equipmentToSend(),
+      ...readers,
     };
     if (isSharedDisplay(formFactor)) {
       if (loaded !== null && loaded.startingScreen !== null) extras.startingScreen = null;
@@ -1872,37 +1865,6 @@ export class DeviceProfilesScreen extends LitElement {
     this.#address.nameKeptProfile(saved.id);
   }
 
-  /**
-   * Saves the reader list captured at Save once the profile is saved, when it changed. Only a
-   * refusal for this editor's opening keeps it open; false means the save goes no further.
-   */
-  async #saveReaders(
-    saved: DeviceProfile,
-    submitted: ProfileDraft,
-    readers: ProfileReaderList | null,
-    scope: DraftScope<ProfileReaderList> | undefined,
-    active: () => boolean,
-    turn: number,
-  ): Promise<boolean> {
-    if (readers === null || sameReaders(readers, this.#loadedReaders)) return true;
-    try {
-      await this.api.setProfileReaders(saved.id, readers);
-    } catch (error) {
-      if (!active()) return false;
-      this.#keepEditing(saved, submitted);
-      if (codeOf(error) === "reader.not_found")
-        void this.#rereadReaders(saved.id, this.#opened, turn);
-      const refused = this.#refusedField(error);
-      if (refused === null) this.#showError(codeOf(error));
-      else this.#showFieldRefusal(refused);
-      return false;
-    }
-    if (!active()) return false;
-    this.#loadedReaders = readers;
-    scope?.commit(readers);
-    return true;
-  }
-
   /** The server accepts `""` as a name, so an empty name is refused here. */
   async #save(): Promise<void> {
     const state = this.#saveState();
@@ -1928,13 +1890,11 @@ export class DeviceProfilesScreen extends LitElement {
       receiptPrinterIds: this.#ordering() ? this.draftPrinterLists.receiptPrinterIds : [],
       paymentSlipPrinterIds: this.#ordering() ? this.draftPrinterLists.paymentSlipPrinterIds : [],
     };
-    const extras = this.#extrasToSend(formFactor);
+    const submitted = this.#draftValue();
+    const extras = this.#extrasToSend(formFactor, submitted.readers);
     const extrasArg = extras === undefined ? [] : ([extras] as const);
     const scope = this.#draftScope;
-    const submitted = this.#draftValue();
     const settledAtSubmit = this.#settledZones;
-    const readers = this.readerState === "ready" ? this.draftReaders : null;
-    const readerScope = this.#readerScope;
     const opened = this.#opened;
     const active = () => this.isConnected && opened === this.#opened;
     const turn = ++this.#saveTurn;
@@ -1962,15 +1922,17 @@ export class DeviceProfilesScreen extends LitElement {
             );
       if (!active()) return;
       const settled = this.#settledZones;
-      scope?.commit(settled === settledAtSubmit ? submitted : { ...submitted, ...settled });
-      if (!(await this.#saveReaders(saved, submitted, readers, readerScope, active, turn))) return;
-      if (scope?.isDirty() || readerScope?.isDirty()) this.#keepEditing(saved, submitted);
+      if (submitted.readers !== null) this.#loadedReaders = submitted.readers;
+      scope?.commit({ ...submitted, ...(settled !== settledAtSubmit && settled), readers: null });
+      if (scope?.isDirty()) this.#keepEditing(saved, submitted);
       else this.#closeEditor();
       // A failure shows as the list's own panel, with Try again.
       await this.#watchProfiles().catch(() => {});
     } catch (error) {
       if (!this.isConnected || turn !== this.#saveTurn || (this.mode === "editor" && !active()))
         return;
+      if (codeOf(error) === "reader.not_found")
+        void this.#rereadReaders(this.editingId, opened, turn);
       const refused = this.#refusedField(error);
       if (refused === null) this.#showError(codeOf(error));
       else this.#showFieldRefusal(refused);

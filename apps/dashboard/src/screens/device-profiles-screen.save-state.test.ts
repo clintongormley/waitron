@@ -225,7 +225,6 @@ function stubApi(overrides: Partial<DashboardApi> = {}): DashboardApi {
     getProfileReaders: vi.fn(async (id: string) =>
       id === "p1" ? storedReaders : { readerIds: [], defaultReaderId: null },
     ),
-    setProfileReaders: vi.fn(async (_id: string, list: ProfileReaderList) => list),
     ...overrides,
   } as unknown as DashboardApi;
 }
@@ -374,7 +373,6 @@ describe("the device profile editor's Save", () => {
     expect(await state(el)).toEqual(quiet);
     await press(el);
     expect(api.updateDeviceProfile).not.toHaveBeenCalled();
-    expect(api.setProfileReaders).not.toHaveBeenCalled();
     expect(q(el, "editor-form")).not.toBeNull();
     noComplaint(el);
   });
@@ -403,7 +401,7 @@ describe("the device profile editor's Save", () => {
         expect(await state(el)).toEqual(blocked);
         q(el, "profile-save")!.click();
         await settle(el);
-        expect(api.setProfileReaders).not.toHaveBeenCalled();
+        expect(api.updateDeviceProfile).not.toHaveBeenCalled();
         await change(el, "profile-reader-r2", false);
         expect(await state(el)).toEqual(quiet);
         expect(zoneError()).toBe("true");
@@ -512,6 +510,26 @@ describe("the device profile editor's Save", () => {
       { receiptPrinterIds: [], paymentSlipPrinterIds: [] },
       { departmentId: "d1", allowedZoneIds: null, startingZoneId: "z1" },
     );
+  });
+
+  it("retries a new profile without the deleted reader and never reads an unsaved profile", async () => {
+    const { el, api } = await openCreate();
+    await typeName(el, "Counter");
+    await change(el, "profile-department", "d1");
+    await change(el, "profile-reader-r2", true);
+    vi.mocked(api.createDeviceProfile).mockRejectedValueOnce({ code: "reader.not_found" });
+    vi.mocked(api.listReaders).mockResolvedValueOnce([]);
+    await press(el);
+    const writes = vi.mocked(api.createDeviceProfile).mock.calls;
+    expect(writes[0]?.[5]).toMatchObject({ readerIds: ["r2"], defaultReaderId: null });
+    await vi.waitFor(() => expect(q(el, "profile-reader-r2")).toBeNull());
+    expect(api.getProfileReaders).not.toHaveBeenCalled();
+    expect(await state(el)).toEqual(ready);
+    await press(el);
+    expect(writes[1]?.[0]).toBe("Counter");
+    expect(writes[1]?.[5]).not.toHaveProperty("readerIds");
+    expect(api.updateDeviceProfile).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(q(el, "editor-form")).toBeNull());
   });
 
   it("opens a new profile quiet where the venue has several departments", async () => {
@@ -731,7 +749,6 @@ describe("the device profile editor's Save", () => {
     save(el).click();
     await settle(el);
     expect(api.updateDeviceProfile).not.toHaveBeenCalled();
-    expect(api.setProfileReaders).not.toHaveBeenCalled();
     noComplaint(el);
   });
 
@@ -742,17 +759,15 @@ describe("the device profile editor's Save", () => {
     expect(vi.mocked(api.updateDeviceProfile).mock.calls).toEqual([
       ["p1", { name: "Front counter 2" }],
     ]);
-    expect(api.setProfileReaders).not.toHaveBeenCalled();
     await vi.waitFor(() => expect(q(el, "editor-form")).toBeNull());
   });
 
-  it("saves a change to the card readers alone through setProfileReaders", async () => {
+  it("saves a change to the card readers alone in the profile request", async () => {
     const { el, api } = await openEdit();
     await change(el, "profile-reader-r2", true);
     await press(el);
     await vi.waitFor(() => expect(q(el, "editor-form")).toBeNull());
-    expect(vi.mocked(api.updateDeviceProfile).mock.calls).toEqual([["p1", {}]]);
-    expect(api.setProfileReaders).toHaveBeenCalledWith("p1", {
+    expect(api.updateDeviceProfile).toHaveBeenCalledExactlyOnceWith("p1", {
       readerIds: ["r-off", "r1", "r2"],
       defaultReaderId: "r1",
     });
@@ -780,20 +795,21 @@ describe("the device profile editor's Save", () => {
     expect(await state(el)).toEqual(quiet);
   });
 
-  it("keeps the editor open with Save ready when the reader save is refused, and putting the readers back quiets it", async () => {
+  it("keeps the editor open with Save ready when the reader save is refused, and undoing both changes quiets it", async () => {
     const api = stubApi({
-      setProfileReaders: vi.fn().mockRejectedValue({ code: "server.internal" }),
+      updateDeviceProfile: vi.fn().mockRejectedValue({ code: "server.internal" }),
     });
     const { el } = await openEdit("p1", api);
     await typeName(el, "Front counter 2");
     await change(el, "profile-reader-r2", true);
     await press(el);
-    await vi.waitFor(() => expect(api.setProfileReaders).toHaveBeenCalled());
+    await vi.waitFor(() => expect(api.updateDeviceProfile).toHaveBeenCalled());
     await settle(el);
     expect(q(el, "editor-form")).not.toBeNull();
     expect(await state(el)).toEqual(ready);
-    // The profile part was saved: only the readers are still unsaved.
     await change(el, "profile-reader-r2", false);
+    expect(await state(el)).toEqual(ready);
+    await typeName(el, "Front counter");
     expect(await state(el)).toEqual(quiet);
   });
 

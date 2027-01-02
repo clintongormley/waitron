@@ -310,13 +310,6 @@ export class PaymentsApi extends ServersApi {
       "GET",
     );
   }
-  setProfileReaders(profileId: string, list: ProfileReaderList): Promise<ProfileReaderList> {
-    return this.#request<ProfileReaderList>(
-      `/management-api/payments/device-profiles/${profileId}/readers`,
-      "PUT",
-      list,
-    );
-  }
   listAbandonedRefunds(): Promise<AbandonedRefundOutcome[]> {
     return this.#request("/management-api/payments/abandoned-refunds", "GET");
   }

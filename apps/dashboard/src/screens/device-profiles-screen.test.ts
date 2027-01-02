@@ -174,7 +174,6 @@ function stubApi(overrides: Partial<DashboardApi> = {}): DashboardApi {
     listStaff: vi.fn().mockResolvedValue(staff),
     listReaders: vi.fn().mockResolvedValue([]),
     getProfileReaders: vi.fn().mockResolvedValue({ readerIds: [], defaultReaderId: null }),
-    setProfileReaders: vi.fn().mockResolvedValue({ readerIds: [], defaultReaderId: null }),
     ...overrides,
   } as unknown as DashboardApi;
   return withProfileListRead(api, scopeChoices);
@@ -3838,7 +3837,6 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
       listPrinters: vi.fn().mockResolvedValue(venuePrinters),
       listReaders: vi.fn().mockResolvedValue(readers),
       getProfileReaders: vi.fn().mockResolvedValue({ readerIds: ["r1"], defaultReaderId: "r1" }),
-      setProfileReaders: vi.fn().mockImplementation((_id, list) => Promise.resolve(list)),
       ...overrides,
     });
     const el = await mount(api);
@@ -4139,10 +4137,7 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
         control(rows.find((row) => row.dataset.test === `${prefix}-${first}`)!),
       );
       await save(el);
-      const sent =
-        key === "readerIds"
-          ? vi.mocked(api.setProfileReaders).mock.calls[0]?.[1].readerIds
-          : savedExtras(api)?.[key];
+      const sent = savedExtras(api)?.[key];
       expect(sent).toEqual([first, last]);
     },
   );
@@ -4173,11 +4168,7 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
     const profile = { ...listedProfile, receiptPrinterIds: [], receiptPrinterDefaultId: null };
     const { el, api } = await editListed(
       {
-        updateDeviceProfile: vi.fn(async (_id, lists) => ({
-          ...profile,
-          ...lists,
-        })),
-        setProfileReaders: vi.fn().mockRejectedValue({ code: "connection.failed" }),
+        updateDeviceProfile: vi.fn().mockRejectedValue({ code: "connection.failed" }),
       },
       profile,
     );
@@ -4386,31 +4377,28 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
     expect(fallback.value).toBe("r1");
   });
 
-  it("saves the reader list after the profile, and only when it changed", async () => {
+  it("saves the reader list with the profile, and only when it changed", async () => {
     const { api, el } = await editListed();
     toggle(el, "profile-reader-r2", true);
     await flush(el);
     await chooseOption(field(el, "profile-readers-default"), "r2");
     await flush(el);
     await save(el);
-    expect(api.setProfileReaders).toHaveBeenCalledExactlyOnceWith("p1", {
+    expect(api.updateDeviceProfile).toHaveBeenCalledExactlyOnceWith("p1", {
       readerIds: ["r1", "r2"],
       defaultReaderId: "r2",
     });
-    expect(vi.mocked(api.updateDeviceProfile).mock.invocationCallOrder[0]!).toBeLessThan(
-      vi.mocked(api.setProfileReaders).mock.invocationCallOrder[0]!,
-    );
     cleanupWidgets();
     const unchanged = await editListed();
     rename(unchanged.el);
     await save(unchanged.el);
     expect(unchanged.api.updateDeviceProfile).toHaveBeenCalledTimes(1);
-    expect(unchanged.api.setProfileReaders).not.toHaveBeenCalled();
+    expect(savedExtras(unchanged.api)).toEqual({ name: "Renamed" });
   });
 
-  it("a failed reader save is said at the bottom, and the profile stays saved", async () => {
+  it("a failed reader save is said at the bottom, and the editor stays open", async () => {
     const { api, el } = await editListed({
-      setProfileReaders: vi.fn().mockRejectedValue({ code: "reader.not_found" }),
+      updateDeviceProfile: vi.fn().mockRejectedValue({ code: "reader.not_found" }),
     });
     toggle(el, "profile-reader-r2", true);
     await flush(el);
@@ -4426,10 +4414,10 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
     rereadList: ProfileReaderList = { readerIds: ["r1"], defaultReaderId: "r1" },
   ) {
     const { api, el } = await editListed({
-      setProfileReaders: vi
+      updateDeviceProfile: vi
         .fn()
         .mockRejectedValueOnce({ code: "reader.not_found", params: { id: "r2" } })
-        .mockImplementation((_id, list) => Promise.resolve(list)),
+        .mockResolvedValue(listedProfile),
     });
     const reads = vi.mocked(api.listReaders).mock.calls.length;
     vi.mocked(api.listReaders).mockImplementation(reread as never);
@@ -4454,7 +4442,8 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
       try {
         const { api, el, reads } = await saveDeletedReader();
 
-        expect(api.setProfileReaders).toHaveBeenCalledExactlyOnceWith("p1", {
+        expect(api.updateDeviceProfile).toHaveBeenCalledExactlyOnceWith("p1", {
+          name: "Renamed",
           readerIds: ["r1", "r2"],
           defaultReaderId: "r2",
         });
@@ -4472,7 +4461,8 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
         expect(bottom(el)).toBe(sentence);
 
         await save(el);
-        expect(api.setProfileReaders).toHaveBeenLastCalledWith("p1", {
+        expect(api.updateDeviceProfile).toHaveBeenLastCalledWith("p1", {
+          name: "Renamed",
           readerIds: ["r1"],
           defaultReaderId: null,
         });
@@ -4492,15 +4482,11 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
       let answer!: (rows: ReaderRow[]) => void;
       let fail!: (error: unknown) => void;
       let finishSecondSave!: () => void;
-      let stored: ProfileReaderList = { readerIds: ["r1"], defaultReaderId: "r1" };
       const { api, el } = await editListed({
-        getProfileReaders: vi.fn(async () => structuredClone(stored)),
-        setProfileReaders: vi.fn(async (_id: string, list: ProfileReaderList) => {
-          if (list.readerIds.includes("r2"))
-            throw { code: "reader.not_found", params: { id: "r2" } };
-          stored = structuredClone(list);
-          return list;
-        }),
+        updateDeviceProfile: vi
+          .fn()
+          .mockRejectedValueOnce({ code: "reader.not_found", params: { id: "r2" } })
+          .mockResolvedValue(listedProfile),
       });
       vi.mocked(api.listReaders).mockReturnValueOnce(
         new Promise((resolve, reject) => {
@@ -4534,7 +4520,11 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
       finishSecondSave();
       await flush(el);
       await flush(el);
-      expect(stored.defaultReaderId).toBeNull();
+      expect(vi.mocked(api.updateDeviceProfile).mock.calls[1]?.[1]).toEqual({
+        name: "Renamed",
+        readerIds: ["r1"],
+        defaultReaderId: null,
+      });
       expect(el.shadowRoot!.querySelector("[data-test=editor-form]")).not.toBeNull();
       if (timing === "after") {
         if (outcome === "answering") answer([readers[0]!]);
@@ -4547,7 +4537,11 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
       await chooseOption(field(el, "profile-readers-default"), "r1");
       await flush(el);
       await save(el);
-      expect(stored).toEqual({ readerIds: ["r1"], defaultReaderId: "r1" });
+      expect(api.updateDeviceProfile).toHaveBeenLastCalledWith("p1", {
+        name: "Still editing",
+        readerIds: ["r1"],
+        defaultReaderId: "r1",
+      });
     },
   );
 
@@ -4615,7 +4609,7 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
     rename(el);
     await save(el);
     expect(api.updateDeviceProfile).toHaveBeenCalledTimes(1);
-    expect(api.setProfileReaders).not.toHaveBeenCalled();
+    expect(savedExtras(api)).toEqual({ name: "Renamed" });
   });
 
   it("shows the empty Card readers group after both reader lists answer", async () => {
@@ -4674,7 +4668,7 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
     rename(el);
     await save(el);
     expect(api.updateDeviceProfile).toHaveBeenCalledTimes(1);
-    expect(api.setProfileReaders).not.toHaveBeenCalled();
+    expect(savedExtras(api)).toEqual({ name: "Renamed" });
   });
 
   it("card readers that fail to read after the editor was cancelled say nothing on the list", async () => {
@@ -4696,7 +4690,7 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
     await flush(el);
     expect(field(el, "profile-readers-default").value).toBe("");
     await save(el);
-    expect(api.setProfileReaders).toHaveBeenCalledExactlyOnceWith("p1", {
+    expect(api.updateDeviceProfile).toHaveBeenCalledExactlyOnceWith("p1", {
       readerIds: [],
       defaultReaderId: null,
     });
@@ -4704,7 +4698,7 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
 
   it("a refused reader save that names the default shows under the default reader, keeping the editor", async () => {
     const { api, el } = await editListed({
-      setProfileReaders: vi.fn().mockRejectedValue({
+      updateDeviceProfile: vi.fn().mockRejectedValue({
         code: "device_profile.invalid",
         params: { field: "defaultReaderId", reason: "default_not_listed" },
       }),
@@ -4722,27 +4716,27 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
   describe("a reader save answering after the screen was left", () => {
     async function leaveWhileReadersSave(answer: Promise<unknown>) {
       const { api, el } = await editListed({
-        setProfileReaders: vi.fn().mockReturnValue(answer),
+        updateDeviceProfile: vi.fn().mockReturnValue(answer),
       });
       toggle(el, "profile-reader-r2", true);
       await flush(el);
       el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]")!.click();
-      await vi.waitFor(() => expect(api.setProfileReaders).toHaveBeenCalledTimes(1));
+      await vi.waitFor(() => expect(api.updateDeviceProfile).toHaveBeenCalledTimes(1));
       el.remove();
       return { api, el, reads: vi.mocked(api.listDeviceProfiles).mock.calls.length };
     }
 
     it("reads no profiles once it is saved", async () => {
-      const answer = deferred<ProfileReaderList>();
+      const answer = deferred<DeviceProfile>();
       const { api, el, reads } = await leaveWhileReadersSave(answer.promise);
-      answer.resolve({ readerIds: ["r1", "r2"], defaultReaderId: "r1" });
+      answer.resolve(listedProfile);
       await flush(el);
       await flush(el);
       expect(vi.mocked(api.listDeviceProfiles).mock.calls.length).toBe(reads);
     });
 
     it("says nothing when it is refused", async () => {
-      const answer = deferred<ProfileReaderList>();
+      const answer = deferred<DeviceProfile>();
       const { el } = await leaveWhileReadersSave(answer.promise);
       answer.reject({ code: "reader.not_found" });
       await flush(el);
@@ -4799,7 +4793,6 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
       getProfileReaders: vi
         .fn()
         .mockResolvedValue({ readerIds: ["r1", "r2"], defaultReaderId: "r2" }),
-      setProfileReaders: vi.fn().mockImplementation((_id, list) => Promise.resolve(list)),
       ...overrides,
     });
     const el = await mount(api);
@@ -4817,7 +4810,6 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
       readerIds: ["r1", "r2"],
       defaultReaderId: "r2",
     });
-    expect(api.setProfileReaders).not.toHaveBeenCalled();
   });
 
   it("does not start a copy when the readers could not be loaded", async () => {
@@ -4858,7 +4850,6 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
     const extras = vi.mocked(api.copyDeviceProfile).mock.calls[0]![6];
     expect(extras).not.toHaveProperty("readerIds");
     expect(extras).not.toHaveProperty("defaultReaderId");
-    expect(api.setProfileReaders).not.toHaveBeenCalled();
     expect(inScreenOrRow(el, "[role=alert]")).toBeNull();
   });
 });
