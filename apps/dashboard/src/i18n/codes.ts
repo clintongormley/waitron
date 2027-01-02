@@ -3381,9 +3381,9 @@ export const CODE_MESSAGES: Readonly<
     "eu-ES": "Txartel-irakurgailu hori ez da jada existitzen.",
     en: "That card reader no longer exists.",
     es: "Ese lector de tarjetas ya no existe.",
-    "ca-ES": "Aquest lector de targetes ja no existeix",
-    "ca-ES-valencia": "Este lector de targetes ja no existix",
-    "gl-ES": "Ese lector de tarxetas xa non existe",
+    "ca-ES": "Aquest lector de targetes ja no existeix.",
+    "ca-ES-valencia": "Este lector de targetes ja no existix.",
+    "gl-ES": "Ese lector de tarxetas xa non existe.",
   },
   "reader.reference_unknown": {
     "eu-ES": "Ordainketa-hornitzaileak ez du ID hori duen irakurgailurik.",
