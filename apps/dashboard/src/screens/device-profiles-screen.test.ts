@@ -2446,7 +2446,7 @@ describe("device-profiles-screen kitchen screens", () => {
 
   it("switching Every zone and Every station back on sends every one again", async () => {
     const { api, el } = await edit(kitchen, {
-      pass_monitor: { stationIds: ["s1"], zoneIds: ["z2", "z4"] },
+      pass_monitor: { stationIds: ["s1"], zoneIds: ["z2", "z4"], showNonPassStations: false },
     });
     toggle(el, "profile-pass-monitor-every-zone", true);
     toggle(el, "profile-pass-monitor-every-station", true);
@@ -2725,7 +2725,7 @@ describe("device-profiles-screen kitchen screens", () => {
   it("says a refusal of the unread zone list in the form's message, not under a list it does not draw", async () => {
     const { api, el } = await edit(
       kitchen,
-      { pass: { stationIds: ["s1"], zoneIds: ["z2", "z4"] } },
+      { pass: { stationIds: ["s1"], zoneIds: ["z2", "z4"], showNonPassStations: true } },
       {
         getProfileScopeChoices: vi.fn().mockRejectedValue({ code: "connection.failed" }),
         updateDeviceProfile: vi.fn().mockRejectedValue({
@@ -2738,6 +2738,9 @@ describe("device-profiles-screen kitchen screens", () => {
     await flush(el);
     await save(el);
     expect(api.updateDeviceProfile).toHaveBeenCalledOnce();
+    expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![1]).toEqual({
+      kitchenScreens: { pass: { stationIds: ["s1", "s2"] } },
+    });
     expect(sw(el, "profile-pass-screen-every-zone")).toBeNull();
     expect(text(el, "profile-pass-screen-zones-error")).toBeNull();
     expect(inScreenOrRow(el, ".form-message")?.textContent?.trim()).toBe(

@@ -302,7 +302,7 @@ export async function requireDeviceProfile(
 const KITCHEN_SCREENS_FIELD = "kitchenScreens";
 
 function screenIds(list: unknown): string[] | null {
-  if (list === undefined || list === null) return null;
+  if (list === null) return null;
   if (!Array.isArray(list))
     throw new AppError("management.request_invalid", { field: KITCHEN_SCREENS_FIELD });
   return list.map((id: unknown) => requireBodyUuid(id, KITCHEN_SCREENS_FIELD));
