@@ -49,6 +49,27 @@ async function open(
   await page.goto("http://waitron.local:8080/setup/connection");
 }
 
+it.each([390, 1280])(
+  "keeps Check again on the right before and after Stop at %i px",
+  async (width) => {
+    const page = await browser!.newPage({ viewport: { width, height: 844 } });
+    try {
+      await open(page);
+      const stop = page.locator("#connection-stop");
+      const check = page.locator("#connection-check");
+      const row = (await check.locator("..").boundingBox())!;
+      const right = async () => check.evaluate((button) => button.getBoundingClientRect().right);
+      expect((await stop.boundingBox())!.x).toBeCloseTo(row.x, 0);
+      expect(await right()).toBeCloseTo(row.x + row.width, 0);
+      await stop.click();
+      expect(await stop.isHidden()).toBe(true);
+      expect(await right()).toBeCloseTo(row.x + row.width, 0);
+    } finally {
+      await page.close();
+    }
+  },
+);
+
 it("names the changed Android settings in Spanish", () => {
   const { install, removal } = CONNECTION_DEVICE_ES.android;
   const html = renderTrustPage({ ...base, connection: retained, locale: "es", device: "android" });
