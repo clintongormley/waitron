@@ -1,24 +1,19 @@
+import { EmailSettingsBase } from "./email-settings-base.js";
 import { receiptLanguageName } from "./receipt-language.js";
-import {
-  isUnreachableReadError,
-  type VenueConnectionFailure,
-  invalidFieldsMessage,
-} from "@waitron/dashboard-kit";
-import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, draftScopeFor, saveActionState, type DraftScope } from "@waitron/ui";
+import { invalidFieldsMessage } from "@waitron/dashboard-kit";
+import { css, html } from "lit";
+import { customElement } from "lit/decorators.js";
+import { baseStyles, saveActionState } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-disclosure.js";
 import { guestEmailIssue, guestMenuWords } from "@waitron/shared";
 import { optionalTextFields, formLanguageName } from "./form-fields.js";
 import "@waitron/ui/src/components/wt-button.js";
-import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
+import { dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
 import { FirstListRead } from "./first-list-read.js";
-import type { DashboardApi } from "../api/client.js";
 import type { GuestEmailDraft, GuestEmailView } from "../api/email-theme-api.js";
-import { codeMessage, codeOf } from "../i18n/codes.js";
+import { codeMessage } from "../i18n/codes.js";
 import { t, fill } from "../i18n/t.js";
-import { LocaleChangeController } from "../state/locale-controller.js";
 
 const kinds = ["ready", "receipt"] as const;
 type Kind = (typeof kinds)[number];
@@ -39,7 +34,7 @@ function display(kind: Kind, text: string) {
 }
 
 @customElement("dashboard-guest-email-form")
-export class GuestEmailForm extends LitElement {
+export class GuestEmailForm extends EmailSettingsBase<GuestEmailView, GuestEmailDraft> {
   static override styles = [
     baseStyles,
     dashboardReadNoticeStyles,
@@ -73,92 +68,33 @@ export class GuestEmailForm extends LitElement {
       }
     `,
   ];
-  @property({ attribute: false }) api!: DashboardApi;
-  @property({ attribute: false }) onConnectionFailure?: VenueConnectionFailure;
   #view?: GuestEmailView;
-  @state() private draft?: GuestEmailDraft;
-  @state() private error?: string;
-  @state() private saving = false;
-  #scope?: DraftScope<GuestEmailDraft>;
-  #generation = 0;
-  @state() private readError?: { error: unknown };
-  readonly #read = new FirstListRead(this, () => !this.draft && !this.readError);
 
-  constructor() {
-    super();
-    new LocaleChangeController(this);
+  protected fetchSettings() {
+    return (this.api.background ?? this.api).getGuestEmailSettings();
   }
 
-  override connectedCallback(): void {
-    super.connectedCallback();
-    void this.#load();
+  protected saveSettings(draft: GuestEmailDraft) {
+    return this.api.saveGuestEmailSettings(draft);
   }
 
-  override disconnectedCallback(): void {
-    this.onConnectionFailure?.(false, () => this.#load());
-    ++this.#generation;
-    this.#scope?.dispose();
-    this.#scope = undefined;
-    this.draft = undefined;
-    this.readError = undefined;
-    this.saving = false;
-    super.disconnectedCallback();
+  protected draftFrom(view: GuestEmailView) {
+    this.#view = view;
+    const { ready, receipt, revision } = view;
+    return { ready, receipt, revision };
   }
 
-  async #load(): Promise<void> {
-    this.error = undefined;
-    const generation = ++this.#generation;
-    try {
-      const view = await (this.api.background ?? this.api).getGuestEmailSettings();
-      if (generation !== this.#generation) return;
-      this.readError = undefined;
-      this.#view = view;
-      const { ready, receipt, revision } = view;
-      this.draft = { ready, receipt, revision };
-      this.#scope = draftScopeFor(this, {
-        id: this,
-        current: () => this.draft!,
-        snapshot: (value) => value,
-        equal: (a, b) =>
-          kinds.every((kind) =>
-            this.#languages(kind).every((lang) => (a[kind][lang] ?? "") === (b[kind][lang] ?? "")),
-          ),
-        restore: (value) => {
-          this.draft = value;
-          this.error = undefined;
-        },
-      }).scope;
-    } catch (error) {
-      if (generation !== this.#generation) return;
-      this.readError = { error };
-    }
-    this.onConnectionFailure?.(isUnreachableReadError(this.readError?.error), () => this.#load());
-  }
-
-  #edit(change: Partial<GuestEmailDraft>): void {
-    if (!this.draft || this.saving) return;
-    this.draft = { ...this.draft, ...change };
-    this.#scope?.changed();
-    this.error = undefined;
+  protected equal(a: GuestEmailDraft, b: GuestEmailDraft) {
+    return kinds.every((kind) =>
+      this.#languages(kind).every((lang) => (a[kind][lang] ?? "") === (b[kind][lang] ?? "")),
+    );
   }
 
   async #save(): Promise<void> {
     const draft = this.draft;
-    if (!draft || this.saving || saveActionState(this.#scope).unchanged || this.#errors().size)
+    if (!draft || this.saving || saveActionState(this.scope).unchanged || this.#errors().size)
       return;
-    const generation = this.#generation;
-    this.saving = true;
-    this.error = undefined;
-    try {
-      const saved = await this.api.saveGuestEmailSettings(draft);
-      if (generation !== this.#generation) return;
-      this.draft = saved;
-      this.#scope?.commit(saved);
-    } catch (error) {
-      if (generation === this.#generation) this.error = codeOf(error);
-    } finally {
-      if (generation === this.#generation) this.saving = false;
-    }
+    await this.saveDraft(draft);
   }
 
   #languages(kind: Kind) {
@@ -227,7 +163,7 @@ export class GuestEmailForm extends LitElement {
                   });
                 const raw = value[lang]!;
                 const next = encode(raw);
-                this.#edit({ [kind]: { ...this.draft![kind], [lang]: next } });
+                this.edit({ [kind]: { ...this.draft![kind], [lang]: next } });
                 if (display(kind, next) !== raw) {
                   const input = this.#input(kind, lang);
                   const offset = (n: number) => display(kind, encode(raw.slice(0, n))).length;
@@ -265,16 +201,9 @@ export class GuestEmailForm extends LitElement {
   }
 
   override render() {
-    if (!this.draft)
-      return this.onConnectionFailure && isUnreachableReadError(this.readError?.error)
-        ? nothing
-        : this.readError
-          ? dashboardReadNotice(this.readError.error, () => this.#load(), t("email.guest.load"))
-          : this.#read.view === "quiet"
-            ? nothing
-            : this.#read.render();
+    if (!this.draft) return this.readNotice(t("email.guest.load"));
     const errors = this.#errors();
-    const save = saveActionState(this.#scope);
+    const save = saveActionState(this.scope);
     const message = errors.size
       ? invalidFieldsMessage(errors.size)
       : this.error === "settings.out_of_date"

@@ -1,29 +1,28 @@
-import { isUnreachableReadError, type VenueConnectionFailure } from "@waitron/dashboard-kit";
-import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { EmailSettingsBase } from "./email-settings-base.js";
+import { css, html, nothing } from "lit";
+import { customElement, state } from "lit/decorators.js";
 import {
   baseStyles,
   fieldFeedbackStyles,
   visuallyHiddenStyles,
-  draftScopeFor,
   saveActionState,
-  type DraftScope,
 } from "@waitron/ui";
 import { requiredMarker } from "@waitron/ui-core/field-styles";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-button.js";
-import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
+import { dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
 import { FirstListRead } from "./first-list-read.js";
-import type { DashboardApi } from "../api/client.js";
 import type { DailyReportSettingsDraft, DailyReportSettingsView } from "../api/email-theme-api.js";
-import { codeMessage, codeOf } from "../i18n/codes.js";
+import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
-import { LocaleChangeController } from "../state/locale-controller.js";
 
 @customElement("dashboard-daily-report-mail-form")
-export class DailyReportMailForm extends LitElement {
+export class DailyReportMailForm extends EmailSettingsBase<
+  DailyReportSettingsView,
+  DailyReportSettingsDraft
+> {
   static override styles = [
     baseStyles,
     fieldFeedbackStyles,
@@ -60,86 +59,43 @@ export class DailyReportMailForm extends LitElement {
       }
     `,
   ];
-  @property({ attribute: false }) api!: DashboardApi;
-  @property({ attribute: false }) onConnectionFailure?: VenueConnectionFailure;
-  @state() private draft?: DailyReportSettingsDraft;
   @state() private recipients: DailyReportSettingsView["recipients"] = [];
-  @state() private error?: string;
-  @state() private saving = false;
   @state() private attempted = false;
-  #scope?: DraftScope<DailyReportSettingsDraft>;
-  #generation = 0;
-  @state() private readError?: { error: unknown };
-  readonly #read = new FirstListRead(this, () => !this.draft && !this.readError);
 
-  constructor() {
-    super();
-    new LocaleChangeController(this);
-  }
-
-  override connectedCallback(): void {
-    super.connectedCallback();
-    void this.#load();
-  }
-
-  override disconnectedCallback(): void {
-    this.onConnectionFailure?.(false, () => this.#load());
-    ++this.#generation;
-    this.#scope?.dispose();
-    this.#scope = undefined;
+  protected override resetDraft(value?: DailyReportSettingsDraft): void {
     this.attempted = false;
-    this.draft = undefined;
-    this.readError = undefined;
-    this.saving = false;
-    super.disconnectedCallback();
+    super.resetDraft(value);
   }
 
-  async #load(): Promise<void> {
-    this.error = undefined;
-    const generation = ++this.#generation;
-    try {
-      const { recipients, recipientIds, enabled, revision } = await (
-        this.api.background ?? this.api
-      ).getDailyReportSettings();
-      if (generation !== this.#generation) return;
-      this.readError = undefined;
-      this.recipients = recipients;
-      this.draft = {
-        enabled,
-        revision,
-        recipientIds: recipients.map(({ id }) => id).filter((id) => recipientIds.includes(id)),
-      };
-      this.#scope = draftScopeFor(this, {
-        id: this,
-        current: () => this.draft!,
-        snapshot: (value) => value,
-        equal: (a, b) =>
-          a.enabled === b.enabled &&
-          a.recipientIds.length === b.recipientIds.length &&
-          a.recipientIds.every((id) => b.recipientIds.includes(id)),
-        restore: (value) => {
-          this.attempted = false;
-          this.draft = value;
-          this.error = undefined;
-        },
-      }).scope;
-    } catch (error) {
-      if (generation !== this.#generation) return;
-      this.readError = { error };
-    }
-    this.onConnectionFailure?.(isUnreachableReadError(this.readError?.error), () => this.#load());
+  protected fetchSettings() {
+    return (this.api.background ?? this.api).getDailyReportSettings();
   }
 
-  #edit(change: Partial<DailyReportSettingsDraft>): void {
-    if (!this.draft || this.saving) return;
-    this.draft = { ...this.draft, ...change };
-    this.#scope?.changed();
-    this.error = undefined;
+  protected saveSettings(draft: DailyReportSettingsDraft) {
+    return this.api.saveDailyReportSettings(draft);
+  }
+
+  protected draftFrom(view: DailyReportSettingsView) {
+    const { recipients, recipientIds, enabled, revision } = view;
+    this.recipients = recipients;
+    return {
+      enabled,
+      revision,
+      recipientIds: recipients.map(({ id }) => id).filter((id) => recipientIds.includes(id)),
+    };
+  }
+
+  protected equal(a: DailyReportSettingsDraft, b: DailyReportSettingsDraft) {
+    return (
+      a.enabled === b.enabled &&
+      a.recipientIds.length === b.recipientIds.length &&
+      a.recipientIds.every((id) => b.recipientIds.includes(id))
+    );
   }
 
   async #save(): Promise<void> {
     const draft = this.draft;
-    if (!draft || this.saving || saveActionState(this.#scope).unchanged) return;
+    if (!draft || this.saving || saveActionState(this.scope).unchanged) return;
     this.attempted = true;
     if (draft.enabled && draft.recipientIds.length === 0) {
       if (!this.recipients.length) return;
@@ -149,25 +105,12 @@ export class DailyReportMailForm extends LitElement {
       (first ?? group).focus();
       return;
     }
-    const generation = this.#generation;
-    this.saving = true;
-    this.error = undefined;
-    try {
-      const saved = await this.api.saveDailyReportSettings(draft);
-      if (generation !== this.#generation) return;
-      this.attempted = false;
-      this.draft = saved;
-      this.#scope?.commit(saved);
-    } catch (error) {
-      if (generation === this.#generation) this.error = codeOf(error);
-    } finally {
-      if (generation === this.#generation) this.saving = false;
-    }
+    await this.saveDraft(draft);
   }
 
   override render() {
     const draft = this.draft;
-    const save = saveActionState(this.#scope);
+    const save = saveActionState(this.scope);
     const needsRecipient =
       (this.attempted || save.unchanged) && draft?.enabled && draft.recipientIds.length === 0;
     const nobody = draft?.enabled && !this.recipients.length;
@@ -188,7 +131,7 @@ export class DailyReportMailForm extends LitElement {
                 .label=${t("email.daily_report.enabled")}
                 .checked=${draft.enabled}
                 .disabled=${this.saving}
-                @wt-change=${(event: CustomEvent<{ checked: boolean }>) => this.#edit({ enabled: event.detail.checked })}
+                @wt-change=${(event: CustomEvent<{ checked: boolean }>) => this.edit({ enabled: event.detail.checked })}
               ></wt-switch>
               ${
                 draft.enabled && !nobody
@@ -210,7 +153,7 @@ export class DailyReportMailForm extends LitElement {
                               .checked=${draft.recipientIds.includes(id)}
                               .disabled=${this.saving}
                               @wt-change=${(event: CustomEvent<{ checked: boolean }>) =>
-                                this.#edit({
+                                this.edit({
                                   recipientIds: event.detail.checked
                                     ? [...draft.recipientIds, id]
                                     : draft.recipientIds.filter((selected) => selected !== id),
@@ -232,17 +175,7 @@ export class DailyReportMailForm extends LitElement {
                 >
               </wt-form-actions>
             `
-          : this.readError
-            ? this.onConnectionFailure && isUnreachableReadError(this.readError.error)
-              ? nothing
-              : dashboardReadNotice(
-                  this.readError.error,
-                  () => this.#load(),
-                  t("email.daily_report.load_error"),
-                )
-            : this.#read.view === "quiet"
-              ? nothing
-              : this.#read.render()
+          : this.readNotice(t("email.daily_report.load_error"))
       }`;
   }
 }

@@ -1,3 +1,4 @@
+import { menuPanelButtonStyles } from "./menu-panel-button-styles.js";
 import { MIN_PIN_LENGTH } from "@waitron/shared";
 import { baseStyles, formMessage, formMessageStyles } from "@waitron/ui";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
@@ -68,20 +69,7 @@ class TillManagerPinStaff extends LitElement {
       }
       /* The shared Retry keeps its button border inside More's borderless rows. */
       .first-content-read wt-button {
-        --wt-action-background: initial;
-        --wt-action-border: initial;
-        --wt-action-border-color: initial;
-        --wt-action-danger-text: initial;
-        --wt-action-disabled-opacity: initial;
-        --wt-action-font-size: initial;
-        --wt-action-gap: initial;
-        --wt-action-hover: initial;
-        --wt-action-icon-color: initial;
-        --wt-action-padding: initial;
-        --wt-action-radius: initial;
-        --wt-action-text: initial;
-        --wt-action-text-align: initial;
-        --wt-action-weight: initial;
+        ${menuPanelButtonStyles}
       }
       .first-read-notice {
         margin-inline: var(--wt-space-5);
