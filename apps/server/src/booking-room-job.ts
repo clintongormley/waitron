@@ -1,4 +1,5 @@
-import { settleBookingDays } from "@waitron/bookings";
+import type { Logger } from "./logger.js";
+import { arrangeAfterClosure, missRequests, settleBookingDays } from "@waitron/bookings";
 import { subscribeToChanges, withTransaction, type Database } from "@waitron/db";
 import { refreshBookingWarning } from "./booking-room-alert.js";
 import type { BookingRoom } from "@waitron/module";
@@ -24,6 +25,7 @@ export function registerBookingRoom(
   db: Database,
   room: BookingRoom,
   isPrimary: () => boolean,
+  log: Logger,
 ) {
   let pending = new Set<string>();
   let future = false;
@@ -65,6 +67,22 @@ export function registerBookingRoom(
     },
     async onStop() {
       unsubscribe();
+    },
+  });
+  runner.add({
+    name: "booking.missed_requests",
+    applies: isPrimary,
+    firstPassAfterMs: START_QUIET_MS,
+    minSleepMs: 0,
+    maxSleepMs: 60_000,
+    backoff: { firstMs: 5000, maxMs: 60_000 },
+    async pass({ now, signal }) {
+      const missed = await withTransaction(db, (tx) => missRequests(tx, now));
+      for (const id of missed) {
+        if (signal.aborted || !isPrimary()) break;
+        await arrangeAfterClosure(db, room, id, log);
+      }
+      return { nextDueAt: null };
     },
   });
 }

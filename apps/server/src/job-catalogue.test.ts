@@ -7,6 +7,7 @@ describe("job catalogue", () => {
       "attendance.end_of_day",
       "backups.download",
       "bills.close_of_day",
+      "booking.missed_requests",
       "booking.room",
       "box.alert_mail",
       "card.follow_up",

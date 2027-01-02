@@ -86,7 +86,8 @@ adjustments/reasons alerts/incidents/:id/handled attendance/approve-days attenda
 attendance/totals/:personId/keep
 attendance/totals/:personId/corrections
 attendance/totals/:personId/payroll
-contracts/:personId/limits attendance/month-close bookings bookings/preview bookings/:id/cancel bookings/:id/complete bookings/:id/no-show
+contracts/:personId/limits attendance/month-close bookings bookings/preview bookings/:id/accept bookings/:id/decline
+bookings/:id/cancel bookings/:id/complete bookings/:id/no-show
 bookings/departments/:departmentId/pause bookings/departments/:departmentId/profiles
 bookings/:id/payments bookings/:id/payments/:saleId/give-back
 bookings/:id/payments/:saleId/invoice-deliveries bookings/:id/seat categories cloud/check

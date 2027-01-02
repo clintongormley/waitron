@@ -628,7 +628,7 @@ it("revisits tomorrow after a change to opening hours and stops at handover", as
       });
     });
     await installChangeFeed(suite.db, VENUE_SERVICE_CHANGE_SOURCES);
-    registerBookingRoom(runner, suite.db, bookingRoom, () => true);
+    registerBookingRoom(runner, suite.db, bookingRoom, () => true, vi.fn());
     const assigned = () =>
       inTx(venue, async (tx) => (await tx.select().from(bookingTables)).length);
     await inTx(venue, (tx) =>
@@ -695,7 +695,7 @@ it("wakes for booking tables without revisiting later days and retries a real la
     ...BOOKINGS_CHANGE_SOURCES,
     ...CORE_CHANGE_SOURCES.filter(({ table }) => table === "dining_tables"),
   ]);
-  registerBookingRoom(runner, suite.db, bookingRoom, () => primary);
+  registerBookingRoom(runner, suite.db, bookingRoom, () => primary, vi.fn());
   const job = add.mock.calls[0]![0];
   const pass = () => job.pass({ now, signal: new AbortController().signal });
   try {
@@ -832,7 +832,7 @@ it("combines released and rearranged bookings, then clears the warning when none
   const { bookingRoom } = moduleCoreServices(venue.cfg, [], () => now, BOOKINGS_CUSTOMERS);
   const runner = createJobRunner({ now: () => now, log: vi.fn() });
   const add = vi.spyOn(runner, "add").mockImplementation(() => {});
-  registerBookingRoom(runner, suite.db, bookingRoom, () => true);
+  registerBookingRoom(runner, suite.db, bookingRoom, () => true, vi.fn());
   const job = add.mock.calls[0]![0];
   const pass = async (at = now) => {
     await job.pass({ now: at, signal: new AbortController().signal });
@@ -1041,4 +1041,42 @@ it("refuses a person's table while its zone is closed, as the room reader closes
     await change("18:00");
     await change("23:00");
   });
+});
+
+it("marks overdue requests missed on the first pass and arranges the day again", async () => {
+  const { venue, departmentId, id } = await plannedRoom();
+  const { bookingRoom } = moduleCoreServices(venue.cfg, [], () => now, BOOKINGS_CUSTOMERS);
+  const { request, waiting } = await inTx(venue, async (tx) => {
+    const slot = await bookingSlot(tx, "2099-10-11", "15:00", bookingRoom);
+    const guest = { ...slot, departmentId, partySize: 2, chosenBy: "waitron" } as const;
+    const request = await seedBooking(tx, {
+      ...guest,
+      contactName: "Lee",
+      source: "online",
+      status: "requested",
+      tableId: id("A"),
+    });
+    const waiting = await seedBooking(tx, { ...guest, contactName: "Sam", createdBy: OPERATOR });
+    return { request, waiting };
+  });
+  const runner = createJobRunner({ now: () => now, log: vi.fn() });
+  const add = vi.spyOn(runner, "add").mockImplementation(() => {});
+  let primary = false;
+  registerBookingRoom(runner, suite.db, bookingRoom, () => primary, vi.fn());
+  onTestFinished(async () => {
+    for (const [job] of add.mock.calls) await job.onStop?.();
+    await runner.stopJobs();
+  });
+  const job = add.mock.calls.find(([j]) => j.name === "booking.missed_requests")?.[0];
+  expect(job).toBeDefined();
+  expect(job!.applies()).toBe(false);
+  primary = true;
+  expect(job!.applies()).toBe(true);
+  await job!.pass({ now: new Date("2099-10-11T21:00:00Z"), signal: new AbortController().signal });
+  expect(await suite.db.select().from(bookings).where(eq(bookings.id, request))).toMatchObject([
+    { status: "missed" },
+  ]);
+  expect(
+    await suite.db.select().from(bookingTables).where(eq(bookingTables.bookingId, waiting)),
+  ).toHaveLength(1);
 });
