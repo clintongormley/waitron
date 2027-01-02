@@ -656,6 +656,9 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   owner, 2026-12-23: "Yes, after the refunds (Recommended)"). PR 5 and PR 6 of the
   [plan](superpowers/plans/2026-12-23-o-a2313-dashboard-corrections.md); both are on the till today.
 
+- **Card in the Dashboard's Pay window for a reopened bill, on any reader** (A2782; owner, 2027-01-01: "Yes,
+  build it as drawn (Recommended)"). It uses the till's existing reader payment.
+
 Detail: [backlog/dashboard.md](backlog/dashboard.md).
 
 - **Form implementation leftovers:** Eventual summary retirement. [Detail](backlog/dashboard.md#bundle-form-implementation-leftovers)
