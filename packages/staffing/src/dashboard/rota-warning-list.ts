@@ -21,12 +21,13 @@ export const warningListStyles = css`
     color: inherit;
     text-decoration: underline;
   }
-  .person-warnings :is(.whole-line, button) {
-    display: flex;
-    align-items: center;
+  .person-warnings[data-actions] :is(li, .whole-line, button) {
+    display: block;
+    align-content: center;
     min-block-size: var(--wt-tap-min);
   }
   .person-warnings button {
+    text-decoration-style: dotted;
     background: none;
     padding: 0;
     border: 0;
@@ -46,7 +47,10 @@ export const warningListStyles = css`
   .person-warnings + .person-warnings {
     margin-top: var(--wt-space-4);
   }
-  .person-warnings li + li {
+  .person-warnings[data-actions] + .person-warnings {
+    margin-top: var(--wt-space-6);
+  }
+  .person-warnings:not([data-actions]) li + li {
     margin-top: var(--wt-space-1);
   }
 `;
@@ -93,7 +97,7 @@ export function warningList(
     const shift = id && targets.get(id);
     const content = keepTimesTogether(text);
     if (!actions || !shift) return content;
-    const monday = week.shifts.some((s) => s.shiftId === shift.shiftId)
+    const monday = week.shifts.some((s) => s.shiftId === id)
       ? week.week
       : weekStartOf(shift.businessDay);
     const area = show.kind === "area" ? show.key : EVERYONE;
@@ -110,7 +114,9 @@ export function warningList(
     const content = keepTimesTogether(text);
     const person = week.people.find((p) => p.personId === id);
     return actions && person
-      ? html`<button type="button" @click=${() => actions.hours(person)}>${content}</button>`
+      ? html`<button type="button" aria-haspopup="dialog" @click=${() => actions.hours(person)}>
+          ${content}
+        </button>`
       : content;
   }
   function add(id: string, line: string | ReturnType<typeof html>, tone = "danger") {
@@ -181,6 +187,13 @@ export function warningList(
       }
       if (left < 0) continue;
     }
+    if (breach.kind === "exceeds_daily_max") {
+      const first = week.shifts
+        .filter((s) => s.personId === breach.personId && s.businessDay === breach.businessDay)
+        .sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0];
+      add(breach.personId, link(words, first?.shiftId));
+      continue;
+    }
     const shift =
       "shiftId" in breach &&
       (breach.kind.startsWith("split_") ||
@@ -195,7 +208,7 @@ export function warningList(
     const line =
       "shiftId" in breach
         ? link(text, breach.shiftId)
-        : breach.kind === "days_off"
+        : breach.kind === "days_off" || breach.kind === "full_time_month"
           ? keepTimesTogether(text)
           : hours(text, breach.personId);
     add(breach.personId, line, breachTone(breach));
@@ -213,7 +226,7 @@ export function warningList(
     .sort((a, b) => compareNamedLabels(a, b, currentLocale()))
     .map(
       ({ name, lines, preferences }) => html`
-        <div class="person-warnings">
+        <div class="person-warnings" ?data-actions=${!!actions}>
           <strong>${name}</strong>
           <ul>
             ${lines}${preferences}

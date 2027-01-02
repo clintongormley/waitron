@@ -3194,6 +3194,8 @@ it.each(["role", "person"])("opens Ana's hours from the %s warning list", async 
   q<HTMLElement>(el, ".labour")!.click();
   await el.updateComplete;
   const hours = q<HTMLElement>(el, ".person-warnings button");
+  expect.soft(hours!.getAttribute("aria-haspopup")).toBe("dialog");
+  expect.soft(getComputedStyle(hours!).textDecorationStyle).toBe("dotted");
   expect(hours).toBeTruthy();
   expect(hours!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
   const closed = new Promise<boolean>((resolve) => {
@@ -3277,4 +3279,7 @@ it("keeps a days-off rule plain beside the shift that breaks a rest rule", async
   expect(el.shadowRoot!.querySelectorAll(".person-warnings li")).toHaveLength(2);
   expect(q(el, ".person-warnings a")).toBeTruthy();
   expect(q(el, ".person-warnings button")).toBeNull();
+  const rows = el.shadowRoot!.querySelectorAll(".person-warnings li");
+  expect(rows[0]!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  expect(getComputedStyle(rows[1]!).marginTop).toBe("0px");
 });

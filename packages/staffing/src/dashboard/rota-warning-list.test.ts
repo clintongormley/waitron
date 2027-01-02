@@ -271,3 +271,43 @@ it("opens a displayed shift in its card’s week even when its business day is S
   expect(opened).toEqual([week.week]);
   expect(link.pathname).toContain(`/week/${week.week}/`);
 });
+
+it("links daily hours to the first shift of the day and leaves monthly hours plain", () => {
+  const week = rotaWeek();
+  week.shifts.unshift({
+    ...week.shifts[0]!,
+    shiftId: "later",
+    startsAt: "2026-12-01T18:00:00Z",
+    endsAt: "2026-12-01T20:00:00Z",
+  });
+  const host = document.createElement("div");
+  render(
+    warningList(
+      week,
+      [
+        {
+          kind: "full_time_month",
+          personId: "ana",
+          weekStart: week.week,
+          month: "2026-12",
+          minutes: 9600,
+          fullTimeMinutes: 9600,
+        },
+        {
+          kind: "exceeds_daily_max",
+          personId: "ana",
+          businessDay: "2026-12-01",
+          plannedMinutes: 600,
+          maxMinutes: 540,
+          source: barProfile,
+        },
+      ],
+      undefined,
+      { around: [], by: "role", shift: () => {}, hours: () => {} },
+    ).list,
+    host,
+  );
+  expect(host.querySelectorAll("li")).toHaveLength(2);
+  expect.soft(host.querySelector("button")).toBeNull();
+  expect(host.querySelector("a")?.pathname).toContain("/shift/filled");
+});

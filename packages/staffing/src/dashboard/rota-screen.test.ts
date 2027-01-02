@@ -1803,6 +1803,9 @@ it.each([false, true])(
     } else {
       await expect.poll(() => editor(screen)?.shiftId).toBe("next");
       expect(week(screen)).toHaveProperty("day", monday);
+      const dialog = editor(screen)!.shadowRoot!;
+      expect.soft(dialog.querySelector("wt-modal")!.heading).toBe("Edit shift, Mon 7 Dec");
+      await expect.poll(() => dialog.querySelector("small.danger")?.textContent).toContain("9 h");
       expect(root().querySelectorAll("rota-shift-dialog")).toHaveLength(1);
       history.back();
       await expect.poll(() => location.pathname).toBe(start);

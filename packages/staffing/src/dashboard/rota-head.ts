@@ -53,12 +53,8 @@ export function warningSummary(read: RotaWeek, show: Show, warnings: RotaWarning
             }),
         }
       : undefined;
-  const { count, list, shown, wishes, brokenDays } = warningList(
-    read,
-    warnings.breaches,
-    show,
-    actions,
-  );
+  const result = warningList(read, warnings.breaches, show, actions);
+  const { count, list, shown, wishes, brokenDays } = result;
   if (!count) {
     const shifts = read.shifts.filter((s) => shown.has(s.personId));
     const checked =

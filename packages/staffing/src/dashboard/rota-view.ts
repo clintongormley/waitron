@@ -1194,6 +1194,7 @@ export class RotaView extends LitElement {
               .open=${!!this.editor}
               .api=${this.api}
               .week=${read}
+              .breaches=${this.warnings?.breaches ?? []}
               .shiftId=${this.editor?.shiftId}
               .businessDay=${this.editor?.businessDay ?? ""}
               .personId=${this.editor?.personId ?? ""}

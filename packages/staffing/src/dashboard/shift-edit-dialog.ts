@@ -22,6 +22,10 @@ import { areaKey, blockSpan, shiftWork, type ShiftWork } from "../slots.js";
 import type { RotaWeek } from "../staffing-types.js";
 import type { StaffingApi } from "./client.js";
 import { slotInstants } from "./rota-model.js";
+import { dateLabel } from "./format.js";
+import { dailyBreaches, warnings } from "./rota-cards.js";
+import { shiftBreaches } from "./rota-warnings.js";
+import type { RosterBreach } from "@waitron/workforce/roster-validation";
 import { wallTime } from "./rota-format.js";
 import { t } from "./strings.js";
 import "@waitron/ui/src/components/wt-modal.js";
@@ -56,6 +60,12 @@ export class ShiftEditDialog extends LitElement {
     baseStyles,
     shiftWorkStyles,
     css`
+      .danger {
+        color: var(--wt-color-danger);
+      }
+      .warning {
+        color: var(--wt-color-warning);
+      }
       .form {
         display: grid;
         gap: var(--wt-space-4);
@@ -66,6 +76,7 @@ export class ShiftEditDialog extends LitElement {
   @property({ type: Boolean }) open = false;
   @property({ attribute: false }) api!: StaffingApi;
   @property({ attribute: false }) week!: RotaWeek;
+  @property({ attribute: false }) breaches: RosterBreach[] = [];
   @property() shiftId?: string;
   @property() businessDay = "";
   @property() personId = "";
@@ -436,6 +447,7 @@ export class ShiftEditDialog extends LitElement {
   override render(): unknown {
     if (!this.open) return nothing;
     const identity = this.identity;
+    const shift = this.week.shifts.find((s) => s.shiftId === this.shiftId);
     const action = saveActionState(this.scope);
     const tooLong = this.#feedback.attempted && this.workTooLong();
     const disabled =
@@ -460,7 +472,7 @@ export class ShiftEditDialog extends LitElement {
       html`<wt-modal
           open
           size="compact"
-          heading=${t(this.shiftId ? "staffing.shift.edit" : "staffing.shift.add")}
+          heading=${shift ? `${t("staffing.shift.edit")}, ${dateLabel(shift.businessDay)}` : t("staffing.shift.add")}
           .dismissible=${!this.busy && !this.confirmation}
           .beforeClose=${this.beforeClose}
           @wt-close=${(e: Event) => {
@@ -518,6 +530,7 @@ export class ShiftEditDialog extends LitElement {
               undefined,
               tooLong,
             )}
+            ${shift ? warnings(this.week, [...shiftBreaches(this.breaches, shift.shiftId), ...dailyBreaches(this.breaches, shift.personId, shift.businessDay)]) : nothing}
           </div>
           <wt-form-actions slot="footer" .error=${this.bottom()}>
             <wt-button
