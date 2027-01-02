@@ -1758,7 +1758,7 @@ describe("GET /api/device/equipment's notices", () => {
         }),
       );
       expect(roleOf(body.roles, "card_terminal").resolved?.id).toBe(r1);
-      expect(prepare.mock.calls.length + exec.mock.calls.length).toBeLessThan(19);
+      expect(prepare.mock.calls.length + exec.mock.calls.length).toBeLessThanOrEqual(14);
     } finally {
       prepare.mockRestore();
       exec.mockRestore();
@@ -2128,7 +2128,15 @@ describe("GET /api/device/equipment's notices", () => {
       await job(fp, ago(3 * MINUTE));
       const app = printerApp();
       const key = `printer.jobs_waiting:${fp}`;
-      expect((await printerNotices(app, venue.cookie)).map((n) => n.key)).toEqual([key]);
+      const selects = vi.spyOn(suite.db, "select");
+      try {
+        expect((await printerNotices(app, venue.cookie)).map((n) => n.key)).toEqual([key]);
+        expect(
+          selects.mock.calls.filter(([fields]) => fields && "printerLists" in fields),
+        ).toHaveLength(1);
+      } finally {
+        selects.mockRestore();
+      }
       expect(await printerNotices(app, venue.cookie2)).toEqual([]);
 
       expect((await choose(venue.cookie2, "payment_slip", { id: fp }, "list")).status).toBe(200);

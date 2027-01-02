@@ -179,7 +179,8 @@ it("reads refundable money for admitted staff, completes cash once and preserves
     paid = await create(saleId.toUpperCase(), req);
     expect(
       selects.mock.calls.filter(
-        ([fields]) => fields !== undefined && "hasCashDrawer" in fields && "capabilities" in fields,
+        ([fields]) =>
+          fields !== undefined && "hasCashDrawer" in fields && "holderDeviceId" in fields,
       ),
     ).toHaveLength(1);
   } finally {

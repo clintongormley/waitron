@@ -13,6 +13,7 @@ import { and, eq, inArray, isNull, notInArray } from "drizzle-orm";
 import { refuseDeletedPrinters } from "@waitron/printing";
 import { AppError, equipmentRole, equipmentChanges, checkEquipmentPick } from "@waitron/shared";
 import type { EquipmentRoleState, EquipmentVia } from "@waitron/shared";
+import { profileAllows } from "./device-profile.js";
 import type { ProfilePrinterRole } from "./device-printers.js";
 
 const COLUMN = {
@@ -75,6 +76,8 @@ type DeviceState = {
     profileId: string;
     cardReaderId: string | null;
     cardReaders: typeof deviceProfiles.$inferSelect.cardReaders;
+    formFactor: typeof deviceProfiles.$inferSelect.formFactor;
+    capabilities: typeof deviceProfiles.$inferSelect.capabilities;
     receiptPrinterId: string | null;
     paymentSlipPrinterId: string | null;
     cashDrawerPrinterId: string | null;
@@ -89,7 +92,10 @@ type DeviceState = {
  * A printer a device's role or its profile's list names, and the device holding it, if any. An `a4`
  * printer is a page printer, which only the invoice role names and nobody holds.
  */
-export type PrinterInfo = {
+export type PrinterInfo = Pick<
+  typeof printers.$inferSelect,
+  "hasCashDrawer" | "paperWidth" | "resolution" | "deletedAt"
+> & {
   id: string;
   name: string;
   kind: "receipt" | "a4";
@@ -109,7 +115,9 @@ export type ListedPrinter = {
 
 /** What {@link readPrinterEquipment} reads; `listed`, empty without `lists`, is in list order. */
 export type PrinterEquipment = {
-  devices: Pick<DeviceState["device"], "id" | "profileId" | "cardReaderId" | "cardReaders">[];
+  devices: (Pick<DeviceState["device"], "id" | "profileId" | "cardReaderId" | "cardReaders"> & {
+    opensDrawer: boolean;
+  })[];
   roles: Map<string, PrinterRoleState[]>;
   printers: Map<string, PrinterInfo>;
   listed: ListedPrinter[];
@@ -136,6 +144,7 @@ async function readStatesWith(
       id: devices.id,
       profileId: devices.deviceProfileId,
       formFactor: deviceProfiles.formFactor,
+      capabilities: deviceProfiles.capabilities,
       cardReaderId: devices.cardReaderId,
       cardReaders: deviceProfiles.cardReaders,
       printerLists: deviceProfiles.printerLists,
@@ -180,6 +189,10 @@ async function readStatesWith(
             kind: printers.kind,
             portable: printers.portable,
             active: printers.active,
+            hasCashDrawer: printers.hasCashDrawer,
+            paperWidth: printers.paperWidth,
+            resolution: printers.resolution,
+            deletedAt: printers.deletedAt,
             holderDeviceId: printers.heldByDeviceId,
           })
           .from(printers)
@@ -278,6 +291,10 @@ export async function readPrinterEquipment(
       profileId: device.profileId,
       cardReaderId: device.cardReaderId,
       cardReaders: device.cardReaders,
+      opensDrawer: profileAllows(
+        { formFactor: device.formFactor, capabilities: device.capabilities as string[] },
+        "open-cash-drawer",
+      ),
     })),
     roles: new Map(
       states.map((state) => [state.device.id, ROLES.map((role) => roleState(state, role))]),

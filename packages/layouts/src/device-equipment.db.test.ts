@@ -254,7 +254,7 @@ describe("which printer each of a device's roles resolves to", () => {
     expect(await inTx((tx) => readPrinterRoles(tx, a))).toEqual(emptyRoles);
     const equipment = await inTx((tx) => readPrinterEquipment(tx, [a], { lists: true }));
     expect(equipment.devices).toEqual([
-      { id: a, profileId: profile, cardReaderId: null, cardReaders: {} },
+      { id: a, profileId: profile, cardReaderId: null, cardReaders: {}, opensDrawer: false },
     ]);
     expect(equipment.roles.get(a)).toEqual(emptyRoles);
     expect(equipment.listed).toEqual([]);
@@ -529,6 +529,7 @@ describe("which printer each of a device's roles resolves to", () => {
       profileId: profile,
       cardReaderId: null,
       cardReaders: {},
+      opensDrawer: false,
     });
     expect(read.roles.get(a)).toEqual(await inTx((tx) => readPrinterRoles(tx, a)));
     expect(read.roles.get(b)).toEqual(await inTx((tx) => readPrinterRoles(tx, b)));
@@ -570,6 +571,10 @@ describe("which printer each of a device's roles resolves to", () => {
       kind: "receipt",
       portable: true,
       active: true,
+      hasCashDrawer: false,
+      deletedAt: null,
+      paperWidth: "80mm",
+      resolution: "180dpi",
       holderDeviceId: b,
     });
     expect(read.printers.get(f1)).toMatchObject({ active: false, holderDeviceId: null });
@@ -1337,6 +1342,10 @@ describe("the invoice role, which names a receipt printer or a page printer", ()
       kind: "a4",
       portable: false,
       active: true,
+      hasCashDrawer: false,
+      deletedAt: null,
+      paperWidth: null,
+      resolution: null,
       holderDeviceId: null,
     });
     expect(read.printers.get(receiptPrinter)).toMatchObject({ kind: "receipt" });

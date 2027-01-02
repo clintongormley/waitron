@@ -27,7 +27,7 @@ import {
   esc,
 } from "@waitron/printing";
 import type { EscSetting } from "@waitron/printing";
-import { profileAllows, readPrinterEquipment, readPrinterRoles } from "@waitron/layouts";
+import { profileAllows, readPrinterEquipment } from "@waitron/layouts";
 import type { PrinterEquipment, ProfilePrinterRole } from "@waitron/layouts";
 import {
   queueCollectionNumber,
@@ -92,11 +92,14 @@ export type PrinterLookup = ((
 export function printerLookup(
   tx: Transaction,
   origin: Origin,
-  { whileSwitchedOff = false }: { whileSwitchedOff?: boolean } = {},
+  {
+    whileSwitchedOff = false,
+    equipment,
+  }: { whileSwitchedOff?: boolean; equipment?: PrinterEquipment } = {},
 ): PrinterLookup {
   let read: ReturnType<typeof readDevicePrinters> | undefined;
   const lookup = async (role: ProfilePrinterRole, includeSwitchedOff = whileSwitchedOff) => {
-    read ??= readDevicePrinters(tx, origin);
+    read ??= readDevicePrinters(tx, origin, equipment);
     const assigned = (await read).get(role);
     return assigned?.active || includeSwitchedOff ? assigned?.printer : undefined;
   };
@@ -136,8 +139,12 @@ export function resolveDrawerAssignment(
   return drawerPrinter(printers, true);
 }
 
-export async function deviceDrawer(tx: Transaction, deviceId: string) {
-  const lookup = printerLookup(tx, deviceOrigin(deviceId));
+export async function deviceDrawer(
+  tx: Transaction,
+  deviceId: string,
+  equipment?: PrinterEquipment,
+) {
+  const lookup = printerLookup(tx, deviceOrigin(deviceId), { equipment });
   const assigned = await resolveDrawerAssignment(lookup);
   return {
     drawerPrinterId: assigned?.id ?? null,
@@ -208,48 +215,29 @@ export function ownInvoicePrinter(
 async function readDevicePrinters(
   tx: Transaction,
   origin: Origin,
+  equipment?: PrinterEquipment,
 ): Promise<Map<ProfilePrinterRole, { active: boolean; printer: DevicePrinter }>> {
-  if (origin.source !== "device") return new Map();
-  const roles = await readPrinterRoles(tx, origin.deviceId);
-  const ids = roles.flatMap((role) => (role.resolvedId === null ? [] : [role.resolvedId]));
-  if (ids.length === 0) return new Map();
-  const rows = await tx
-    .select({
-      id: printers.id,
-      hasCashDrawer: printers.hasCashDrawer,
-      active: printers.active,
-      ...receiptRollColumns,
-      formFactor: deviceProfiles.formFactor,
-      capabilities: deviceProfiles.capabilities,
-    })
-    .from(devices)
-    .innerJoin(deviceProfiles, eq(deviceProfiles.id, devices.deviceProfileId))
-    .innerJoin(
-      printers,
-      and(isReceiptPrinter(), inArray(printers.id, ids), isNull(printers.deletedAt)),
-    )
-    .where(eq(devices.id, origin.deviceId));
-  const byId = new Map(
-    rows.map(({ active, formFactor, capabilities, ...printer }) => [
-      printer.id,
-      {
-        active,
-        printer: {
-          ...printer,
-          opensDrawer: profileAllows(
-            { formFactor, capabilities: capabilities as string[] },
-            "open-cash-drawer",
-          ),
-        },
+  const result = new Map<ProfilePrinterRole, { active: boolean; printer: DevicePrinter }>();
+  if (origin.source !== "device") return result;
+  const { deviceId } = origin;
+  const data = equipment ?? (await readPrinterEquipment(tx, [deviceId], { lists: false }));
+  const device = data.devices.find((row) => row.id === deviceId);
+  if (!device) return result;
+  for (const { role, resolvedId } of data.roles.get(deviceId)!) {
+    const row = resolvedId === null ? undefined : data.printers.get(resolvedId);
+    if (row?.kind !== "receipt" || row.deletedAt !== null) continue;
+    result.set(role, {
+      active: row.active,
+      printer: {
+        id: row.id,
+        hasCashDrawer: row.hasCashDrawer,
+        opensDrawer: device.opensDrawer,
+        paperWidth: row.paperWidth!,
+        resolution: row.resolution!,
       },
-    ]),
-  );
-  return new Map(
-    roles.flatMap((role) => {
-      const printer = role.resolvedId === null ? undefined : byId.get(role.resolvedId);
-      return printer === undefined ? [] : [[role.role, printer] as const];
-    }),
-  );
+    });
+  }
+  return result;
 }
 
 /** The parts of a sale's receipt the venue prints today. */
