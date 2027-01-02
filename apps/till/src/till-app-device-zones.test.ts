@@ -25,7 +25,6 @@ import {
   cleanupWidgets,
   distance,
   draftServer,
-  expectLoneActionAtLeft,
   menuOpen,
   mountWidget,
   counterTicketMenu,
@@ -35,7 +34,6 @@ import {
   resetPage,
   rgb,
   servedMenus,
-  usePhoneFont,
 } from "./widgets/test-helpers.js";
 import { saleResult, emit as emitOrder } from "../test/till-app-fixture.js";
 import { balanceOf, invoiceOf, line } from "../test/bill-pay-app.js";
@@ -2453,74 +2451,37 @@ it("a wide till can open Choose zones from More after its opening read fails", a
     expect(el.shadowRoot!.querySelector("till-device-zones-dialog")).not.toBeNull(),
   );
 });
-it("empty-scope Settings reaches zones without a selling screen", async () => {
-  const { el, api } = await mount({ ...selection([], null), zones: [] });
-  const settings = el.shadowRoot!.querySelector<HTMLElement>("[data-open-device-settings]");
-  expect(settings).not.toBeNull();
-  await userEvent.click(settings!);
-  await el.updateComplete;
-  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-settings-zones]")!);
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("till-device-zones-dialog")).not.toBeNull(),
-  );
-  expect(api.getDeviceZones).toHaveBeenCalledTimes(2);
-});
-it("empty-scope Settings opens the device's equipment in its place", async () => {
-  const { el } = await mount(
-    { ...selection([], null), zones: [] },
-    { getDeviceEquipment: vi.fn().mockResolvedValue(NFC_EQUIPMENT) },
-  );
-  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-open-device-settings]")!);
-  await el.updateComplete;
-  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-settings-equipment]")!);
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("till-equipment-dialog")).not.toBeNull(),
-  );
-  expect(el.shadowRoot!.querySelector("[data-settings-equipment]")).toBeNull();
-});
-it("keeps the Spanish device Settings buttons apart at phone width", async () => {
-  try {
-    await pageAt(1280, 800);
-    const { el } = await mount({ ...selection([], null), zones: [] });
-    await userEvent.click(
-      el.shadowRoot!.querySelector<HTMLElement>("[data-open-device-settings]")!,
+it.each(["empty", "failed"])(
+  "offers Hardware and Choose zones through More when zones are %s",
+  async (state) => {
+    const chosen = { ...selection([], null), zones: [] };
+    const getDeviceZones = vi.fn().mockResolvedValue(chosen);
+    if (state === "failed") getDeviceZones.mockRejectedValueOnce({ code: "server.internal" });
+    const { el } = await mount(chosen, {
+      getDeviceZones,
+      getDeviceEquipment: vi.fn().mockResolvedValue(NFC_EQUIPMENT),
+    });
+    const menu = await openTillMore(shell(el), "phone");
+    await userEvent.click(menu.querySelector<HTMLElement>(".equipment")!);
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("till-equipment-dialog")).not.toBeNull(),
     );
-    setLocale("es-ES");
-    await el.updateComplete;
-    await page.viewport(390, 844);
-    expect(window.innerWidth).toBe(390);
-
-    const hardware = el.shadowRoot!.querySelector("[data-settings-equipment]")!;
-    const zones = el.shadowRoot!.querySelector("[data-settings-zones]")!;
-    expect(zones.textContent?.trim()).toBe(t("device_zones.title", "es-ES"));
-    const first = hardware.shadowRoot!.querySelector("button")!.getBoundingClientRect();
-    const second = zones.shadowRoot!.querySelector("button")!.getBoundingClientRect();
-    expect(Math.max(second.top - first.bottom, second.left - first.right)).toBeGreaterThanOrEqual(
-      8,
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("till-equipment-dialog")).toBeNull(),
     );
-  } finally {
-    await resetPage();
-  }
-});
-it.each([390, 1024])(
-  "puts the device Settings window's lone Cerrar at its left on the shared row, at %i px",
-  async (width) => {
-    onTestFinished(resetPage);
-    await usePhoneFont();
-    await pageAt(width, 844);
-    const { el } = await mount({ ...selection([], null), zones: [] });
-    await userEvent.click(
-      el.shadowRoot!.querySelector<HTMLElement>("[data-open-device-settings]")!,
+    expect(
+      el.shadowRoot!.querySelector(
+        state === "failed" ? "[data-first-read-retry]" : "[data-reload-empty-zones]",
+      ),
+    ).not.toBeNull();
+    const chooser = await openTillMore(shell(el), "phone");
+    await userEvent.click(chooser.querySelector<HTMLElement>(".choose-zones")!);
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("till-device-zones-dialog")).not.toBeNull(),
     );
-    setLocale("es-ES");
-    await el.updateComplete;
-    const row = el
-      .shadowRoot!.querySelector("[data-settings-zones]")!
-      .closest("wt-dialog")!
-      .querySelector('wt-form-actions[slot="footer"]')!;
-    expect(row).not.toBeNull();
-    await vi.waitFor(() => expectLoneActionAtLeft(row, t("equipment.close", "es-ES")), 5_000);
-    expect(row.querySelector('[slot="cancel"]')).toBe(row.querySelector("wt-button"));
+    expect(getDeviceZones).toHaveBeenCalledTimes(2);
+    expect(el.shadowRoot!.querySelector("[data-open-device-settings]")).toBeNull();
   },
 );
 it("retrying a failed settings read preserves edits and an action refusal", async () => {
@@ -2612,38 +2573,6 @@ it("opens Equipment from Counter More and device zones from This device", async 
     expect(el.shadowRoot!.querySelector("till-device-zones-dialog")).not.toBeNull(),
   );
 });
-it.each(["button", "backdrop"])(
-  "closes Settings via the %s and leaves the zone recovery actions available",
-  async (via) => {
-    const { el } = await mount({ ...selection([], null), zones: [] });
-    await userEvent.click(
-      el.shadowRoot!.querySelector<HTMLElement>("[data-open-device-settings]")!,
-    );
-    const settings = page.getByRole("dialog", { name: "Settings" });
-    const native = settings.element();
-    const closed = new Promise((resolve) =>
-      native.addEventListener("close", resolve, { once: true }),
-    );
-    if (via === "button") {
-      await page.getByRole("button", { name: "Close", exact: true }).click({ timeout: 1_000 });
-    } else {
-      const outside = document.createElement("span");
-      outside.style.cssText = "position:fixed;top:4px;left:4px;width:8px;height:8px";
-      document.body.append(outside);
-      try {
-        await userEvent.click(outside, { force: true });
-        expect((native as HTMLDialogElement).open).toBe(false);
-      } finally {
-        outside.remove();
-      }
-    }
-    await closed;
-    await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("[data-settings-zones]")).toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-reload-empty-zones]")).not.toBeNull();
-  },
-);
-
 it("opens Equipment from More without replacing the basket when its read fails", async () => {
   const read = deferred<never>();
   const getDeviceEquipment = vi.fn(() => read.promise);
@@ -5852,12 +5781,12 @@ describe("a handheld's zones", () => {
       expect(floor(el)).not.toBeNull();
     });
 
-    it("a till's no-zones section keeps the profile sentence, Settings and Retry", async () => {
+    it("a till's no-zones section keeps the profile sentence and Retry", async () => {
       const { el } = await mount(noZones);
       expect(empty(el)?.querySelector("p")?.textContent).toBe(
         codeMessage("device_profile.no_service_zone"),
       );
-      expect(empty(el)!.querySelector("[data-open-device-settings]")).not.toBeNull();
+      expect(empty(el)!.querySelector("[data-open-device-settings]")).toBeNull();
       expect(empty(el)!.querySelector("[data-reload-empty-zones]")).not.toBeNull();
     });
   });

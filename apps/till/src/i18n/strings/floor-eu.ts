@@ -74,7 +74,6 @@ export const basqueFloor = {
   "device_zones.order_in_zone": "Ezin da eremu hau ezkutatu eskaera hau martxan dagoen bitartean.",
   "device_zones.read_failed": "Ezin izan dira eremuak kargatu.",
   "device_zones.save": "Gorde",
-  "device_zones.settings": "Ezarpenak",
   "device_zones.show": "Erakutsi",
   "device_zones.starts": "Hasierako eremua",
   "device_zones.table_order_in_zone":

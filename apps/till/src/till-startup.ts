@@ -607,10 +607,13 @@ export abstract class TillStartup extends LitElement {
     this.startup.equipmentFlow.stopPinScreenPoll();
     this.kitchenScreens.stop();
     this.startup.equipmentFlow.startPoll();
-    void this.startup.equipmentFlow.readEquipment().then(() => {
-      if (replaced()) return;
-      this.startup.equipmentFlow.pickUpPendingSticker();
-    });
+    const equipment = this.startup.equipmentFlow;
+    if (switched) equipment.pickUpPendingSticker();
+    else
+      void equipment.readEquipment().then(() => {
+        if (replaced()) return;
+        equipment.pickUpPendingSticker();
+      });
     const landsOnFloor = this.startup.homeScreen() === "floor";
     const addressedTable = switched ? undefined : this.startup.navigation.tableAddress();
     const invalidTable =

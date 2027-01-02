@@ -750,7 +750,6 @@ export class TillApp extends TillStartup {
     this.#finishTable.closeFinishTable();
     this.#tableServiceActions.disconnect();
     this.#deviceSettings.closeZones();
-    this.deviceSettingsOpen = false;
     this.givingBack = null;
     this.#opening.invalidateTenders();
     this.#ownTime.stopClocking();
@@ -1501,7 +1500,6 @@ export class TillApp extends TillStartup {
   get #mayPrintReceipt(): boolean {
     return this.deviceId === undefined || this.capabilities.includes("print-receipt");
   }
-  @state() private deviceSettingsOpen = false;
   readonly #deviceSettings = new DeviceSettings(this, {
     origin: () => this.#serverOrigin(),
     formFactor: () => this.formFactor,
@@ -1521,7 +1519,6 @@ export class TillApp extends TillStartup {
     hasDrill: () => this.drill !== undefined,
     noBoxSpeaks: () => this.#noBoxSpeaks(),
     refreshContext: () => this.#menuPoll.refreshContext(),
-    openSettings: () => (this.deviceSettingsOpen = true),
     queueProfileSetup: (till, asked) => this.queueProfileSetup(till, asked),
     applySelection: (selection, setup) => this.#applyZoneSelection(selection, setup),
     retrySignIn: () =>
@@ -1535,7 +1532,6 @@ export class TillApp extends TillStartup {
     deviceId: () => this.deviceId,
     operatorName: () => this.operatorName,
     operatorSession: () => this.#operatorSession,
-    closeSettings: () => (this.deviceSettingsOpen = false),
     zoneSelection: () => this.deviceZoneSelection,
     requestsOut: () => this.#box.requestsOut(),
     showZoneNotice: (message) => (this.deviceZonesNotice = message),
@@ -5240,7 +5236,6 @@ export class TillApp extends TillStartup {
     this.shadowRoot?.querySelector<TillProblemReport>("till-problem-report")?.close();
     this.#menuOffers.invalidateCounterRefresh();
     this.#deviceSettings.closeZones();
-    this.deviceSettingsOpen = false;
     this.#deviceSettings.clearZoneEditing();
     this.deviceZonesNotice = "";
     this.#deviceSettings.resetPendingZones();
@@ -6417,7 +6412,6 @@ export class TillApp extends TillStartup {
       >
         ${this.#box.renderUpdate()} ${onReceipt ? nothing : messages}
         ${this.#deviceSettings.zoneNotice()} ${this.#deviceSettings.pendingZoneLine()}
-        ${this.deviceSettingsOpen ? this.#deviceSettings.dialog(() => void this.#equipmentFlow.open()) : nothing}
         ${this.#deviceSettings.renderZones()} ${this.#ownTime.renderStatus()} ${pageToasts(notices)}
         ${
           this.equipmentOpen

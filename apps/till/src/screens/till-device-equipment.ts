@@ -103,7 +103,7 @@ export class TillDeviceEquipment {
   });
 
   startPoll(): void {
-    this.#equipmentPoll.start();
+    this.#equipmentPoll.start(false, false);
     this.syncOrders();
   }
 

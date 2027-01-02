@@ -1,3 +1,4 @@
+import { liveReadFixture } from "../test/live-connection.js";
 import { deferred } from "../test/clock-app.js";
 import { allZones } from "../test/floor-navigation.js";
 import { zone } from "../test/party-app-fixture.js";
@@ -51,14 +52,7 @@ import {
 
 async function openEquipmentFromMore(el: TillApp) {
   const menu = await openMore(el, "phone");
-  const equipment = menu.querySelector<HTMLElement>(".equipment");
-  if (equipment) {
-    await userEvent.click(equipment);
-    return;
-  }
-  await userEvent.click(menu.querySelector<HTMLElement>(".settings")!);
-  await flush(el);
-  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-settings-equipment]")!);
+  await userEvent.click(menu.querySelector<HTMLElement>(".equipment")!);
 }
 
 async function profileButtonInMore(el: TillApp) {
@@ -1664,51 +1658,64 @@ describe("the device's equipment: scanning, the pay screens, takeovers and sign-
     expect(getDeviceEquipment).toHaveBeenCalledTimes(3);
   });
 
-  it("a profile switch re-reads the equipment and shows the choices it kept and the ones it let go", async () => {
-    const COUNTER = { id: "pr-counter", name: "Counter till" };
-    const BAR = { id: "pr-bar", name: "Bar till" };
-    const kept = equipmentOn("held", null);
-    const getDeviceEquipment = vi
-      .fn()
-      .mockResolvedValueOnce(equipmentOn("held", R1))
-      .mockResolvedValue(kept);
-    const { el } = await mountApp({
-      getTill: vi.fn().mockResolvedValue(bootOn(R1)),
-      getDeviceIdentity: vi.fn().mockResolvedValue({
-        deviceId: "till-dev",
-        name: "Till 1",
-        formFactor: "pos",
-        profileId: COUNTER.id,
-        approvedProfiles: [COUNTER, BAR],
-      }),
-      switchDeviceProfile: vi.fn().mockResolvedValue({ activeProfileId: BAR.id }),
-      getDeviceEquipment,
-    });
-    await toCounter(el, false);
-    await openProfileFromMore(el);
-    await flush(el);
-    emit(el.shadowRoot!.querySelector("till-profile-dialog")!, "profile-switch", {
-      profileId: BAR.id,
-    });
-    await flush(el);
-    await flush(el);
-    await flush(el);
-    const reads = getDeviceEquipment.mock.calls.length;
-    expect(reads).toBeGreaterThanOrEqual(2);
-    await startCounterBasket(el);
-    expect(tenderPay(el).activeReaders).toEqual([]);
+  it.each([false, true])(
+    "reads hardware once at login and once at a profile switch, showing the choices it kept (live: %s)",
+    async (connected) => {
+      const stream = liveReadFixture();
+      const COUNTER = { id: "pr-counter", name: "Counter till" };
+      const BAR = { id: "pr-bar", name: "Bar till" };
+      const kept = equipmentOn("held", null);
+      const getDeviceEquipment = vi.fn().mockResolvedValue(equipmentOn("held", R1));
+      const { el } = await mountApp({
+        ...(connected ? { readLiveEvents: stream.read } : {}),
+        getTill: vi.fn().mockResolvedValue(bootOn(R1)),
+        getDeviceIdentity: vi.fn().mockResolvedValue({
+          deviceId: "till-dev",
+          name: "Till 1",
+          formFactor: "pos",
+          profileId: COUNTER.id,
+          approvedProfiles: [COUNTER, BAR],
+        }),
+        switchDeviceProfile: vi.fn().mockResolvedValue({ activeProfileId: BAR.id }),
+        getDeviceEquipment,
+      });
+      await flush(el);
+      if (connected) {
+        stream.event("ready");
+        await flush(el);
+      }
+      getDeviceEquipment.mockClear();
+      await toCounter(el, false);
+      expect(getDeviceEquipment).toHaveBeenCalledTimes(1);
+      const next = deferred<DeviceEquipment>();
+      getDeviceEquipment.mockReturnValueOnce(next.promise);
+      await openProfileFromMore(el);
+      await flush(el);
+      emit(el.shadowRoot!.querySelector("till-profile-dialog")!, "profile-switch", {
+        profileId: BAR.id,
+      });
+      await vi.waitFor(() => expect(getDeviceEquipment).toHaveBeenCalledTimes(2));
+      expect(el.shadowRoot!.querySelector("till-profile-dialog")).not.toBeNull();
+      next.resolve(kept);
+      await flush(el);
+      await flush(el);
+      expect(el.shadowRoot!.querySelector("till-profile-dialog")).toBeNull();
+      expect(getDeviceEquipment).toHaveBeenCalledTimes(2);
+      await startCounterBasket(el);
+      expect(tenderPay(el).activeReaders).toEqual([]);
 
-    counter(el)!.backToCounter();
-    await flush(el);
-    getDeviceEquipment.mockRejectedValue(new TypeError("Failed to fetch"));
-    await openEquipmentFromMore(el);
-    await flush(el);
+      counter(el)!.backToCounter();
+      await flush(el);
+      getDeviceEquipment.mockRejectedValue(new TypeError("Failed to fetch"));
+      await openEquipmentFromMore(el);
+      await flush(el);
 
-    const shown = equipmentDialog(el)!.equipment!;
-    expect(shown).toEqual(kept);
-    expect(shown.roles.find((role) => role.role === "receipt")!.chosenId).toBe(PP.id);
-    expect(shown.roles.find((role) => role.role === "card_terminal")!.resolved).toBeNull();
-  });
+      const shown = equipmentDialog(el)!.equipment!;
+      expect(shown).toEqual(kept);
+      expect(shown.roles.find((role) => role.role === "receipt")!.chosenId).toBe(PP.id);
+      expect(shown.roles.find((role) => role.role === "card_terminal")!.resolved).toBeNull();
+    },
+  );
 });
 
 describe("switching the device's profile from More", () => {
