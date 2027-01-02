@@ -482,15 +482,99 @@ it.each([
   expect(page.red()).toBe("");
 });
 
-it("says a drawer no longer in use is unavailable, and asks for another", async () => {
+it("says under Cash to that the drawer chosen is unavailable, and asks for another", async () => {
   const page = await paying();
   await page.choose("cash");
   await page.drawer("bar");
   await page.send();
   page.box.money = { ...TIPPED, drawers: [DINING, { id: "office", name: "Office" }] };
   page.answers[0]!.reject({ code: "drawer.assignment_changed" });
-  await expect.poll(page.red).toBe("That drawer is unavailable.");
+  await expect.poll(() => page.main().loading).toBe(false);
+  expect(page.inside("wt-combobox")).toMatchObject({
+    value: "",
+    error: "That drawer is unavailable.",
+  });
+  expect(page.red()).toBe("");
+  expect(page.main().disabled).toBe(true);
+  await expect.poll(() => page.host()!.shadowRoot!.activeElement).toBe(page.inside("wt-combobox"));
+  await page.drawer("dining");
+  expect(page.inside("wt-combobox")!.error).toBe("");
+  await page.send();
+  expect(page.sent[1]![2]).toMatchObject({ drawer: "dining" });
+});
+
+it("leaves the focus where it was when the box refuses cash for another reason", async () => {
+  const page = await paying();
+  await page.choose("cash");
+  await page.drawer("bar");
+  page.main().focus();
+  await page.send();
+  page.answers[0]!.reject({ code: "bill.changed" });
+  await expect.poll(page.red).toBe(codeMessage("bill.changed"));
+  await page.settle();
+  await new Promise((done) => setTimeout(done));
+  expect(page.host()!.shadowRoot!.activeElement).not.toBe(page.inside("wt-combobox"));
+  expect(page.inside("wt-combobox")!.error).toBe("");
+});
+
+it.each([
+  ["the last one used", [BAR, DINING]],
+  ["the only one", [BAR]],
+])("does not take the drawer left when %s has gone", async (_, drawers) => {
+  localStorage.setItem(DRAWER_KEY, "bar");
+  const page = await paying({ ...TIPPED, drawers });
+  await page.choose("cash");
+  expect(page.inside("wt-combobox")!.value).toBe("bar");
+  page.box.money = { ...TIPPED, drawers: [DINING] };
+  page.el.api.liveData.invalidate([{ type: "bill_payments" }]);
   await expect.poll(() => page.inside("wt-combobox")!.value).toBe("");
+  await page.send();
+  expect(page.sent).toEqual([]);
+  expect(page.inside("wt-combobox")!.error).toBe("That drawer is unavailable.");
+});
+
+it("says above the buttons that the drawer is unavailable when none is left", async () => {
+  const page = await paying();
+  await page.choose("cash");
+  await page.drawer("bar");
+  await page.send();
+  page.box.money = { ...TIPPED, drawers: [] };
+  page.answers[0]!.reject({ code: "drawer.assignment_changed" });
+  await expect.poll(page.red).toBe("That drawer is unavailable.");
+  expect(page.inside("wt-combobox")).toBeNull();
+});
+
+it("takes no cash for the Tip chosen once it is no longer offered, until Cash is chosen", async () => {
+  localStorage.setItem(DRAWER_KEY, "bar");
+  const page = await paying();
+  await page.choose("tip");
+  page.box.money = { ...TIPPED, tipToUse: undefined };
+  page.el.api.liveData.invalidate([{ type: "bill_payments" }]);
+  await expect.poll(page.ways).toEqual([
+    ["Cash", "up to €2.00", false],
+    ["Tip", "", false],
+  ]);
+  expect(page.inside("[data-way-reason]")!.textContent).toBe("Someone else changed this bill.");
+  await page.send();
+  expect(page.sent).toEqual([]);
+  expect(page.inside("fieldset")!.getAttribute("aria-invalid")).toBe("true");
+  await page.choose("cash");
+  await page.send();
+  expect(page.sent).toEqual([
+    ["cash", "bill-1", { submissionId: ID, amount: "2.00", drawer: "bar", expectedEdit: EDIT }],
+  ]);
+});
+
+it("keeps Tip chosen, with nothing red, when the bill is read before the payment's answer", async () => {
+  const page = await paying();
+  await page.choose("tip");
+  await page.send();
+  page.box.money = PAID;
+  page.el.api.liveData.invalidate([{ type: "bill_payments" }]);
+  await expect.poll(() => page.inside("wt-dialog")!.heading).toBe("Pay €0.00 on Bill 2");
+  expect(page.ways()[1]![2]).toBe(true);
+  expect(page.inside("[data-way-reason]")).toBeNull();
+  expect(page.inside("wt-price-input")!.error).toBe("");
 });
 
 it("follows what the bill owes while nothing was typed", async () => {

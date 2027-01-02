@@ -86,7 +86,8 @@ it("spins the pressed button and greys the others until the bill is read again",
   expect(state("Reopen bill")).toEqual({ loading: true, disabled: false });
   held.forEach((read) => read());
   await reading(3);
-  await expect.poll(() => page.button("Close bill")?.loading).toBe(true);
+  await expect.poll(() => page.button("Close bill")).toBeDefined();
+  expect(state("Close bill")).toEqual({ loading: false, disabled: true });
   held[2]!();
   await expect.poll(() => state("Close bill")).toEqual({ loading: false, disabled: false });
   await page.press("Close bill");
@@ -200,6 +201,33 @@ it.each([
   await expect.poll(page.buttons).toEqual([next]);
   expect(page.line()).toBe("");
   expect(page.button("Check again")).toBeUndefined();
+  await expect.poll(() => page.root.activeElement?.textContent?.trim()).toBe(next);
+});
+
+it.each([
+  ["reopen", "bill.reopened", "Close bill"],
+  ["close", "bill.not_reopened", "Reopen bill"],
+])("says nothing when Check again finds the %s went through", async (change, code, next) => {
+  const page = await shown(OWES, { open: change === "close" });
+  const { getOrder } = page.el.api;
+  let away = true;
+  Object.assign(page.el.api, {
+    getOrder: async (id: string) => {
+      if (away) throw { code: "connection.timed_out" };
+      return getOrder(id);
+    },
+  });
+  await page.press(change === "close" ? "Close bill" : "Reopen bill");
+  page.box.open = change === "reopen";
+  page.answers[0]!.reject({ code: "connection.timed_out" });
+  await expect.poll(() => page.button("Check again")?.loading).toBe(false);
+  away = false;
+  page.button("Check again")!.focus();
+  await page.press("Check again");
+  page.answers[1]!.reject({ code });
+  await expect.poll(page.buttons).toEqual([next]);
+  await expect.poll(() => page.button(next)!.disabled).toBe(false);
+  expect(page.line()).toBe("");
   await expect.poll(() => page.root.activeElement?.textContent?.trim()).toBe(next);
 });
 

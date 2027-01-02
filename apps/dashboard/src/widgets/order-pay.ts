@@ -16,10 +16,11 @@ import { billMoneyWords, fill } from "@waitron/ui/src/i18n/bill-money-strings.js
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import { html, LitElement } from "lit";
+import { html, LitElement, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
 import type { OrderMoney } from "../api/orders-api.js";
+import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill as label, t } from "../i18n/t.js";
 import { moneyStyles } from "./order-money.js";
 import type { ReopenedPayment } from "./order-reopen.js";
@@ -28,8 +29,7 @@ interface PayDraft {
   /** Null while the amount follows what the bill owes. */
   typed: string | null;
   way: "" | "cash" | "tip";
-  /** Null until the person picks one. */
-  drawer: string | null;
+  drawer: string;
 }
 
 const sameDraft = (a: PayDraft, b: PayDraft) =>
@@ -67,12 +67,16 @@ export class OrderPay extends LitElement {
   @property({ attribute: false }) busy = false;
   @property({ attribute: false }) refusal = "";
   @property({ attribute: false }) host!: PayHost;
-  @state() private draft: PayDraft = { typed: null, way: "", drawer: null };
+  @state() private draft: PayDraft = { typed: null, way: "", drawer: "" };
   @state() private attempted = false;
   #scope?: ReturnType<typeof draftScopeFor<PayDraft>>;
+  #tipOffered = false;
 
   override connectedCallback() {
     super.connectedCallback();
+    const { drawers = [] } = this.balance;
+    const drawer = drawers.length === 1 ? drawers[0]!.id : readRefundDrawer(drawers);
+    this.draft = { ...this.draft, drawer: drawer ?? "" };
     this.#scope = draftScopeFor<PayDraft>(this, {
       id: this,
       current: () => this.draft,
@@ -89,6 +93,15 @@ export class OrderPay extends LitElement {
     super.disconnectedCallback();
   }
 
+  override willUpdate() {
+    this.#tipOffered ||= !!this.balance.tipToUse;
+  }
+
+  override updated(changed: PropertyValues<this>) {
+    if (changed.get("busy") && !this.busy && this.#read().drawerGone)
+      void this.updateComplete.then(() => this.renderRoot.querySelector("wt-combobox")?.focus());
+  }
+
   readonly #beforeClose = async (reason: LeaveReason) =>
     !this.busy &&
     (!this.#scope?.coordinator ||
@@ -103,18 +116,22 @@ export class OrderPay extends LitElement {
   #read() {
     const { outstanding, tipToUse: tip, drawers = [] } = this.balance;
     const { typed, drawer } = this.draft;
-    const way = tip ? this.draft.way : "cash";
+    const tipGone = this.#tipOffered && !tip && !this.busy;
+    const chosen = tipGone && this.draft.way === "tip" ? "" : this.draft.way;
+    const way = this.#tipOffered ? chosen : "cash";
     const requested = typedMoney(typed ?? outstanding);
     const cents = requested ? stringToCents(requested) : 0;
     const asked = cents > 0 && cents <= stringToCents(outstanding) ? requested : null;
-    const chosen = drawer ?? (drawers.length === 1 ? drawers[0]!.id : readRefundDrawer(drawers));
+    const listed = drawers.some(({ id }) => id === drawer);
     return {
       outstanding,
       drawers,
       tip,
+      tipGone,
       way,
       amount: asked && tip && way === "tip" ? refundMaximum(tip, asked) : asked,
-      drawer: drawers.find(({ id }) => id === chosen)?.id ?? "",
+      drawer: listed ? drawer : "",
+      drawerGone: way === "cash" && !!drawers.length && !!drawer && !listed,
     };
   }
 
@@ -132,6 +149,7 @@ export class OrderPay extends LitElement {
       this.renderRoot.querySelector<HTMLElement>(missing)!.focus();
       return;
     }
+    this.attempted = true;
     const payment = {
       submissionId: crypto.randomUUID(),
       amount: amount!,
@@ -145,9 +163,10 @@ export class OrderPay extends LitElement {
   }
 
   override render() {
-    const { outstanding, drawers, tip, way, amount, drawer } = this.#read();
+    const { outstanding, drawers, tip, tipGone, way, amount, drawer, drawerGone } = this.#read();
     const { typed } = this.draft;
-    const { busy, attempted } = this;
+    const { busy } = this;
+    const attempted = this.attempted && !busy;
     const locale = currentLocale();
     const words = billMoneyWords(locale);
     const money = (value: string) => formatMoney(value, locale);
@@ -176,12 +195,13 @@ export class OrderPay extends LitElement {
         most: outstanding,
         choose: () => this.#change({ way: "cash" }),
       },
-      ...(tip
+      ...(this.#tipOffered
         ? [
             {
               id: "tip",
               name: words["bill_pay.tip"],
               most: tip,
+              reason: tipGone ? codeMessage("bill.changed") : undefined,
               choose: () => this.#change({ way: "tip" }),
             },
           ]
@@ -216,6 +236,7 @@ export class OrderPay extends LitElement {
                     value: drawer,
                     busy,
                     attempted,
+                    unavailable: drawerGone,
                     drawerLabel: words["payment.cash_to"],
                     choose: (id) => this.#change({ drawer: id }),
                   })
@@ -224,7 +245,7 @@ export class OrderPay extends LitElement {
         </div>
       </div>
       ${refundFooter(
-        html`<wt-form-actions .error=${this.refusal}>
+        html`<wt-form-actions .error=${drawerGone ? "" : this.refusal}>
           <p data-left-room slot="above">
             ${stringToCents(left) > 0 ? fill(words["bill_pay.left"], { amount: money(left) }) : "\u00a0"}
           </p>

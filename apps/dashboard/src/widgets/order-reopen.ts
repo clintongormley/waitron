@@ -36,6 +36,10 @@ export const PAY = "[data-pay-bill]";
 export const nextButton = (change: BillChange) =>
   "payment" in change ? PAY : `${PAY}, ${BILL_CHANGE}`;
 
+/** Whether the bill as read now stands as Reopen bill or Close bill asked, by whoever's press. */
+export const standsAs = (request: BillChange, reopened: boolean) =>
+  !("payment" in request) && reopened === (request.change === "reopen");
+
 /** Whether the bill as read now answers a request that got no answer. */
 export const answered = (request: Retry | BillChange, balance: OrderMoney, reopened: boolean) =>
   "change" in request
@@ -48,8 +52,8 @@ export const takesPayment = (balance: OrderMoney, reopened: boolean) =>
 
 type Sending = Settlement | BillChange | null;
 
-const isSending = (sending: Sending, id: string, part: "payment" | "expectedRevision") =>
-  !!sending && part in sending && sending.id === id;
+const isSending = (sending: Sending, id: string, ...changes: BillChange["change"][]) =>
+  !!sending && "change" in sending && sending.id === id && changes.includes(sending.change);
 
 export function payButton(
   id: string,
@@ -59,7 +63,7 @@ export function payButton(
   press: () => void,
 ) {
   if (!takesPayment(balance, reopened)) return nothing;
-  const loading = isSending(sending, id, "payment");
+  const loading = isSending(sending, id, "cash", "tip");
   return html`<wt-button
     data-pay-bill
     variant="secondary"
@@ -83,7 +87,7 @@ export function billChangeButton(
   if (reopened ? balance.payments.some((p) => p.state === "pending") : !balance.mayReopen)
     return nothing;
   const change = reopened ? "close" : "reopen";
-  const loading = isSending(sending, id, "expectedRevision");
+  const loading = isSending(sending, id, change);
   return html`<wt-button
     data-bill-change
     variant="secondary"

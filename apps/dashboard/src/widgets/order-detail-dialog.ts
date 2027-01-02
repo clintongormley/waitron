@@ -218,7 +218,10 @@ export class OrderDetailDialog extends LitElement {
   );
 
   override willUpdate(changed: PropertyValues<this>): void {
-    if (this.paying && !this.settling && !this.#mayPay()) this.#closePay();
+    const { balance } = this;
+    const payable =
+      balance && this.#settles(balance) && orderReopen.takesPayment(balance, this.#reopened);
+    if (this.paying && !this.settling && !payable) this.#closePay();
     if (!changed.has("orderId")) return;
     this.#clearMoney();
     this.detail = null;
@@ -258,18 +261,19 @@ export class OrderDetailDialog extends LitElement {
       shown,
       this.renderRoot.querySelector("dashboard-order-pay") ?? undefined,
     );
+    const refused = typeof outcome === "object";
     if (outcome === "unanswered") this.#unanswered.set(id, request);
-    else if (outcome !== "stopped") this.#unanswered.delete(id);
     this.api.liveData.invalidate([{ type: "working_orders" }]);
-    if (shown() && typeof outcome === "object") this.refusal = outcome.refusal;
-    if (outcome === "done") {
-      await this.#queries.settled("getOrder");
-      await this.#queries.settled("getOrderMoney");
+    if (refused || outcome === "done") {
+      this.#unanswered.delete(id);
+      for (const read of ["getOrder", "getOrderMoney"] as const) await this.#queries.settled(read);
     }
+    const done = refused ? orderReopen.standsAs(request, this.#reopened) : outcome === "done";
+    if (shown() && refused && !done) this.refusal = outcome.refusal;
     this.settling = null;
     const button = orderReopen.nextButton(request);
-    const focused = this.shadowRoot?.activeElement?.matches(button);
-    if (shown() && (outcome === "done" || focused)) this.#closePay(button);
+    if (shown() && (done || this.shadowRoot?.activeElement?.matches(button)))
+      this.#closePay(button);
   }
 
   #closePay(next = orderReopen.PAY) {
@@ -589,10 +593,6 @@ export class OrderDetailDialog extends LitElement {
   #settles(balance: OrderMoney) {
     const open = this.permissionContinuation && !this.changedBalance && !this.unanswered;
     return !!open && !balance.unansweredCopy && !orderMoney.pendingRefund(balance);
-  }
-
-  #mayPay({ balance } = this) {
-    return !!balance && this.#settles(balance) && orderReopen.takesPayment(balance, this.#reopened);
   }
 
   #settlement(balance: OrderMoney) {
