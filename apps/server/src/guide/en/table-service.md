@@ -2534,7 +2534,7 @@ something still to pay. **Choose dishes** starts with nothing ticked. Check the 
 **Continue** together.
 
 With **Ask first**, guests press **Leave a tip?** above **Pay** on their phone to see the suggested tips.
-With **Straight away**, the tips are already there. Guests who choose nothing pay no tip.
+With **Straight away**, the tips are already there.
 
 To share what’s left equally, a guest presses **Split equally** on their phone and chooses how many
 people and what tip to leave. Anyone at the table who then presses **Split equally** sees their

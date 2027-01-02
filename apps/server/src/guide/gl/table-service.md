@@ -2722,7 +2722,7 @@ Con **Escoller pratos** comeza sen ningún prato marcado. Comproba co cliente
 o importe de **Continuar**.
 
 Con **Pregunta antes**, o cliente preme **Queres deixar propina?** enriba de **Pagar** no móbil
-para ver as propinas suxeridas. Con **Directamente**, xa están á vista. Se non escolle ningunha, paga sen propina.
+para ver as propinas suxeridas. Con **Directamente**, xa están á vista.
 
 Para repartir a partes iguais o que queda, un cliente preme **Divide en partes iguais** no seu móbil
 e escolle cantas persoas son e que propina deixar. Quen prema despois **Divide en partes iguais** na

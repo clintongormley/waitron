@@ -2644,7 +2644,7 @@ marca los platos pedidos desde ese móvil y solo aparece si queda alguno por pag
 Con **Elegir platos** empieza sin ninguno marcado. Comprueba con el cliente el importe de **Continuar**.
 
 Con **Preguntar antes**, el cliente pulsa **¿Quieres dejar propina?** encima de **Pagar** en el móvil
-para ver las propinas sugeridas. Con **Directamente**, ya están a la vista. Si no elige ninguna, paga sin propina.
+para ver las propinas sugeridas. Con **Directamente**, ya están a la vista.
 
 Para repartir a partes iguales lo que queda, un cliente pulsa **Dividir a partes iguales** en su
 móvil y elige cuántas personas son y qué propina dejar. Quien pulse después

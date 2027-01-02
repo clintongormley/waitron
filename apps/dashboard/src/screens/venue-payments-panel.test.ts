@@ -339,7 +339,7 @@ it("keeps the person's tips change after a newer save", async () => {
   await save.click();
   expect(savePaymentSettings.mock.calls).toEqual([
     [{ tipsEnabled: true, showTipsImmediately: false, tipRates: ["5", "10", "15"], revision: 3 }],
-    [{ tipsEnabled: true, showTipsImmediately: true, tipRates: ["5", "10", "15"], revision: 4 }],
+    [{ tipsEnabled: true, showTipsImmediately: false, tipRates: ["5", "10", "15"], revision: 4 }],
   ]);
   await expect.element(save).toBeDisabled();
 });

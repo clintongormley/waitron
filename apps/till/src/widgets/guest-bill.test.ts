@@ -643,6 +643,10 @@ describe("till-guest-bill's tip", () => {
   it("keeps the one Done button when no tip can be offered", async () => {
     const el = await mount(view(), false);
     expect(foot(el)).toEqual([{ text: "Done", variant: "primary", disabled: false }]);
+    el.showTipsImmediately = true;
+    await el.updateComplete;
+    expect(tiles(el)).toEqual([]);
+    expect(foot(el)).toEqual([{ text: "Done", variant: "primary", disabled: false }]);
   });
 
   it("offers no tip on a failed read, only the one Done button beside the failure", async () => {

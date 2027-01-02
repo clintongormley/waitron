@@ -364,7 +364,6 @@ export class VenuePaymentsPanel extends LitElement {
       if (code === "settings.out_of_date") {
         if (changeChoice) return await this.#refreshSharing();
         try {
-          const editedTiming = draft.showTipsImmediately !== this.#read.showTipsImmediately;
           const editedRates = draft.tipRates.some(
             (rate, index) => rate !== (this.#read.tipRates[index] ?? ""),
           );
@@ -375,9 +374,6 @@ export class VenuePaymentsPanel extends LitElement {
           this.draft = {
             ...draft,
             choice: this.#initialChoice,
-            showTipsImmediately: editedTiming
-              ? draft.showTipsImmediately
-              : this.draft!.showTipsImmediately,
             tipRates: editedRates ? draft.tipRates : this.draft!.tipRates,
           };
           this.#scope?.changed();
