@@ -84,7 +84,6 @@ export { refreshHeldAlert, recordOnlineIssue, saveLateCharge } from "./held-aler
 export type { HeldAlertSink } from "./held-alert.js";
 export {
   appendReaderToProfiles,
-  isKnownReader,
   clearUnlistedReaderChoice,
   readerChoiceClearedOnProfile,
   readProfileReaderList,
