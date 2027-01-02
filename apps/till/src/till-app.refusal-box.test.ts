@@ -1032,8 +1032,8 @@ describe("A1976 a refusal around an open window", () => {
     ...el.shadowRoot!.querySelectorAll<HTMLElement>("p.error, .error > .form-message"),
   ];
 
-  async function settings(el: TillApp, open: boolean): Promise<void> {
-    Object.assign(el, { deviceSettingsOpen: open });
+  async function hardwareWindow(el: TillApp, open: boolean): Promise<void> {
+    Object.assign(el, { equipmentOpen: open });
     await flush(el);
     await expect.poll(modalOpen).toBe(open);
     await flush(el);
@@ -1053,7 +1053,7 @@ describe("A1976 a refusal around an open window", () => {
       const places = () => [order, pay].map((each) => each.getBoundingClientRect().toJSON());
       const at = places();
 
-      await settings(el, true);
+      await hardwareWindow(el, true);
       expect(lines(el).map(words)).toEqual(before);
       expect(bands(el)).toEqual([]);
       const focus = deepActiveElement();
@@ -1065,7 +1065,7 @@ describe("A1976 a refusal around an open window", () => {
       expect(el.shadowRoot!.querySelector("[data-refusal-stack]")).toBeNull();
       expect(places()).toEqual(at);
 
-      await settings(el, false);
+      await hardwareWindow(el, false);
       expect(bands(el)).toEqual([]);
       expect(lines(el).map(words)).toEqual([t("held.stale"), t("bill_pay.unsent")]);
       await expectIn(el, foot);
@@ -1079,34 +1079,34 @@ describe("A1976 a refusal around an open window", () => {
     Object.assign(el.api, { endMeal: vi.fn().mockRejectedValue({ code: "server.internal" }) });
     emit(order, "end-meal", { workingOrderId: "wo-4" });
     await expect.poll(() => lines(el).map(words)).toEqual([t("meal_end.unconfirmed")]);
-    await settings(el, true);
+    await hardwareWindow(el, true);
     await refuse(el, "held.stale");
     order.draftStore!.setLineExtras(0, { note: "no nuts" });
-    await settings(el, false);
+    await hardwareWindow(el, false);
     await expect.poll(() => lines(el).map(words)).toEqual([t("held.stale")]);
   });
 
   it("the same refusal raised again while the window is open appears on return", async () => {
     const { el } = await atOrder(WIDE);
     await refuse(el, "held.stale");
-    await settings(el, true);
+    await hardwareWindow(el, true);
     Object.assign(el, { errorKey: undefined });
     await flush(el);
     await refuse(el, "held.stale");
     expect(modalOpen()).toBe(true);
     expect(lines(el).map(words)).toEqual([t("held.stale")]);
     expect(bands(el)).toEqual([]);
-    await settings(el, false);
+    await hardwareWindow(el, false);
     expect(lines(el).map(words)).toEqual([t("held.stale")]);
   });
 
   it("a floor refusal waits for the window to close", async () => {
     const { el } = await mountApp({ getTill: vi.fn().mockResolvedValue(till) });
     await toFloor(el);
-    await settings(el, true);
+    await hardwareWindow(el, true);
     await refuse(el, "held.stale");
     expect(box(el)).toBeNull();
-    await settings(el, false);
+    await hardwareWindow(el, false);
     expect(words(box(el))).toBe(t("held.stale"));
   });
 });

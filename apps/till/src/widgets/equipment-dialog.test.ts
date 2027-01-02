@@ -478,6 +478,21 @@ describe("till-equipment-dialog", () => {
     expect(seen).toEqual([]);
   });
 
+  it("drops only the removed reader on refresh and saves the remaining printer", async () => {
+    const el = await mountDialog();
+    const seen = changes(el);
+    await chooseOption(combobox(el, "receiptPrinterId")!, "P2");
+    await chooseOption(combobox(el, "cardReaderId")!, "R2");
+    el.equipment = equipment({ card_terminal: onDefault("card_terminal", R1, [R1]) });
+    await el.updateComplete;
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    el.answered(seen[0]!, equipment({ receipt: onItem("receipt", P2, [P1, P2]) }));
+    await vi.waitFor(() => expect(!el.open || seen.length > 1).toBe(true));
+    expect(seen).toEqual([
+      { role: "receipt", selection: { id: "P2" }, via: "list", takeOver: false },
+    ]);
+  });
+
   it("keeps a printer pick pending across a refresh and sends it only on Save", async () => {
     const el = await mountDialog();
     const seen = changes(el);

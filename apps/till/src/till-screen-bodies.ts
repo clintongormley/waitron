@@ -449,7 +449,6 @@ export class TillScreenBodies {
   }
   activeTabBody(openingScreen?: BuiltInScreen): TemplateResult | typeof nothing {
     const tab = this.options.activeTab();
-    const handheld = this.options.handheld();
     if (this.options.signInReadView !== undefined) {
       if (openingScreen === undefined)
         return firstFloorRead(
@@ -467,7 +466,7 @@ export class TillScreenBodies {
     }
     if (tab !== undefined && !this.options.deviceSettings().handheldWithoutZones())
       return this.#tabBody(tab);
-    return this.options.deviceSettings().emptyZoneView(handheld);
+    return this.options.deviceSettings().emptyZoneView();
   }
 
   drillBody(message: unknown): TemplateResult | typeof nothing {

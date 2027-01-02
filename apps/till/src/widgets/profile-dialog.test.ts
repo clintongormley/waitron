@@ -74,6 +74,18 @@ function switches(el: TillProfileDialog): string[] {
 }
 
 describe("till-profile-dialog", () => {
+  it("keeps a renamed profile but drops a removed pick on refresh", async () => {
+    const el = await mountDialog();
+    await chooseOption(picker(el), BAR.id);
+    el.profiles = [COUNTER, { ...BAR, name: "Terrace" }];
+    await el.updateComplete;
+    expect(picker(el).value).toBe(BAR.id);
+    el.profiles = [COUNTER];
+    await el.updateComplete;
+    expect(picker(el).value).toBe(COUNTER.id);
+    expect(button(el, "profile-switch").disabled).toBe(true);
+  });
+
   it("offers the approved profiles with the active one chosen, and reports the one switched to", async () => {
     const el = await mountDialog();
     const seen = switches(el);

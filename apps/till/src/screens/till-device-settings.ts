@@ -1,6 +1,6 @@
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import * as tillStorage from "../state/local-storage.js";
-import type { LeaveController, WtDialog } from "@waitron/ui";
+import type { LeaveController } from "@waitron/ui";
 import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { DeviceZoneSelection, DeviceZoneSelectionInput } from "@waitron/venue-service";
@@ -18,12 +18,10 @@ import { lostNothing } from "../state/refusal-errors.js";
 import type { DeviceZonesRefusal } from "../widgets/device-zones-dialog.js";
 import { PAGE_NOTICE, pendingZonesNotice } from "../widgets/page-notices.js";
 import type { ProfileNotice } from "../widgets/profile-dialog.js";
-import { trackDialog } from "../widgets/track-dialog.js";
-import "@waitron/ui/src/components/wt-form-actions.js";
 
 function zoneRetryButton(retry: () => void): TemplateResult {
   return html`<wt-button data-reload-empty-zones variant="secondary" @click=${retry}
-    >${t("find_page.retry")}</wt-button
+    >${t("server.try_again")}</wt-button
   >`;
 }
 
@@ -33,11 +31,7 @@ export function zoneReadNotice(message: string, retry: (() => void) | undefined,
   </div>`;
 }
 
-export function emptyZones(
-  readFailed: boolean,
-  retry: () => void,
-  openSettings?: () => void,
-): TemplateResult {
+export function emptyZones(readFailed: boolean, retry: () => void): TemplateResult {
   return html`<section data-device-zones-empty>
     ${
       readFailed
@@ -49,57 +43,8 @@ export function emptyZones(
           )
         : emptyReadMessage(codeMessage("device_profile.no_service_zone"))
     }
-    <div class="zone-recovery-actions">
-      ${
-        openSettings === undefined
-          ? nothing
-          : html`<wt-button data-open-device-settings variant="secondary" @click=${openSettings}
-              >${t("device_zones.settings")}</wt-button
-            >`
-      }
-      ${readFailed ? nothing : zoneRetryButton(retry)}
-    </div>
+    ${readFailed ? nothing : html`<div class="zone-recovery-actions">${zoneRetryButton(retry)}</div>`}
   </section>`;
-}
-
-function deviceSettingsDialog(
-  close: () => void,
-  openEquipment: () => void,
-  openZones: () => void,
-): TemplateResult {
-  return html`<wt-dialog
-    ${trackDialog()}
-    .open=${true}
-    .heading=${t("device_zones.settings")}
-    dismiss-on-backdrop
-    @wt-close=${close}
-  >
-    <div class="device-settings-options">
-      <wt-button
-        data-settings-equipment
-        variant="secondary"
-        @click=${() => {
-          close();
-          openEquipment();
-        }}
-        >${t("equipment.open")}</wt-button
-      >
-      <wt-button data-settings-zones variant="secondary" @click=${() => openZones()}
-        >${t("device_zones.title")}</wt-button
-      >
-    </div>
-    <wt-form-actions slot="footer">
-      <wt-button
-        slot="cancel"
-        variant="secondary"
-        @click=${(event: Event) =>
-          void (event.currentTarget as HTMLElement)
-            .closest<WtDialog>("wt-dialog")!
-            .requestClose("cancel")}
-        >${t("equipment.close")}</wt-button
-      >
-    </wt-form-actions>
-  </wt-dialog>`;
 }
 
 type ZoneSetup = { till: TillInfo; asked: number };
@@ -120,7 +65,6 @@ interface DeviceSettingsCallbacks {
   hasDrill(): boolean;
   noBoxSpeaks(): boolean;
   refreshContext(): Promise<void>;
-  openSettings(): void;
   queueProfileSetup(till: TillInfo, asked: number): void;
   applySelection(selection: DeviceZoneSelection, setup: ZoneSetup | undefined): void;
   retrySignIn(): Promise<void>;
@@ -130,7 +74,6 @@ interface DeviceSettingsCallbacks {
   deviceId(): string | undefined;
   operatorName(): string;
   operatorSession(): number;
-  closeSettings(): void;
   zoneSelection(): DeviceZoneSelection | null;
   requestsOut(): boolean;
   showZoneNotice(message: string): void;
@@ -146,12 +89,6 @@ interface DeviceSettingsCallbacks {
 }
 
 export class DeviceSettings {
-  dialog(openEquipment: () => void) {
-    return deviceSettingsDialog(this.callbacks.closeSettings, openEquipment, () =>
-      this.openZones(),
-    );
-  }
-
   #orderKey() {
     return `waitron.orderStart.${JSON.stringify([this.callbacks.origin(), this.callbacks.deviceId()])}`;
   }
@@ -459,14 +396,10 @@ export class DeviceSettings {
     });
   };
 
-  emptyZoneView(handheld: boolean) {
+  emptyZoneView() {
     const readFailed = this.callbacks.zoneSelection() === null && this.callbacks.zonesUnread();
     if (readFailed && this.callbacks.noBoxSpeaks()) return nothing;
-    return emptyZones(
-      readFailed,
-      () => this.#retryDeviceZones(),
-      handheld ? undefined : this.callbacks.openSettings,
-    );
+    return emptyZones(readFailed, () => this.#retryDeviceZones());
   }
 
   #deviceZonesRetry = 0;
@@ -539,7 +472,6 @@ export class DeviceSettings {
   openZones(): void {
     if (!this.host.isConnected || this.callbacks.operatorName() === "" || !this.choosesZones())
       return;
-    this.callbacks.closeSettings();
     if (this.#deviceZonesOpen) return;
     this.#deviceZonesOpening++;
     this.#deviceZonesEditing = this.callbacks.zoneSelection();
@@ -664,15 +596,12 @@ export class DeviceSettings {
       : nothing;
   }
 
-  /** Reads the device again first, so the dialog offers the approvals as they stand now. */
   async openProfile(): Promise<void> {
-    const session = this.#operatorSession;
-    await this.callbacks.readIdentity();
-    if (session !== this.#operatorSession) return;
     this.#profileNotice = null;
     this.#profileBusy = false;
     this.#profileOpen = true;
     this.host.requestUpdate();
+    await this.callbacks.readIdentity();
   }
 
   async #onProfileSwitch(event: CustomEvent<{ profileId: string }>): Promise<void> {

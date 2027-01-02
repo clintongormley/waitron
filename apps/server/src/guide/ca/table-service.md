@@ -2126,6 +2126,8 @@ Obre **Més**, després **Aquest dispositiu** i **Equipament**. A cada llista di
 vols fer servir en aquest dispositiu, o **Hereta** per seguir l’opció del perfil. Tria **Desa** per
 aplicar les opcions que has triat a les llistes.
 
+Si la teva selecció desapareix quan s’actualitza **Equipament** o **Perfil**, torna a triar.
+
 Si el lector de targetes o la impressora portàtil del perfil diu **Disponible per triar**, selecciona **Hereta** al dispositiu que vulguis fer servir i tria **Desa**. Si el té un altre dispositiu, **Equipament** indica quin. Pots triar un lector en ús quan acabi el pagament.
 
 Si apareix **Escaneja** per a una impressora de tiquets, una impressora de justificants de pagament o un lector de targetes, fes servir el seu
@@ -2222,9 +2224,6 @@ i toca **Desa** després d’editar-lo. La comanda continua oberta.
 A la llista, toca el nom del taulell al peu per triar un altre taulell, una zona de taules o
 **Totes les zones**.
 Després d’obrir una taula, consulta [Torna a les taules amb plats pendents d’enviar](table-service.md#unsent-tables).
-
-En una caixa, si obres **Configuració** mentre prens una comanda, toca fora de la finestra per tornar
-a la comanda.
 
 La tria és pròpia d’aquest dispositiu i del perfil amb què hi has iniciat la sessió. Un altre dispositiu amb el mateix
 perfil conserva la seva tria i, quan canvies de perfil, recuperes la tria del perfil nou. Si un encarregat

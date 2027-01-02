@@ -103,7 +103,7 @@ export class TillDeviceEquipment {
   });
 
   startPoll(): void {
-    this.#equipmentPoll.start();
+    this.#equipmentPoll.start(false, false);
     this.syncOrders();
   }
 
@@ -324,16 +324,12 @@ export class TillDeviceEquipment {
       context,
     );
   }
-  /** Reads the equipment again first, so a profile list changed since boot is offered; a failed
-   * read opens on the equipment last known. */
   async open(): Promise<void> {
     if (this.callbacks.operatorName() === "") return;
-    const session = this.callbacks.operatorSession();
     this.#equipmentOpenings++;
-    await this.readEquipment();
-    if (session !== this.callbacks.operatorSession()) return;
     this.callbacks.setEquipmentError(null);
     this.callbacks.setEquipmentOpen(true);
+    await this.readEquipment();
   }
   /** Notices can apply even when a later choice has overtaken the equipment answer. */
   async #readDeviceEquipment(signal?: AbortSignal): Promise<DeviceEquipmentRead> {

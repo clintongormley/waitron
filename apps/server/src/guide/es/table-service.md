@@ -2204,6 +2204,8 @@ Abre **Más**, **Este dispositivo** y **Hardware**. En cada lista disponible,
 elige el hardware que quieres usar en este dispositivo, o **Heredar** para seguir la elección de su
 perfil. Pulsa **Guardar** para aplicar lo que has elegido en las listas.
 
+Si tu selección desaparece al actualizarse **Hardware** o **Perfil**, vuelve a elegir.
+
 Si el lector o la impresora portátil del perfil indica **Disponible para elegir**, selecciona **Heredar** en el dispositivo que quieras usar y pulsa **Guardar**. Si otro dispositivo lo tiene, en **Hardware** verás cuál es. Puedes elegir un lector ocupado cuando termine el pago.
 
 Cuando aparezca **Escanear** para una impresora de tickets, una impresora de justificantes de pago
@@ -2308,9 +2310,6 @@ En la lista, toca el nombre del mostrador abajo para elegir otro
 mostrador, una zona de mesas o **Todas las zonas**.
 Tras abrir una mesa, mira
 [Volver a tus mesas con platos sin enviar](table-service.md#unsent-tables).
-
-En la caja, si abres **Ajustes** mientras tomas un pedido, toca fuera de la ventana para volver
-al pedido.
 
 La elección es de este dispositivo y del perfil con el que ha entrado, así que otro dispositivo con
 el mismo perfil conserva la suya, y al cambiar de perfil vuelve la elección de ese perfil. Si un
