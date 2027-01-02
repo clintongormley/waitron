@@ -68,7 +68,12 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   failure and the number of tries in small text under it, given once: "Waitron couldn't connect to
   Bar Bluetooth. Tried 6 times." On every other printout, when that line already gives the reason,
   the reason is not repeated under it; a different reason ("No print agent currently sees this
-  printer.") keeps its own line, and so does the reason on a job never tried. The window that View
+  printer.") keeps its own line, and so does the reason on a job never tried. An office printout that
+  failed says "Failed" at both widths, with its reason as a sentence in the same small grey text: "The
+  printer refused it." When no result arrives, an office invoice says "May have printed" and an office
+  test page says "Failed", both with "No result was reported in time." A failed test page stays
+  "Failed" even if a report arrives later. All of these show "—" under Failed attempts. A receipt that
+  could not be sent gives the reason as its status on a wide screen and says "Failed" on a phone. The window that View
   printout opens gives a failure and a reason for waiting that read the same once, and two
   different reasons a line each, the failure first (lane P's reads, 28 Dec 2026, A2557, #7605; not
   an owner decision). When a printer of any kind (network, USB or Bluetooth) stops
@@ -103,6 +108,10 @@ there; the list at the top of its Patterns says which file holds which. Who deci
 - **Owner decision:** 4 Dec 2026, frame `m1` (`2026-12-04-a1851-devices-and-pairing-design.md`); 11 Dec 2026 ([receipts](../developers/design-decisions.md#list-rows)).
 - **Printers and Devices on a phone:** a printer's status word and dot sit at the end of its row;
   what it prints, the reason for a printer problem or an office test page's result sit under the name.
+  An office test page's line is small, grey and level with the name at both widths: "Test page
+  waiting", "Printing test page", "Test page waiting at the printer: out of paper", "Test page
+  printed", or "Test page failed." followed by the reason as a sentence, "The printer refused it." It
+  never says the page was not printed, because after silence nobody knows.
   The Printers page keeps its own lighter green and amber dots (`--wt-color-success-printer-dot`,
   `--wt-color-warning-printer-dot`), on the phone row and in the wide table alike. Devices shows Last
   seen as Now, a time today, Yesterday or the date, at both widths, in grey on the phone row; a
