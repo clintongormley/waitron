@@ -628,7 +628,7 @@ export class VenuePaymentsPanel extends LitElement {
                 >
                 <wt-button
                   variant=${action.variant}
-                  ?disabled=${action.unchanged || this.saving || (this.#feedback.attempted && this.#invalidChoice(editor.choice))}
+                  ?disabled=${action.unchanged || (this.#feedback.attempted && this.#invalidChoice(editor.choice))}
                   ?loading=${this.saving}
                   @click=${() => void this.#saveDepartment()}
                   >${t("action.save")}</wt-button

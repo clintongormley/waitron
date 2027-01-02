@@ -83,6 +83,7 @@ it.each(["light", "dark"] as const)("department tip choices in %s", async (theme
           tipRates: [],
           revision: 1,
         }),
+        saveTipSharing: () => new Promise(() => {}),
         tipSharing: async () => ({
           today: "2026-12-26",
           people: [{ id: "p", displayName: "Ana" }],
@@ -100,4 +101,12 @@ it.each(["light", "dark"] as const)("department tip choices in %s", async (theme
   await expect.element(page.getByRole("combobox")).toHaveAttribute("aria-invalid", "true");
   await expect.element(save).toBeDisabled();
   await expectNoA11yViolations(host);
+  await page.getByRole("combobox").click();
+  await page.getByRole("option", { name: "Ana" }).click();
+  await expect.element(save).toBeEnabled();
+  const button = save.element() as HTMLButtonElement;
+  button.focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(save).toHaveAttribute("aria-busy", "true");
+  expect(button.matches(":focus")).toBe(true);
 });
