@@ -26,6 +26,7 @@ import {
   formMessageStyles,
   baseStyles,
   buttonRowStyles,
+  fitButtonRow,
   ChangeObserver,
   pageTitleStyles,
   TickingClock,
@@ -90,10 +91,6 @@ export class DiagnosticsScreen extends LitElement {
         align-items: center;
         flex-wrap: wrap;
         margin-bottom: var(--wt-space-4);
-      }
-      .log-actions {
-        display: flex;
-        gap: var(--wt-space-2);
       }
       .verbosity {
         color: var(--wt-color-text-muted);
@@ -786,29 +783,27 @@ export class DiagnosticsScreen extends LitElement {
       <h1 class="title">${t("diagnostics.title")}</h1>
       ${this.errorKey ? formMessage(codeMessage(this.errorKey)) : nothing}
       <div class="controls">
-        <div class="button-row">
-          <div class="log-actions">
-            <wt-button
-              variant="secondary"
-              data-test="toggle-pause"
-              @click=${() => (this.paused = !this.paused)}
-            >
-              ${t(this.paused ? "diagnostics.action.resume" : "diagnostics.action.pause")}
-            </wt-button>
-            <wt-button
-              variant="ghost"
-              data-test="clear"
-              @click=${() => (this.recent = this.recent && { ...this.recent, lines: [], oldestScannedAt: null })}
-            >
-              ${t("diagnostics.action.clear")}
-            </wt-button>
-          </div>
+        <div class="button-row tools" ${fitButtonRow()}>
           <wt-button
             variant="primary"
             data-test="raise-verbosity"
             @click=${() => void this.#raise()}
           >
             ${t("diagnostics.verbosity.raise")}
+          </wt-button>
+          <wt-button
+            variant="secondary"
+            data-test="toggle-pause"
+            @click=${() => (this.paused = !this.paused)}
+          >
+            ${t(this.paused ? "diagnostics.action.resume" : "diagnostics.action.pause")}
+          </wt-button>
+          <wt-button
+            variant="ghost"
+            data-test="clear"
+            @click=${() => (this.recent = this.recent && { ...this.recent, lines: [], oldestScannedAt: null })}
+          >
+            ${t("diagnostics.action.clear")}
           </wt-button>
         </div>
         ${this.#renderVerbosity()}

@@ -167,7 +167,7 @@ describe("email-screen", () => {
     ] as const)("does not mention Cloud when %s", async (_state, mode, settings) => {
       const page = await mountWith(mode, settings);
       expect(page.text).not.toContain("Cloud");
-      expect(page.buttons).toEqual(settings.settings ? ["remove", "change"] : ["change"]);
+      expect(page.buttons).toEqual(settings.settings ? ["change", "remove"] : ["change"]);
     });
   });
   it("shows managers the delivery mode without captured headers, snippets, links or a misleading empty inbox", async () => {

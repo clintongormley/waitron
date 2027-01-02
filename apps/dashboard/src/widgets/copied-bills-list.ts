@@ -6,6 +6,7 @@ import { formatVenueZone, isUnreachableReadError } from "@waitron/dashboard-kit"
 import {
   baseStyles,
   buttonRowStyles,
+  fitButtonRow,
   formMessage,
   formMessageStyles,
   saveFile,
@@ -291,7 +292,7 @@ export class CopiedBillsList extends LitElement {
         ${this.timeZone ? fill("handover_intervals.zone", { zone: formatVenueZone(this.timeZone) }) : ""}
       </p>
       ${this.downloadError === null ? nothing : formMessage(codeMessage(this.downloadError))}
-      <div class="button-row">
+      <div class="button-row tools" ${fitButtonRow()}>
         <wt-button .disabled=${this.loading} @click=${() => void this.#load()}
           >${t("copied_bills.refresh")}</wt-button
         >${

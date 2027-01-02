@@ -363,7 +363,7 @@ it("keeps Remove mail server secondary at rest and turns it red only on hover", 
   const { el } = await mount();
   await vi.waitFor(() => expect(q(el, "[data-test=remove]")).not.toBeNull());
   const trigger = q(el, "[data-test=remove]") as HTMLElement & { variant: string };
-  expect(trigger.nextElementSibling).toBe(q(el, "[data-test=change]"));
+  expect(trigger.previousElementSibling).toBe(q(el, "[data-test=change]"));
   expect(trigger.variant).toBe("secondary");
   const inner = trigger.shadowRoot!.querySelector("button")!;
   const red = dangerColour(trigger.shadowRoot!);

@@ -9,7 +9,7 @@ import {
 import { LitElement, css, html, nothing, type TemplateResult, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
-import { baseStyles, buttonRowStyles } from "@waitron/ui";
+import { baseStyles, buttonRowStyles, fitButtonRow } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
 import "../widgets/email-settings-form.js";
@@ -235,7 +235,16 @@ export class EmailSettingsPanel extends LitElement {
               ></dashboard-email-settings-form>`,
             )
           : view?.editable
-            ? html`<div class="button-row">
+            ? html`<div class="button-row tools" ${fitButtonRow()}>
+                <wt-button
+                  data-test="change"
+                  variant="secondary"
+                  @click=${() => {
+                    if (this.isConnected && this.view?.editable)
+                      this.editor = { settings: this.view.settings };
+                  }}
+                  >${t(view.settings ? "email.settings.change" : "email.settings.set_up")}</wt-button
+                >
                 ${
                   view.settings
                     ? html`<wt-button
@@ -259,15 +268,6 @@ export class EmailSettingsPanel extends LitElement {
                       >`
                     : nothing
                 }
-                <wt-button
-                  data-test="change"
-                  variant="secondary"
-                  @click=${() => {
-                    if (this.isConnected && this.view?.editable)
-                      this.editor = { settings: this.view.settings };
-                  }}
-                  >${t(view.settings ? "email.settings.change" : "email.settings.set_up")}</wt-button
-                >
               </div>`
             : nothing
       }
