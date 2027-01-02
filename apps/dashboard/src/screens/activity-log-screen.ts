@@ -303,10 +303,6 @@ export class ActivityLogScreen extends LitElement {
         }}
         .rowClickLabel=${(row: ActivityRow) => t("nav.setting_open") + ": " + row.sentence}
         noMatchesMessage=${tableNoMatches()}
-        filtersLabel=${t("table.filters")}
-        filtersClearAllLabel=${t("table.filters_clear_all")}
-        filtersCloseLabel=${t("table.filters_close")}
-        filteredColumnLabel=${t("table.filtered_column")}
         .externalFilterTags=${panel.tags}
         @wt-filters-clear=${() => this.#change({ who: null, group: null })}
         aria-label=${t("nav.activity_log")}

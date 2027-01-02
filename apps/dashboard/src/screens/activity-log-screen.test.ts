@@ -261,6 +261,7 @@ it("lets staff search the kinds of activity in Filters", async () => {
   const root = el.shadowRoot!;
   const table = root.querySelector("wt-data-table")!.shadowRoot!;
   await vi.waitFor(() => expect(table.querySelector(".filters-trigger")).toBeTruthy());
+  expect(table.querySelector(".filters-trigger")!.getAttribute("aria-label")).toBe("Filters");
   table.querySelector<HTMLElement>(".filters-trigger")!.click();
   const group = root.querySelector('[name="group"]')!.shadowRoot!;
   group.querySelector<HTMLElement>(".trigger")!.click();
