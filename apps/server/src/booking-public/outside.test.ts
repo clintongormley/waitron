@@ -28,8 +28,8 @@ let r: Restaurant;
 beforeAll(async () => {
   r = await bookingRestaurant(suite.db, { inside: [4, 4], terrace: [4] });
   await r.save({ address: "room" });
-  await r.paint(today);
-  await r.paint(tomorrow);
+  await r.paint(today, inside());
+  await r.paint(tomorrow, inside());
 });
 beforeEach(async () => {
   await suite.db.delete(bookingTables);
