@@ -10,7 +10,13 @@ import {
   tableNoMatches,
 } from "@waitron/dashboard-kit";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
-import { addDay, formatDateRange, formatDayLength, numberFormat } from "@waitron/shared";
+import {
+  addDay,
+  compareLabels,
+  formatDateRange,
+  formatDayLength,
+  numberFormat,
+} from "@waitron/shared";
 import {
   type DataTableColumn,
   type SumLine,
@@ -262,7 +268,7 @@ export class RotaYear extends LitElement {
   }
   private people({ people: rows, today }: StaffingYear) {
     if (!rows.length) return nothing;
-    const people = [...rows].sort((a, b) => a.name.localeCompare(b.name, currentLocale()));
+    const people = [...rows].sort((a, b) => compareLabels(a.name, b.name, currentLocale()));
     type Person = StaffingYear["people"][number];
     const title = t("staffing.year.people");
     const label = t("staffing.year.holidays");

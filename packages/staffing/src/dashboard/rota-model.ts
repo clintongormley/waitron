@@ -1,4 +1,5 @@
-import { compareNamedLabels } from "@waitron/shared";
+import { currentLocale } from "@waitron/dashboard-kit";
+import { compareLabels, compareNamedLabels } from "@waitron/shared";
 import { localTimeOccurrences } from "@waitron/venue-service/hours-occurrences";
 import { areaKey, type AreaDayMatch, type AreaRef, type Slot } from "../slots.js";
 import type { RotaWeek, StaffRole } from "../staffing-types.js";
@@ -61,7 +62,10 @@ function roleAreas(read: RotaWeek, show: Show) {
 }
 
 export function rolesShown(read: RotaWeek, show: Show, areas = roleAreas(read, show)): StaffRole[] {
-  return read.staffRoles.filter((r) => areas.has(r.id)).sort(compareNamedLabels);
+  const locale = currentLocale();
+  return read.staffRoles
+    .filter((r) => areas.has(r.id))
+    .sort((a, b) => compareNamedLabels(a, b, locale));
 }
 
 type Counts = { unfilled: number; partly: number; over: number };
@@ -113,15 +117,18 @@ export function peopleInOrder(
   read: RotaWeek,
   show: Show = { kind: "everyone" },
 ): RotaWeek["people"] {
+  const locale = currentLocale();
   const roleOrder = new Map(
-    [...read.staffRoles].sort(compareNamedLabels).map(({ id }, index) => [id, index]),
+    [...read.staffRoles]
+      .sort((a, b) => compareNamedLabels(a, b, locale))
+      .map(({ id }, index) => [id, index]),
   );
   const lowest = (p: RotaWeek["people"][number]) =>
     Math.min(Infinity, ...p.staffRoleIds.map((id) => roleOrder.get(id) ?? Infinity));
   return [...peopleShown(read, show)].sort(
     (a, b) =>
       lowest(a) - lowest(b) ||
-      a.name.localeCompare(b.name) ||
+      compareLabels(a.name, b.name, locale) ||
       (a.personId < b.personId ? -1 : a.personId > b.personId ? 1 : 0),
   );
 }
@@ -133,7 +140,7 @@ export function compareRoleCards(a: CardOrder, b: CardOrder) {
     a.start - b.start ||
     a.end - b.end ||
     Number(!a.name) - Number(!b.name) ||
-    a.name.localeCompare(b.name)
+    compareLabels(a.name, b.name, currentLocale())
   );
 }
 
@@ -270,7 +277,7 @@ const models = new WeakMap<RotaWeek, Map<string, RotaModel>>();
 /** The model of `read` in `show`, kept for as long as the read is: a read is never changed once
  *  drawn, each refresh is a new one. */
 export function rotaModel(read: RotaWeek, show: Show, layout = layoutFor(show)): RotaModel {
-  const key = layout + ":" + (show.kind === "area" ? show.key : EVERYONE);
+  const key = currentLocale() + ":" + layout + ":" + (show.kind === "area" ? show.key : EVERYONE);
   let byShow = models.get(read);
   if (!byShow) models.set(read, (byShow = new Map()));
   let model = byShow.get(key);

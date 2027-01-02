@@ -48,6 +48,17 @@ it("sorts named rows by label and breaks equivalent labels by id", () => {
   expect(rows.sort(compareNamedLabels).map(({ id }) => id)).toEqual(["a", "b", "c"]);
 });
 
+it("sorts named rows in the language it is given", () => {
+  const rows = [
+    { id: "a", name: "\u00d1aki" },
+    { id: "b", name: "Nuria" },
+  ];
+  const inOrder = (language: string) =>
+    [...rows].sort((a, b) => compareNamedLabels(a, b, language)).map(({ name }) => name);
+  expect(inOrder("es")).toEqual(["Nuria", "\u00d1aki"]);
+  expect(inOrder("en")).toEqual(["\u00d1aki", "Nuria"]);
+});
+
 it("preserves punctuation order when one name's text run is a prefix of another", () => {
   expect(["Menu 2", "Menu (old)", "Menu 10"].sort(compareLabels)).toEqual([
     "Menu (old)",

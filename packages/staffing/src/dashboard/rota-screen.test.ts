@@ -1519,6 +1519,35 @@ it("leaves Winter and the total open when only Summer has staffing", async () =>
   expect(root()!.textContent!.match(/—/g)).toHaveLength(4);
 });
 
+it("lists Runner 6 before Runner 12 in the year", async () => {
+  const { screen, request } = await mount("/rota/view/year/year/2027", ["schedule.manage"]);
+  screen.style.width = "390px";
+  const year = () => screen.renderRoot.querySelector("staffing-year")!;
+  await expect.poll(() => year()?.shadowRoot?.textContent).toContain("2 h short");
+  request.mockImplementationOnce(async () => ({
+    seasons: [],
+    roles: [],
+    today: "2026-12-16",
+    hasContracts: false,
+    people: ["Runner 12", "Runner 6"].map((name) => ({
+      personId: name,
+      name,
+      fullTimeMonths: [],
+      ordinaryMinutes: 600,
+      extraMinutes: 0,
+      balance: null,
+      contractMinutes: 60000,
+      limitMinutes: null,
+      holidays: { used: 0, total: 30, carried: 0 },
+    })),
+  }));
+  await page.elementLocator(year()).getByRole("button", { name: "Previous year" }).click();
+  const names = () =>
+    Array.from(year().shadowRoot!.querySelectorAll("h3"), (heading) => heading.textContent);
+  await expect.poll(names).toHaveLength(2);
+  expect(names()).toEqual(["Runner 6", "Runner 12"]);
+});
+
 it("keeps each person's booked and carried holidays in past years on desktop and phone", async () => {
   const { screen, request } = await mount(
     "/rota/view/year/year/2027",

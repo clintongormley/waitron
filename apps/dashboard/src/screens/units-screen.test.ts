@@ -1514,6 +1514,34 @@ describe("units-screen", () => {
     ]);
   });
 
+  it("offers Box 6 before Box 12 when moving products to another unit", async () => {
+    setLocale("en-GB");
+    const boxes = ["Box 12", "Box 6"].map((name) => ({
+      ...units[1]!,
+      id: name,
+      name: { en: name },
+    }));
+    const el = await mount(
+      stubApi({
+        listUnitsWithProductCounts: vi.fn().mockResolvedValue([units[0]!, ...boxes]),
+        listUnitProducts: vi.fn().mockResolvedValue(inUseProducts),
+      }),
+    );
+    const dialog = await openInUseModal(el);
+    await enableProductSelection(el, dialog);
+    dialog
+      .querySelector("wt-data-table")!
+      .shadowRoot!.querySelector<HTMLInputElement>("[data-test=select-p1]")!
+      .click();
+    const picker = await openMovePicker(el, dialog);
+    expect(picker.querySelector("wt-combobox")!.options.map(({ label }) => label)).toEqual([
+      t("units.change_unit_placeholder"),
+      t("units.change_unit_each"),
+      "Box 6",
+      "Box 12",
+    ]);
+  });
+
   it("labels the destination and leaves Move disabled until a unit is chosen", async () => {
     const reassignProductsUnit = vi.fn().mockResolvedValue([]);
     const el = await mount(

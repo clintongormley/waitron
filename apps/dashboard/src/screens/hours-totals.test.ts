@@ -311,6 +311,24 @@ it("lists people by name, filters by name and hides withheld tips", async ({ onT
   expect(root.querySelector("tbody")!.textContent).not.toContain("€0.00");
 });
 
+it("lists Runner 6 before Runner 12 in the totals", async ({ onTestFinished }) => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  onTestFinished(() => host.remove());
+  const people = ["Runner 12", "Runner 6"].map((name) => ({ ...person, name, personId: name }));
+  render(
+    totalsTable({ today: "2026-12-20", people }, "2026-12", () => undefined),
+    host,
+  );
+  const table = host.querySelector("wt-data-table")!;
+  await table.updateComplete;
+  const rows = table.shadowRoot!.querySelectorAll("tbody tr[data-row-key]");
+  expect(Array.from(rows, (row) => row.getAttribute("data-row-key"))).toEqual([
+    "Runner 6",
+    "Runner 12",
+  ]);
+});
+
 it("links the selected month to a person and restores focus without filtering Days", async ({
   onTestFinished,
 }) => {

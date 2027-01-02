@@ -52,8 +52,9 @@ export function compareLabels(a: string, b: string, language?: string): number {
 export function compareNamedLabels(
   a: { name: string; id: string },
   b: { name: string; id: string },
+  language?: string,
 ): number {
-  return compareLabels(a.name, b.name) || a.id.localeCompare(b.id);
+  return compareLabels(a.name, b.name, language) || a.id.localeCompare(b.id);
 }
 
 /** Keep the name cache within one sort so changed lists do not retain old keys. */

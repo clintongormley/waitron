@@ -3,6 +3,7 @@ import { hoursDayAddress } from "../navigation.js";
 import { css, html, nothing } from "lit";
 import {
   centsToDecimal,
+  compareLabels,
   formatAbsoluteDate,
   formatDateRange,
   formatDayLength,
@@ -54,7 +55,7 @@ export function renderTipShares(
   const rows = [...people.values()].sort(
     (a, b) =>
       Number(a[0]!.personId === null) - Number(b[0]!.personId === null) ||
-      name(a).localeCompare(name(b), locale),
+      compareLabels(name(a), name(b), locale),
   );
   const columns: DataTableColumn<Share[]>[] = [
     {
@@ -77,7 +78,7 @@ export function renderTipShares(
   columns.push({ key: "tips", label: t("sales.tip"), numeric: true, cell: money });
   const cells: Record<string, string> = { tips: money(report.rows) };
   if (byDepartment) {
-    for (const [id, label] of [...departments].sort((a, b) => a[1].localeCompare(b[1], locale))) {
+    for (const [id, label] of [...departments].sort((a, b) => compareLabels(a[1], b[1], locale))) {
       const key = `department-${id}`;
       cells[key] = money(report.rows.filter((row) => row.departmentId === id));
       columns.push({
