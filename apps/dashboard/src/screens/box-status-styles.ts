@@ -124,9 +124,12 @@ export const boxStatusStyles = css`
   @container (min-width: 601px) and (max-width: 1100px) {
     .rows > li:has(.clock-check-action),
     .rows > li:has([data-test="clock-confirm"]),
-    :is(.box-restart[data-stopping], [data-test="row-upgrade"]):has(
-      .actions wt-button ~ wt-button
-    ) {
+    [data-test="row-upgrade"]:has(.actions wt-button ~ wt-button) {
+      grid-template-areas: "dot name words words" ". . actions actions";
+    }
+  }
+  @container (min-width: 601px) and (max-width: 1290px) {
+    .box-restart[data-stopping]:has(.actions wt-button ~ wt-button) {
       grid-template-areas: "dot name words words" ". . actions actions";
     }
   }

@@ -642,7 +642,8 @@ Pass `incompatibleTimes` to explain why you cannot approve a request with `ready
 Pass `dashboardHours` the translated **Hours** heading. Disputes appear in that list with an
 amber label. Use `approvalHeading(id, title, count)` with `approvalStyles` for the same
 count badge on each schedule list. Wrap each request in an `article` with a `header` for the
-name and date and an `.actions` row for the decision buttons. Give each button an accessible
+name and date and an `actions button-row` row with `fitButtonRow()` for the decision buttons,
+Decline first and Approve last. Give each button an accessible
 name that includes its action, the person and the date.
 
 Set `busy` across the page while saving. Pass `decision` with the card’s `data-approval` id and
@@ -3718,7 +3719,7 @@ actions) is in [DESIGN.md](../../DESIGN.md) → Typography, Layout and Component
 
 ### Standalone button rows
 
-Follow [Button row and pinned footer](../../DESIGN.md#button-row-and-pinned-footer). Stack equal answers in a window that asks one question.
+For window buttons, follow [Button row and pinned footer](../../DESIGN.md#button-row-and-pinned-footer). Stack equal answers in a window that asks one question.
 
 Add `buttonRowStyles` from `@waitron/ui` to your Lit styles. For plain HTML, include
 `BUTTON_ROW_STYLE` from `@waitron/ui-core/button-row-style` in the page styles.
@@ -3741,7 +3742,6 @@ can stack after you position the popover and push its bottom off the screen.
 
 The row measures its own width. Below 600 px, if two or more buttons cannot fit
 on one line, they stack at full width in the order you wrote them.
-For interrupted setup, add `data-stack-three` to stack three choices below 600 px even when they fit.
 
 To put actions beside a heading, give their parent the class `with-button-row`. Put the
 heading first and the `button-row` second. The buttons stay together at the right until

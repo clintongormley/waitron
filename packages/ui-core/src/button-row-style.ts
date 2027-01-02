@@ -60,17 +60,14 @@ export function fitButtonRowNow(row: Element): void {
   row.toggleAttribute("data-grouped", buttons.length > 2 || (!narrow && buttons.length === 2));
   row.toggleAttribute(
     "data-stacked",
-    narrow &&
-      buttons.length > 1 &&
-      ((buttons.length === 3 && row.hasAttribute("data-stack-three")) ||
-        buttonsOverflow(row, buttons)),
+    narrow && buttons.length > 1 && buttonsOverflow(row, buttons),
   );
 }
 
 class FitButtonRow extends AsyncDirective {
   #row!: Element;
   #fit = () => fitButtonRowNow(this.#row);
-  #size = new ResizeObserver(this.#fit);
+  #size = new ResizeObserver(() => requestAnimationFrame(this.#fit));
   #labels = new MutationObserver(this.#fit);
 
   override render() {
@@ -85,7 +82,12 @@ class FitButtonRow extends AsyncDirective {
 
   override reconnected() {
     this.#size.observe(this.#row);
-    this.#labels.observe(this.#row, { childList: true, subtree: true, characterData: true });
+    this.#labels.observe(this.#row, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributeFilter: ["loading"],
+    });
   }
 
   override disconnected() {

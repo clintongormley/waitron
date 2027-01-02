@@ -506,6 +506,9 @@ it.each(["eu-ES", "es"] as const)("fits the download row (%s)", async (locale) =
   await document.fonts.ready;
   const card = q(el, "[data-stopping]")!;
   expect(card.querySelector(".words")!.getBoundingClientRect().width).toBeGreaterThanOrEqual(192);
+  expect(card.querySelector(".actions")!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    card.querySelector(".words")!.getBoundingClientRect().bottom,
+  );
   expect(card.scrollWidth).toBe(card.clientWidth);
   if (locale !== "es") return;
   await userEvent.click(q(el, '[data-test="box-shutdown-backup-saved"]')!);

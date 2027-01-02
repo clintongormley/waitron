@@ -34,7 +34,7 @@ it("groups answers at the right from 600px and splits a pair below that row widt
   expect(last().right).toBe(row.getBoundingClientRect().right);
 });
 
-it("remeasures a button link after its words change, leaving a plain link at its own width", async () => {
+it("remeasures tools after a label or loading state changes, leaving a plain link at its own width", async () => {
   const row = mount(
     html`<div class="button-row tools" style="width: 220px; --wt-space-2: 8px" ${fitButtonRow()}>
       <button>Restart</button><a class="button" href="/check">Check before shutting down the box</a>
@@ -50,6 +50,13 @@ it("remeasures a button link after its words change, leaving a plain link at its
   await vi.waitFor(() =>
     expect(link.getBoundingClientRect().left - button.getBoundingClientRect().right).toBe(8),
   );
+  const style = document.createElement("style");
+  style.textContent = "button[loading] { padding-inline: 90px }";
+  row.before(style);
+  button.setAttribute("loading", "");
+  await vi.waitFor(() => expect(button.offsetWidth).toBe(220));
+  button.removeAttribute("loading");
+  await vi.waitFor(() => expect(button.offsetWidth).toBeLessThan(220));
 });
 
 it("keeps the way out and a secondary delete together while the main answer takes the far edge", async () => {
@@ -85,6 +92,9 @@ it("keeps three answers together at the right on a phone when they fit", async (
 });
 
 it("stacks buttons with help at full width and groups them again when space returns", async () => {
+  const listen = vi.fn();
+  window.addEventListener("error", listen);
+  onTestFinished(() => window.removeEventListener("error", listen));
   const row = mount(
     html`<div class="button-row tools" style="width: 180px; --wt-space-2: 8px" ${fitButtonRow()}>
       <span style="display:flex"
@@ -101,16 +111,5 @@ it("stacks buttons with help at full width and groups them again when space retu
   await vi.waitFor(() =>
     expect(last.getBoundingClientRect().left - first.getBoundingClientRect().right).toBe(8),
   );
-});
-
-it("stacks three short choices when requested below 600px", async () => {
-  const row = mount(
-    html`<div class="button-row" data-stack-three style="width: 500px" ${fitButtonRow()}>
-      <button>Start again</button><button>Recover</button><button>Reconnect</button>
-    </div>`,
-  );
-  const first = row.firstElementChild!;
-  await vi.waitFor(() => expect(first.getBoundingClientRect().width).toBe(500));
-  row.style.width = "600px";
-  await vi.waitFor(() => expect(first.getBoundingClientRect().width).toBeLessThan(500));
+  expect(listen).not.toHaveBeenCalled();
 });
