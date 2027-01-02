@@ -540,19 +540,37 @@ there; the list at the top of its Patterns says which file holds which. Who deci
     form is not saved. While the saved translations could not be read, the button is greyed and the
     panel under it has Try again.
   - **Out of date** is amber, under the text on its language's line. It goes when that text is
-    changed.
+    changed. In a product's and a variant's form it has a small outlined **Keep as it is** («Dejar
+    como está») beside it, or under it where there is no room, whose spoken name includes the
+    language. Pressing it removes both, for that language only, shows "Not saved yet" and moves
+    focus to Edit translations. The form's Save keeps that, and Cancel brings them back.
   - **The window** opens over the form, with the item's staff name as its heading (`11` shows the
     customer-facing name), its kind in grey, no filters, and Cancel and Done. Languages stand two to
     a row; on a phone one to a row, at full height. On a computer it is 680 px high with
     descriptions and the medium height with names alone. Opening it asks nothing of the AI. A blank
     description shows ↳ and the text that would be used, or nothing where there is none. A variant
     takes its product's descriptions only while it has none in any language.
+  - **Translate** («Traducir»), in a product's and a variant's window, is a small button at the
+    right end of the grey line under the heading, level with the right edge of the fields. That line
+    gives the kind, then the product's category or the variant's product. The button shows only with
+    the paid service, once the product has a name (for a variant, its product too), and while a name
+    it can fill is blank. It fills blank names only, never a regional language's. It is teal, also
+    while it works, until something is suggested or typed; then it is outlined and Done is teal. A
+    circle turns in each name being filled, and typing goes on. A name typed meanwhile is never
+    replaced, and Done or Cancel stops the request. The line keeps its height when the button goes,
+    so the fields do not move.
+  - **A suggestion** is the purple field with the undo arrow. If focus was still on Translate, it
+    goes to the first one. Undo makes the field blank again, also after typing over it.
+  - **A failed Translate** is the red line above Cancel and Done, with its reason where it is known
+    ("This month's translation limit is reached."), otherwise "Request unsuccessful, please try
+    again." It goes when something is typed or undone, or Translate is pressed again.
   - **Done** puts the texts in the form, and the form's Save keeps them. It is grey until something
     is suggested, typed or undone, and again when everything is as it was when the window opened.
     Undoing a suggestion that was already waiting counts as a change.
   - **A refused Save** shows the form's ordinary sentence. The window does not open by itself.
-  - A live menu shows no suggestions and no Out of date notes. Not built yet: Translate and Suggest
-    again in the window, Keep as it is in a form, and the forms for units, images and reasons.
+  - A live menu shows no suggestions and no Out of date notes. Not built yet: Suggest
+    again, suggestions for descriptions, Translate and Keep as it is in the other forms, and the
+    forms for units, images and reasons.
 - **Ways to order:** the list and Collection's window are gone; each department's Online collection
   and Online table orders tabs replace them (A2523, #7726, #7729), and with them
   `mockups/2026-12-22-online-ordering/` `b6` (top half) and `d1`. The period editor's Online
