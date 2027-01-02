@@ -10,6 +10,7 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  billPayments,
   devices,
   diningTables,
   drawerEntries,
@@ -848,6 +849,18 @@ describe("Take off a booking's payment", () => {
       json: { code: "bill.payment_not_found", params: { paymentId } },
     });
     expect(jobs()).toBe(before);
+  });
+
+  it("the payment it puts on the bill says it was for a booking", async () => {
+    const { billId, advanceSaleId } = await bookedParty("Set dinner");
+    expect((await takeOff(billId, advanceSaleId)).status).toBe(200);
+    const payments = await inTx(venue, (tx) =>
+      tx
+        .select({ bookingId: billPayments.bookingId })
+        .from(billPayments)
+        .where(eq(billPayments.workingOrderId, billId)),
+    );
+    expect(payments).toEqual([{ bookingId: advanceSaleId }]);
   });
 });
 

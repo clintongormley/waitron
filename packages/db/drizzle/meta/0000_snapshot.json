@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "e03eb3ff-8af6-408a-b6cb-4ce44f7b7980",
+  "id": "768e210c-df5f-476c-95a5-d1f0e4a6a8e5",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -10330,6 +10330,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "booking_id": {
+          "name": "booking_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "received_after_row": {
           "name": "received_after_row",
           "type": "integer",
@@ -10468,7 +10475,7 @@
         },
         "bill_payments_method_ck": {
           "name": "bill_payments_method_ck",
-          "value": "\"bill_payments\".\"method\" in ('cash', 'card', 'booking_advance')"
+          "value": "\"bill_payments\".\"method\" in ('cash', 'card', 'booking_advance', 'outside_waitron')"
         },
         "bill_payments_waiter_float_ck": {
           "name": "bill_payments_waiter_float_ck",

@@ -218,6 +218,23 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
     expect(checkFailed(error, "bill_payments_tendered_ck")).toBe(true);
   });
 
+  it("a booking's payment taken outside Waitron is stored received with no tendered amount, and refused with one", async () => {
+    const outside = {
+      method: "outside_waitron",
+      bookingId: "a booking",
+      state: "received",
+      receivedAt: AT,
+    } as const;
+    const id = await insertPayment(outside);
+    const [row] = await suite.db
+      .select({ method: billPayments.method, bookingId: billPayments.bookingId })
+      .from(billPayments)
+      .where(eq(billPayments.id, id));
+    expect(row).toEqual({ method: "outside_waitron", bookingId: "a booking" });
+    const error = await captureError(() => insertPayment({ ...outside, tendered: 1000 }));
+    expect(checkFailed(error, "bill_payments_tendered_ck")).toBe(true);
+  });
+
   it.each(["requestedBy", "attestedBy"] as const)(
     "requires a person for bill payment %s and restricts deleting them",
     async (column) => {
@@ -891,6 +908,7 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
       ["the kind", `kind = 'share'`],
       ["the share count", `kind = 'share', share_of = 2`],
       ["the method", `method = 'cash', tendered = 2000`],
+      ["the booking it was for", `booking_id = 'another'`],
       ["the bill", `working_order_id = '${"__OTHER__"}'`],
       ["the submission id", `submission_id = 'moved'`],
       ["the paying phone", "phone_id = 'another'"],
@@ -1928,6 +1946,181 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
       ["its state", `, state = 'declined'`],
     ])("the move changes nothing else: not %s", async (_name, extra) => {
       await expectRefusedMove(await reopened({ applied: 1000, tendered: 1000 }), extra);
+    });
+  });
+
+  describe("bill_payments_guard_update: a booking's payment moves once, from its own bill to the bill its advance names", () => {
+    const SOURCES = ["own", "settled with a receipt", "abandoned", "placed", "open"] as const;
+    const TARGETS = ["open", "open, reopened from it", "placed", "settled", "abandoned"] as const;
+    const PAYMENTS = ["a guest's", "a booking's"] as const;
+    const ADVANCES = [
+      "no advance",
+      "an advance on the target",
+      "an advance on the source",
+      "an advance on a third bill",
+      "another payment's advance on the target",
+    ] as const;
+    type Status = "open" | "placed" | "settled" | "abandoned";
+
+    async function bill(status: Status): Promise<string> {
+      const settledAt = status === "settled" ? AT : null;
+      const row = { ...DASHBOARD, nodeId, status, openedAt: AT, settledAt };
+      return (await seedWorkingOrder(suite.db, row)).id;
+    }
+
+    async function setStatus(id: string, status: Status): Promise<void> {
+      const settledAt = status === "settled" ? AT : null;
+      await run(
+        sql`update working_orders set status = ${status}, settled_at = ${settledAt} where id = ${id}`,
+      );
+    }
+
+    async function pair(
+      from: (typeof SOURCES)[number],
+      to: (typeof TARGETS)[number],
+    ): Promise<{ source: string; target: string }> {
+      const ends = from === "own" || from === "settled with a receipt" ? "settled" : from;
+      let source: string;
+      let target: string;
+      if (to === "open, reopened from it") {
+        source = await bill("placed");
+        target = await bill("open");
+        await run(sql`update working_orders set reopened_from = ${source} where id = ${target}`);
+        if (ends !== "placed") await setStatus(source, ends);
+      } else {
+        source = await bill(ends);
+        target = await bill(to);
+      }
+      if (from === "settled with a receipt") await tenderFor(null, 1000, source);
+      return { source, target };
+    }
+
+    const bookingCash = (workingOrderId: string, values: Partial<PaymentValues> = {}) =>
+      receivedPayment({
+        workingOrderId,
+        method: "cash",
+        tendered: 1000,
+        bookingId: "a booking",
+        ...values,
+      });
+
+    async function advance(workingOrderId: string, billPaymentId: string, advanceSaleId: string) {
+      await inTx((tx) =>
+        tx.insert(billAdvances).values({ workingOrderId, billPaymentId, advanceSaleId }),
+      );
+    }
+
+    async function moves(id: string, set: string): Promise<boolean> {
+      try {
+        await updatePayment(id, set);
+        return true;
+      } catch (error) {
+        if (!triggerRaised(error, BILL_PAYMENT_CHANGE_REFUSAL)) throw error;
+        return false;
+      }
+    }
+
+    it("of every pair of bills, only from its own settled bill, or as Reopen bill moves any payment", async () => {
+      const allowed: string[] = [];
+      for (const from of SOURCES)
+        for (const to of TARGETS) {
+          // A bill is reopened only from a printed one, so its source is never open.
+          if (from === "open" && to === "open, reopened from it") continue;
+          for (const whose of PAYMENTS)
+            for (const named of ADVANCES) {
+              const { source, target } = await pair(from, to);
+              const id = await bookingCash(source, {
+                bookingId: whose === "a booking's" ? "a booking" : null,
+              });
+              const receipt = await tenderFor(id);
+              if (named === "an advance on the target") await advance(target, id, receipt);
+              if (named === "an advance on the source") await advance(source, id, receipt);
+              if (named === "an advance on a third bill")
+                await advance(await bill("open"), id, receipt);
+              if (named === "another payment's advance on the target") {
+                const other = await bookingCash(target);
+                await advance(target, other, await tenderFor(other));
+              }
+              if (await moves(id, `working_order_id = '${target}'`))
+                allowed.push(`${from} to ${to}: ${whose}, ${named}`);
+            }
+        }
+      expect(allowed).toEqual([
+        "own to open: a booking's, an advance on the target",
+        "own to open, reopened from it: a booking's, an advance on the target",
+        "abandoned to open, reopened from it: a guest's, an advance on the target",
+        "abandoned to open, reopened from it: a guest's, an advance on the source",
+        "abandoned to open, reopened from it: a guest's, an advance on a third bill",
+        "abandoned to open, reopened from it: a booking's, an advance on the target",
+        "abandoned to open, reopened from it: a booking's, an advance on the source",
+        "abandoned to open, reopened from it: a booking's, an advance on a third bill",
+      ]);
+    }, 60_000);
+
+    type MoveCase = {
+      payment?: Partial<PaymentValues>;
+      tender?: "none" | "another sale's" | "on a bill's receipt";
+      advanceOf?: "another payment";
+      refund?: Partial<RefundValues>;
+      also?: string;
+    };
+    const CARD = { method: "card", tendered: null } as const;
+    it.each<[string, boolean, MoveCase]>([
+      ["paid outside Waitron", true, { payment: { method: "outside_waitron", tendered: null } }],
+      ["with no tender naming it", true, { tender: "none" }],
+      ["part refunded", true, { payment: CARD, refund: { state: "completed", completedAt: AT } }],
+      ["with a refund waiting", false, { payment: CARD, refund: {} }],
+      [
+        "still pending",
+        false,
+        { payment: { ...CARD, state: "pending", receivedAt: null }, tender: "none" },
+      ],
+      [
+        "with no tender, where the target's advance names another payment",
+        false,
+        { tender: "none", advanceOf: "another payment" },
+      ],
+      ["named by another sale's tender", false, { tender: "another sale's" }],
+      ["whose receipt is a bill's own", false, { tender: "on a bill's receipt" }],
+      ["losing money on the way", false, { also: ", applied = 900" }],
+      ["losing its booking on the way", false, { also: ", booking_id = null" }],
+    ])("a booking's payment %s moves: %s", async (_name, expected, given) => {
+      const source = await bill("settled");
+      const target = await bill("open");
+      const id = await bookingCash(source, given.payment);
+      let receipt = await tenderFor(null);
+      if (given.tender !== "none") {
+        const onBill = given.tender === "on a bill's receipt" ? await bill("settled") : null;
+        const own = await tenderFor(id, 1000, onBill);
+        if (given.tender !== "another sale's") receipt = own;
+      }
+      await advance(target, given.advanceOf ? await bookingCash(source) : id, receipt);
+      if (given.refund) await insertRefund(id, given.refund);
+      expect(await moves(id, `working_order_id = '${target}'${given.also ?? ""}`)).toBe(expected);
+    });
+
+    it("through its life: to the meal once its advance names it, then only to the bill reopened from the meal", async () => {
+      const own = await bill("settled");
+      const meal = await bill("open");
+      const next = await bill("open");
+      const id = await bookingCash(own);
+      const receipt = await tenderFor(id);
+      const to = (target: string) => moves(id, `working_order_id = '${target}'`);
+
+      expect(await moves(id, "booking_id = 'another'")).toBe(false);
+      expect(await moves(id, "booking_id = null")).toBe(false);
+      expect(await to(meal)).toBe(false);
+      await advance(meal, id, receipt);
+      expect(await to(next)).toBe(false);
+      expect(await to(meal)).toBe(true);
+      expect(await to(own)).toBe(false);
+      expect(await to(next)).toBe(false);
+      await setStatus(meal, "placed");
+      expect(await to(next)).toBe(false);
+      await run(sql`update working_orders set reopened_from = ${meal} where id = ${next}`);
+      expect(await to(next)).toBe(false);
+      await setStatus(meal, "abandoned");
+      expect(await to(next)).toBe(true);
     });
   });
 

@@ -135,6 +135,7 @@ async function receiveAdvance(
       workingOrderId,
       submissionId,
       fingerprint: `booking_advance:${advanceSaleId}:take`,
+      bookingId: advanceSaleId,
       kind: "contribution",
       method: "booking_advance",
       applied: decimalToCents(left),

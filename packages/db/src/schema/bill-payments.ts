@@ -23,7 +23,7 @@ import { originChecks, customerSaleSourceColumn } from "./origin.js";
 import { waiterFloats } from "./waiter-floats.js";
 
 export const billPaymentKind = enumType(["contribution", "share"]);
-export const billPaymentMethod = enumType(["cash", "card", "booking_advance"]);
+export const billPaymentMethod = enumType(["cash", "card", "booking_advance", "outside_waitron"]);
 export const billPaymentState = enumType(["pending", "received", "failed", "declined"]);
 
 /**
@@ -79,6 +79,8 @@ export const billPayments = table(
     recipientIdentifierType: label("recipient_identifier_type"),
     recipientIdentifierCountryCode: label("recipient_identifier_country_code"),
     invoiceDelivery: json<StagedInvoiceDelivery>("invoice_delivery"),
+    /** Filled in only on a booking's payment, and never changed. */
+    bookingId: id("booking_id"),
     /** The highest `rowid` of this table when a pending payment moved to received, written by
      * `completeBillPayment` in that move; `bill_payments_guard_update` refuses any other change to
      * it. Rows are never deleted, so a payment whose row was written later has a higher `rowid`:
