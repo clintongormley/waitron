@@ -2938,6 +2938,19 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
     expect(vi.mocked(api.createDeviceProfile).mock.calls[0]![5]).toEqual(ORDERING);
   });
 
+  const everyDepartment = { departmentId: null, allowedZoneIds: null, startingZoneId: null };
+
+  it.each([
+    [ORDERING, "all", everyDepartment],
+    [everyDepartment, "d1", ORDERING],
+  ] as const)("changes a saved profile from %o to %s", async (before, choice, after) => {
+    const { api, el } = await openEdit({ ...profiles[0]!, ...before });
+    await chooseOption(q(el, "profile-department")!, choice);
+    await flush(el);
+    await save(el);
+    expect(extras(api)).toEqual(after);
+  });
+
   it("offers Every department first and clears both zone choices when saving it", async () => {
     const api = stubApi();
     const el = await openCreate(api);
