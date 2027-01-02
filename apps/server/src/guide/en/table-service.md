@@ -634,11 +634,16 @@ When a bill's payment needs refunding, start with that payment so you can see ho
 available to refund.
 
 In the bill's payment window, choose **Refund** beside the payment. The **Refund a payment**
-window asks how much to refund and why. The **Amount to refund** already holds the full amount.
-If part of the payment has already been refunded, the window shows each refund with its time. To
-refund less, type the amount on the keypad. If you refund less than the full amount, the tip is the
-last part to go back. Choose the **Reason** from the list. A reason that needs a note, such as
+window asks how much to refund and why. If the payment still holds both the bill's money and a tip,
+choose **Bill** or **Tip** first. Each shows how much is left to refund. If only one is left, you don't
+have to choose. **Amount to refund** is filled in for you. To refund less, type the amount on the keypad.
+If part of the payment has already been refunded, the window shows each refund with its time.
+Choose the **Reason** from the list. A reason that needs a note, such as
 **Other**, asks you to type one, and the note is recorded as the reason.
+
+You can refund a tip on its own, in full or in part. If a guest leaves a €30.00 tip by mistake instead
+of €3.00, choose **Tip** and refund €27.00. The bill stays paid, and nothing is sent to the tax agency
+for the tip. If the payment has a tip, make two refunds to give back the whole payment: one for **Bill** and one for **Tip**.
 
 When available, **Cash** is already selected. Choose the card to refund the card instead.
 Choose **Outside Waitron** if you send the money yourself, for example by bank transfer. The button
@@ -836,7 +841,7 @@ beside the payment. Otherwise, choose **Refund** on the receipt.
 
 To refund just a card tip, choose **Refund** with **Tip** beside it on the receipt. The bill stays closed.
 
-**What is the refund for?** offers three choices.
+**What do you want to refund?** offers three choices.
 
 - **Dishes**. Tick a served dish to discount it. Where **−** and **+** appear, use them to
   choose how many portions to base the discount on. **Refund** starts at their value, and you can
@@ -1467,8 +1472,8 @@ open **⋮** and choose **Close without paying**. It lists the bill’s dishes i
 groups, with totals: **Served** stays on the bill; **Sent** and **Held** come off. If any dish was served, the button records what the served dishes
 still owe as unpaid; any amount already paid is kept. If nothing was served, the button cancels the bill, or
 reads **Cancel and refund** when payments were taken. **Cancel and refund**
-cancels it and then opens the refund window, which gives back the payment's money and card tip together;
-with more than one payment, it opens the list of payments to refund. If a payment has its own receipt
+cancels it and then opens the refund window. If the payment includes a tip, refund **Bill** and **Tip**
+separately. The window opens again for the second refund. With more than one payment, the list of payments to refund opens instead. If a payment has its own receipt
 or invoice, **Cancel and refund** is unavailable while the bill holds payments, and the till says **This bill
 holds payments.** Without **Void sales**, or **Issue corrective
 receipts and invoices** where a receipt or invoice has to be corrected, choose someone who

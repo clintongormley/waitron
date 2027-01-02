@@ -412,7 +412,7 @@ export function refundableOnReopened(payment: BillPaymentView): ReturnType<typeo
 }
 
 /** The window gives back only an issued bill's excess; a cancelled one waiting for its money gives
- * each payment back whole, its tip included. */
+ * back each payment's own money and its tip, one at a time. */
 export function issuedRefund(balance: BillBalance | null): boolean {
   return (
     balance !== null &&

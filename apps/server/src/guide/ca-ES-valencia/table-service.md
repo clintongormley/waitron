@@ -636,11 +636,16 @@ Quan s’haja de retornar el pagament d’un compte, comença per eixe pagament 
 disponible per retornar.
 
 En la finestra de pagaments del compte, tria **Fes una devolució** al costat del pagament. La
-finestra **Retorna un pagament** et demana quant vols retornar i per què. El camp
-**Import per retornar** ja mostra l’import complet.
-Si ja s’ha retornat part del pagament, la finestra mostra cada devolució amb la data i l’hora. Per a retornar menys, escriu l’import en el teclat numèric. Si en
-retornes menys, la propina és l’última part que es retorna. Tria el **Motiu** de la llista. Un motiu que necessita
+finestra **Retorna un pagament** et demana quant vols retornar i per què. Si del pagament queden per
+retornar tant diners del compte com propina, tria primer **Compte** o **Propina**. Cada opció mostra quant
+queda per retornar. Si només en queda una, no has de triar. El camp **Import per retornar** s’ompli a soles.
+Per a retornar menys, escriu l’import en el teclat numèric.
+Si ja s’ha retornat part del pagament, la finestra mostra cada devolució amb la data i l’hora. Tria el **Motiu** de la llista. Un motiu que necessita
 una nota et demana que l’escrigues, i la nota queda registrada com a motiu.
+
+Pots retornar només la propina, sencera o en part. Si un client deixa per error 30,00 € de propina en lloc
+de 3,00 €, tria **Propina** i retorna 27,00 €. El compte continua pagat i no s’envia res a l’Agència Tributària
+per la propina. Si el pagament inclou propina, fes dos devolucions per a retornar-lo sencer: una de **Compte** i una altra de **Propina**.
 
 Si està disponible, **Efectiu** ja està seleccionat. Per a retornar els diners a la targeta, tria-la.
 Tria **Fora de Waitron** si envies tu els diners, per exemple per transferència bancària. El botó diu
@@ -1524,9 +1529,9 @@ seu compte, obri **⋮** i tria **Tanca sense cobrar**. Mostra els plats del com
 els totals: **Servit** es queda en el compte; **Enviat** i **En espera** se’n lleven. Si s’ha servit
 algun plat, el botó registra com a no pagat el que encara deuen els plats servits; l’import ja pagat
 es conserva. Si no s’ha servit res, el botó cancel·la el compte, o diu **Cancel·la i retorna** quan
-s’han rebut pagaments. **Cancel·la i retorna** el cancel·la i després obri la finestra de devolució,
-que retorna junts els diners del pagament i la propina amb targeta; amb més d’un pagament, obri la
-llista de pagaments per retornar. Si un pagament té el seu propi tiquet o factura, **Cancel·la i
+s’han rebut pagaments. **Cancel·la i retorna** el cancel·la i després obri la finestra de devolució.
+Si el pagament inclou propina, retorna **Compte** i **Propina** per separat. La finestra es torna a obrir
+per a la segona devolució. Amb més d’un pagament, s’obri en el seu lloc la llista de pagaments per retornar. Si un pagament té el seu propi tiquet o factura, **Cancel·la i
 retorna** no està disponible mentre el compte tinga pagaments, i la caixa diu **Este compte té
 pagaments.** Sense **Anul·la vendes**, o sense **Emet rebuts i factures rectificatius** quan cal
 corregir un tiquet o una factura, tria algú que tinga eixe permís i demana-li que introduïsca el seu

@@ -424,10 +424,7 @@ it.each<{
 ])(
   "keeps the tip private when the provider already returned the whole payment (earlier €1.00 tip refund: $earlier)",
   async ({ way, method, left, tips }) => {
-    // An open bill refuses part of an ordinary tip on its own.
-    const billId = way
-      ? (await seatedWith(venue, "Croquettes")).tabId
-      : await bill("Octopus", "Croquettes");
+    const billId = await bill("Octopus", "Croquettes");
     const card = await pay(billId, "card", "10.00", venue.cookie, "2.50");
     const tipBack = { applied: "0.00", tip: "1.00", ...way };
     if (way) expect((await refund(billId, card.id, tipBack)).answer).toMatchObject({ status: 200 });
@@ -884,11 +881,13 @@ describe("who may refund a bill payment (one refund window §2.6)", () => {
     const billId = await bill("Octopus", "Croquettes", "Croquettes");
     const id = await seedCashWithTip(venue.db, billId, venue.operatorId);
     const tip = { applied: "8.00", tip: "1.00" };
-    const refused = await refund(billId, id, { ...tip, applied: "10.00", withoutPin: true });
-    expect(refused.answer).toMatchObject({
-      status: 403,
-      json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
-    });
+    for (const applied of ["10.00", "0.00"])
+      expect(
+        (await refund(billId, id, { ...tip, applied, withoutPin: true })).answer,
+      ).toMatchObject({
+        status: 403,
+        json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
+      });
     expect(await refundRowsOf(id)).toEqual([]);
     const meal = await refund(billId, id, { applied: "2.00", withoutPin: true });
     expect(meal.answer.json).toMatchObject({

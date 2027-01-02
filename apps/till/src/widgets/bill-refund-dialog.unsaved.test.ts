@@ -3,7 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import { state } from "lit/decorators.js";
 import { LeaveController, type WtStepSheetDismissReason } from "@waitron/ui";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, segmentedButton } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import type { AdjustmentReason, BillPaymentView } from "../api/payments-api.js";
 import type { RefundAsk } from "../state/bill-payment.js";
@@ -26,6 +26,7 @@ const payment: BillPaymentView = {
   receivedAt: "2026-09-30T20:00:00.000Z",
   refunds: [],
 };
+const noTip: BillPaymentView = { ...payment, tip: "0.00" };
 const reasons = ["Charged twice", "Too much", "Other"].map(
   (name) =>
     ({
@@ -41,6 +42,7 @@ const reasons = ["Charged twice", "Too much", "Other"].map(
 class RefundLeaveApp extends LitElement {
   readonly leave = new LeaveController(this);
   suggested: string | null = null;
+  payment = payment;
   overpaid = false;
   @state() private opened = false;
   closes = 0;
@@ -61,10 +63,10 @@ class RefundLeaveApp extends LitElement {
     ${
       !this.overpaid || this.opened
         ? html`<till-bill-refund-dialog
-            .payment=${payment}
+            .payment=${this.payment}
             .takesCash=${true}
             .suggested=${this.suggested}
-            .overpaid=${this.overpaid ? { excess: "10.00", bill: "Bill 1", payments: [payment] } : undefined}
+            .overpaid=${this.overpaid ? { excess: "10.00", bill: "Bill 1", payments: [this.payment] } : undefined}
             .reasons=${reasons}
             @bill-refund-close=${() => {
               this.closes++;
@@ -80,8 +82,11 @@ class RefundLeaveApp extends LitElement {
 customElements.define("refund-leave-test-app", RefundLeaveApp);
 beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
-async function mount(suggested: string | null = null) {
-  const { el: app } = await mountWidget<RefundLeaveApp>("refund-leave-test-app", { suggested });
+async function mount(suggested: string | null = null, paid = payment) {
+  const { el: app } = await mountWidget<RefundLeaveApp>("refund-leave-test-app", {
+    suggested,
+    payment: paid,
+  });
   const form = app.shadowRoot!.querySelector("till-bill-refund-dialog")!;
   await form.updateComplete;
   await form.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
@@ -103,6 +108,10 @@ async function choose(form: TillBillRefundDialog, id: string) {
     .dispatchEvent(
       new CustomEvent("wt-change", { detail: { value: id }, bubbles: true, composed: true }),
     );
+  await form.updateComplete;
+}
+async function pick(form: TillBillRefundDialog, part: "bill" | "tip") {
+  segmentedButton(form.shadowRoot!, "wt-segmented-control[name=part]", part)!.click();
   await form.updateComplete;
 }
 function cancel(form: TillBillRefundDialog) {
@@ -214,6 +223,7 @@ it("closing a saved overpaid refund returns focus without starting the draft que
 for (const action of ["Escape"]) {
   it(`refund ${action} retains amount and reason until Discard without issuing a refund`, async () => {
     const { app, form } = await mount();
+    await pick(form, "bill");
     await fill(form, "amount", "12.50");
     await choose(form, "Other");
     const input = await fill(form, "note", "  Charged twice  ");
@@ -239,7 +249,8 @@ for (const action of ["Escape"]) {
     expect(
       form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>("[name=amount]")!
         .value,
-    ).toBe("55.00");
+    ).toBe("");
+    expect(form.shadowRoot!.querySelector("wt-segmented-control")!.value).toBe("");
     expect(
       form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=reason]")!.value,
     ).toBe("");
@@ -260,13 +271,33 @@ it("draws the note 8 px under the only way, and counts it as unsaved", async () 
   expect(unload()).toBe(true);
 });
 
-it("an untouched or reverted refund closes directly", async () => {
+it("counts a chosen part alone as unsaved, and keeps it through Escape and the terminal step", async () => {
   const { app, form } = await mount();
+  const chosen = () => form.shadowRoot!.querySelector("wt-segmented-control")!.value;
+  expect(unload()).toBe(false);
+  await pick(form, "tip");
+  expect(unload()).toBe(true);
+  await userEvent.keyboard("{Escape}");
+  const q = await question(app);
+  expect(q.open).toBe(true);
+  q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
+  await expect.poll(() => q.open).toBe(false);
+  expect(chosen()).toBe("tip");
+  for (const terminal of [true, false]) {
+    form.terminal = terminal;
+    await form.updateComplete;
+  }
+  expect(chosen()).toBe("tip");
+  expect(app.closes).toBe(0);
+});
+
+it("an untouched or reverted refund closes directly", async () => {
+  const { app, form } = await mount(null, noTip);
   await choose(form, "Too much");
   expect(unload()).toBe(true);
   await fill(form, "amount", "10.00");
   expect(unload()).toBe(true);
-  await fill(form, "amount", "55.00");
+  await fill(form, "amount", "50.00");
   await choose(form, "");
   expect(unload()).toBe(false);
   cancel(form);
@@ -274,7 +305,7 @@ it("an untouched or reverted refund closes directly", async () => {
   expect((await question(app)).open).toBe(false);
 });
 it("suggested refund defaults are clean and normalized amount reverts are clean", async () => {
-  const { app, form } = await mount("12.50");
+  const { app, form } = await mount("12.50", noTip);
   expect(unload()).toBe(false);
   await fill(form, "amount", "15.00");
   expect(unload()).toBe(true);
@@ -286,6 +317,7 @@ it("suggested refund defaults are clean and normalized amount reverts are clean"
 });
 it("invalid refund input remains protected and submission keeps the exact request body", async () => {
   const { app, form } = await mount();
+  await pick(form, "bill");
   await fill(form, "amount", "invalid");
   await choose(form, "Too much");
   form.shadowRoot!.querySelector<HTMLElement>("[data-refund-continue]")!.click();
@@ -385,12 +417,13 @@ it("successful refund close invalidates an outstanding Discard before host teard
 });
 it("terminal confirmation keeps the reason protected until actual acceptance", async () => {
   const { app, form } = await mount();
+  await pick(form, "tip");
   await choose(form, "Charged twice");
   form.terminal = true;
   await form.updateComplete;
   form.shadowRoot!.querySelector<HTMLElement>("[data-refund-terminal-done]")!.click();
   expect(app.submitted).toEqual([
-    { appliedAmount: "50.00", tipAmount: "5.00", reason: "Charged twice", manualConfirmed: true },
+    { appliedAmount: "0.00", tipAmount: "5.00", reason: "Charged twice", manualConfirmed: true },
   ]);
   expect((await question(app)).open).toBe(false);
   expect(unload()).toBe(true);
@@ -398,7 +431,7 @@ it("terminal confirmation keeps the reason protected until actual acceptance", a
   expect((await question(app)).open).toBe(true);
 });
 it("the receipt's address is unsaved until it is back to the one filled in", async () => {
-  const { form } = await mount("12.50");
+  const { form } = await mount("12.50", noTip);
   form.receiptFor = () => ({
     extra: "12.50",
     mayPrint: false,

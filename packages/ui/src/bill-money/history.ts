@@ -6,6 +6,7 @@ import {
   subtractDecimal,
   decimal,
   compareDecimal,
+  isZeroDecimal,
 } from "@waitron/shared";
 import "../components/wt-menu-row.js";
 import { billMoneyWords, fill } from "../i18n/bill-money-strings.js";
@@ -188,22 +189,20 @@ export function paymentHistory<P extends DisplayPayment>(
       if (refund.forBill) continue;
       const amount = money(moneyPlus(refund.appliedAmount, refund.tipAmount));
       const cash = (refund.method ?? payment.method) === "cash";
-      const kept =
-        refund.keptTipAmount &&
-        refund.keptTipAmount === refund.tipAmount &&
-        refund.appliedAmount === "0.00";
+      const tipOnly = isZeroDecimal(decimal(refund.appliedAmount));
+      const keptTipOnly = tipOnly && refund.keptTipAmount === refund.tipAmount;
       const destination = cash
-        ? t(kept ? "find_page.tip_cash" : "find_page.history_cash")
+        ? t(tipOnly ? "find_page.tip_cash" : "find_page.history_cash")
         : refund.method === "outside_waitron"
-          ? t(kept ? "find_page.tip_outside" : "find_page.history_outside")
+          ? t(tipOnly ? "find_page.tip_outside" : "find_page.history_outside")
           : payment.cardLast4
-            ? fill(t(kept ? "find_page.tip_digits" : "find_page.history_digits"), {
+            ? fill(t(tipOnly ? "find_page.tip_digits" : "find_page.history_digits"), {
                 card: payment.cardLast4,
               })
-            : t(kept ? "find_page.tip_card" : "find_page.history_card");
+            : t(tipOnly ? "find_page.tip_card" : "find_page.history_card");
       const completed = refund.state === "completed";
       const waiting = refund.state === "pending";
-      const detail = refundNote?.(refund, Boolean(kept));
+      const detail = refundNote?.(refund, keptTipOnly);
       const info = typeof detail === "object" ? detail : undefined;
       const at = info?.at ?? refund.completedAt ?? refund.createdAt;
       const note = [

@@ -1097,11 +1097,15 @@ describe("Give money back's words", () => {
       "give_back.extra_amount",
     ] as const;
     expect(keys.map((key) => [en[key], es[key]])).toEqual([
-      ["What is the refund for?", "¿Qué se devuelve?"],
+      ["What do you want to refund?", "¿Qué se devuelve?"],
       ["Overpaid", "Pagado de más"],
       ["Refund the overpaid amount too ({amount})", "Devolver también lo pagado de más ({amount})"],
       ["Extra to refund", "Pagado de más a devolver"],
     ]);
+  });
+
+  it("asks in Basque what to refund, not why", () => {
+    expect(t("give_back.what_for", "eu-ES")).toBe("Zer itzuli nahi duzu?");
   });
 
   it("titles the extra paid on top Overpaid in Catalan and Galician, as the till's own word", () => {

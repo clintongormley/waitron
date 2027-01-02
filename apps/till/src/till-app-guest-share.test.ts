@@ -86,7 +86,7 @@ import { fill, setLocale, t } from "./i18n/t.js";
 import { moneyPlus } from "./state/bill-payment.js";
 import type { TillApp } from "./till-app.js";
 import { ShareGuests } from "./widgets/bill-pay-share-guest.js";
-import { cancelReason, cleanupWidgets } from "./widgets/test-helpers.js";
+import { cancelReason, cleanupWidgets, segmentedButton } from "./widgets/test-helpers.js";
 import "./till-app.js";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 
@@ -1855,11 +1855,18 @@ describe("a tip given back on a payment for dishes paid for under the agreed tip
     )!;
     await expect.poll(() => combo.options.length).toBeGreaterThan(0);
     emit(combo, "wt-change", { value: combo.options[0]!.value });
+    segmentedButton(refunding.shadowRoot!, "[name=part]", "tip")!.click();
     await flush(el);
     refunding.shadowRoot!.querySelector<HTMLElement>("[data-refund-continue]")!.click();
     await flush(el);
 
     await expect.poll(() => refundBillPayment).toHaveBeenCalledOnce();
+    expect(refundBillPayment).toHaveBeenCalledWith(
+      "wo-4",
+      "pay-1",
+      expect.objectContaining({ appliedAmount: "0.00", tipAmount: "1.62" }),
+      expect.anything(),
+    );
     await expect.poll(() => toScale(table.itemsTips, 2)).toBe("0.00");
   });
 });

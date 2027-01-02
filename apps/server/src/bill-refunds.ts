@@ -75,9 +75,9 @@ import {
   assertRefundReplay,
   correctionOfLeg,
   insertRefundReservation,
-  refundAmountsFit,
   refundPrint,
   reserveTenderRefund,
+  tenderRefundAmountsFit,
 } from "./tender-refund-reservation.js";
 import { deviceDrawer, enqueueRefundDrawer } from "./receipt-print.js";
 import type { TenderKind } from "./device-session.js";
@@ -692,15 +692,7 @@ export async function refundPayment(
               : await billCardRefundRemaining(tx, payment, provided, available, held.netTip);
         const appliedLimit = decimalToCents(refundable);
         const tipLimit = decimalToCents(refundableTip);
-        // The same card may also have an ordinary tip. Return just the
-        // remaining Keep without touching that tip or the meal.
-        const returnsKeptTip =
-          applied === 0 &&
-          tip > 0 &&
-          (req.keptTip
-            ? tip <= tipLimit
-            : tip < tipLimit && tip === (await remainingKeptTip(tx, paymentId)));
-        if (!returnsKeptTip && !refundAmountsFit(applied, tip, appliedLimit, tipLimit)) {
+        if (!tenderRefundAmountsFit(applied, tip, appliedLimit, tipLimit)) {
           throw new AppError("bill.refund_exceeds_payment", {
             paymentId,
             applied: centsToDecimal(appliedLimit),

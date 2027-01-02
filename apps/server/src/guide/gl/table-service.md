@@ -702,11 +702,16 @@ Para devolver diñeiro dunha conta, empeza polo pagamento correspondente. Así v
 por devolver.
 
 Na xanela de pagamento da conta, escolle **Devolve** a carón do pagamento. A xanela **Devolve un
-pagamento** pregúntache canto queres devolver e por que. O campo **Importe que se devolve** xa
-mostra o importe completo.
-Se xa se devolveu parte do pagamento, a xanela mostra cada devolución coa data e a hora. Para devolver menos, introduce o importe co teclado. Se devolves
-menos, a propina é o último que se devolve. Escolle o **Motivo** na lista. Se o motivo precisa unha
+pagamento** pregúntache canto queres devolver e por que. Se do pagamento quedan por devolver tanto
+cartos da conta como propina, escolle primeiro **Conta** ou **Propina**. Cada opción mostra canto queda por
+devolver. Se só queda unha das dúas, non tes que escoller. O campo **Importe que se devolve** énchese
+só. Para devolver menos, introduce o importe co teclado.
+Se xa se devolveu parte do pagamento, a xanela mostra cada devolución coa data e a hora. Escolle o **Motivo** na lista. Se o motivo precisa unha
 nota, como no caso de **Outro**, pedirache que a escribas. A nota queda rexistrada como motivo.
+
+Podes devolver só a propina, enteira ou en parte. Se un cliente deixa por erro 30,00 € de propina en lugar
+de 3,00 €, escolle **Propina** e devolve 27,00 €. A conta segue pagada e non se envía nada á Axencia
+Tributaria pola propina. Se o pagamento inclúe propina, fai dúas devolucións para devolvelo enteiro: unha de **Conta** e outra de **Propina**.
 
 Se está dispoñible, **Efectivo** xa está seleccionado. Para devolver os cartos á tarxeta, escóllea.
 Escolle **Fóra de Waitron** se envías ti os cartos, por exemplo por transferencia bancaria. O botón di
@@ -1575,8 +1580,9 @@ abre **⋮** e escolle **Pecha sen cobrar**. Verás os pratos en tres grupos cos
 **Servido** queda na conta. **Enviado** e **En espera** saen dela. Se serviches algo, o
 botón rexistra como impagado o que quede por cobrar dos pratos servidos. Consérvase o que xa
 cobraches. Se non serviches nada, o botón cancela a conta. Se xa cobraches algo, dirá **Cancela
-e devolve**. Cancela a conta e abre a xanela para devolver xuntos o importe do pagamento e a
-propina con tarxeta. Se hai varios pagamentos, abre a lista para devolvelos.
+e devolve**. Cancela a conta e abre a xanela de devolución. Se o pagamento inclúe propina, devolve
+**Conta** e **Propina** por separado. A xanela ábrese outra vez para a segunda devolución. Se hai
+varios pagamentos, ábrese no seu lugar a lista para devolvelos.
 
 Se un pagamento ten tícket ou factura de seu, **Cancela e devolve** non está dispoñible mentres
 haxa pagamentos na conta. O punto de venda avísate con **Esta conta ten pagamentos.** Se non tes

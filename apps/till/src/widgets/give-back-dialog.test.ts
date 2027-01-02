@@ -406,7 +406,7 @@ describe("the choice", () => {
   it("offers Dishes, An amount and the extra paid on top, with its amount", async () => {
     const { el, api } = await mount();
     expect(api.readGiveBack).toHaveBeenCalledWith("sale-1", expect.anything());
-    expect(text(root(el).querySelector("[data-what-for]"))).toBe("What is the refund for?");
+    expect(text(root(el).querySelector("[data-what-for]"))).toBe("What do you want to refund?");
     const rows = [
       ...root(el).querySelectorAll<HTMLElementTagNameMap["wt-choice-tile"]>(
         "wt-choice-tile[data-choice]",

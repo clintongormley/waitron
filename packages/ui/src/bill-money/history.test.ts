@@ -220,11 +220,34 @@ it("shows a mixed return as a refund even when it includes a kept tip", () => {
   expect(list.map((row) => [row.label, row.value])).toEqual([
     ["Cash", "€13.00"],
     ["Refunded in cash", "−€2.50"],
-    ["Refunded in cash", "−€0.50"],
+    ["Tip refunded in cash", "−€0.50"],
   ]);
   expect(list[0].description).toMatch(/^Includes €3\.00 tip\n.*05:00$/);
   expect(list[0].querySelector("wt-icon")?.getAttribute("name")).toBe("cash");
 });
+
+it.each([
+  ["Tip refunded to the card", "card", undefined, undefined],
+  ["Tip refunded to card 1234", "card", "1234", undefined],
+  ["Tip refunded in cash", "card", "1234", "cash"],
+  ["Tip refunded in cash", "cash", undefined, undefined],
+  ["Tip refunded outside Waitron", "card", "1234", "outside_waitron"],
+] as const)(
+  "says %s for the guest's own tip, which is not one staff kept",
+  (label, paidBy, cardLast4, method) => {
+    const told: boolean[] = [];
+    const tip = { ...refund, appliedAmount: "0.00", method };
+    const payment = { ...card, method: paidBy, cardLast4, keptTip: undefined, refunds: [tip] };
+    const list = rows(
+      ui.paymentHistory({ payments: [payment] }, "en-GB", "UTC", undefined, true, (_, kept) => {
+        told.push(kept);
+        return "";
+      }),
+    );
+    expect(list.slice(1).map((row) => [row.label, row.value])).toEqual([[label, "−€0.50"]]);
+    expect(told).toEqual([false]);
+  },
+);
 
 it("leaves a pending card’s status to Pay when staff can count it or already have", () => {
   const pending = { ...card, state: "pending", refunds: [] } as const;

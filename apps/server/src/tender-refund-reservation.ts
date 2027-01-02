@@ -119,19 +119,16 @@ export async function isPartPayment(tx: Transaction, saleId: string): Promise<bo
   return advance !== undefined;
 }
 
-export function refundAmountsFit(applied: number, tip: number, left: number, tipLeft: number) {
-  return applied <= left && (tip === 0 || (applied === left && tip <= tipLeft));
-}
-
 /** A tip is not on the invoice, so a payment's tip may come back on its own, up to what is left of
- * it; with payment money, as {@link refundAmountsFit}. */
+ * it; with payment money, only when all that is left of that money goes back too. */
 export function tenderRefundAmountsFit(
   applied: number,
   tip: number,
   left: number,
   tipLeft: number,
 ) {
-  return applied === 0 ? tip <= tipLeft : refundAmountsFit(applied, tip, left, tipLeft);
+  if (applied === 0) return tip <= tipLeft;
+  return applied <= left && (tip === 0 || (applied === left && tip <= tipLeft));
 }
 
 export function assertRefundReplay(

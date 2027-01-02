@@ -3,6 +3,10 @@
 > **1 January 2027, A2760:** Refund beside a payment may give back any part of its tip, after all
 > that is left of the payment's own money (owner). §2.3, §3.5 and §6, which return a tip only
 > with the whole payment, describe the earlier rule.
+>
+> **1 January 2027, 23:00, A2795:** replaces the note above. Staff choose Bill or Tip, and any part of
+> the tip can go back by itself, before the payment's own money and with or without a receipt (owner).
+> Giving back the whole payment takes two refunds.
 
 > **2026-12-08, O15-cash:** A bill payment in cash takes no added tip: the box refuses `addedTip`
 > on cash (`management.request_invalid`, field `addedTip`), following the owner's 4 December rule
