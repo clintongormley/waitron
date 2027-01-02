@@ -435,3 +435,10 @@ it.each([
   list.scrollTop = scroll;
   expect(cutThroughRow(list, room)).toBe(cut);
 });
+
+it("cuts through the dish text when the row has padding", async () => {
+  const list = await mount(
+    '<div style="padding:10px"><div class="dish" style="height:20px"></div></div>',
+  );
+  expect(cutThroughRow(list, 29, ".dish")).toBe(25);
+});

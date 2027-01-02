@@ -170,8 +170,13 @@ export const guestShareStyles = css`
      pushed out of sight above them. */
   :where(wt-full-screen-panel:not([data-guest-wide])) {
     /* A crowded upright screen needs the single-line tiles to keep every choice above the foot. */
-    &[data-guest-share-step]:not([data-crowded]) {
+    &[data-guest-share-step]:has([data-guest-tip]:nth-of-type(4)) {
       ${stackedRateStyles}
+    }
+    &[data-guest-share-step]:not([data-crowded]) {
+      @container (min-width: 23em) {
+        ${stackedRateStyles}
+      }
     }
     &[data-guest-share-step][data-tight] .when {
       display: flex;
@@ -197,6 +202,8 @@ export const guestShareStyles = css`
       border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
     }
     .share-tips {
+      font-size: var(--wt-font-size-md);
+      container-type: inline-size;
       background: var(--wt-color-surface);
     }
     &[data-guest-share-step] wt-foot-button-bar::part(footer) {
@@ -211,8 +218,6 @@ export const guestShareStyles = css`
       min-block-size: 100%;
     }
     .share:not(.inline-bill) .share-tips {
-      font-size: var(--wt-font-size-md);
-      container-type: inline-size;
       margin-block-start: auto;
     }
     @container (min-width: 23em) {

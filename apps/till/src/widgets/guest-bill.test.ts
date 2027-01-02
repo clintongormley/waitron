@@ -13,6 +13,7 @@ import { currentLocale, setLocale } from "../i18n/t.js";
 import { guestBillView, type GuestBillSource, type GuestBillView } from "../state/guest-bill.js";
 import {
   cleanupWidgets,
+  linesOf,
   measured,
   mountWidget,
   pageAt,
@@ -1056,21 +1057,25 @@ describe("till-guest-bill at different screen sizes", () => {
   ])(
     "pins the centred total over a scrolling long bill at %i × %i, text %i%%",
     async (width, height, scale) => {
+      const loaded = view({
+        lines: Array.from({ length: 24 }, (_, i) => ({
+          ...burger,
+          customerName: `Dish ${i}`,
+          id: String(i),
+          lineNo: i + 1,
+        })),
+        discounts: [],
+        total: "348.00",
+      });
       const el = await mountAt(
         width,
         height,
-        view({
-          lines: Array.from({ length: 24 }, (_, i) => ({
-            ...burger,
-            customerName: `Dish ${i}`,
-            id: String(i),
-            lineNo: i + 1,
-          })),
-          discounts: [],
-          total: "348.00",
-        }),
+        view({ lines: [], discounts: [], total: null }),
         scale,
       );
+      el.view = loaded;
+      await el.updateComplete;
+      await measured();
       const total = root(el).querySelector("[data-guest-total]")!;
       if (width > height) {
         const [no, ask] = footButtons(el);
@@ -1131,16 +1136,29 @@ describe("till-guest-bill at different screen sizes", () => {
     [360, 640, 100],
     [640, 360, 100],
     [640, 360, 130],
+    [360, 640, 130],
     [390, 844, 100],
     [1024, 768, 100],
   ])("pairs four rates above Other at %i × %i, text %i%%", async (width, height, scale) => {
-    const el = await mountAt(width, height, fiveDishes, scale);
+    const el = await mountAt(
+      width,
+      height,
+      { ...fiveDishes, language: "es-ES", total: "108.00" },
+      scale,
+    );
     el.tipRates = ["5", "10", "15", "20"];
     await toTipStep(el);
     await measured();
     const rates = [...root(el).querySelectorAll("[data-guest-tip]")].map((tile) =>
       tile.getBoundingClientRect(),
     );
+    for (const tile of root(el).querySelectorAll("[data-guest-tip]")) {
+      for (const part of tile.shadowRoot!.querySelectorAll('[part="label"], [part="hint"]')) {
+        const range = document.createRange();
+        range.selectNodeContents(part);
+        expect(linesOf(range), part.textContent!).toBe(1);
+      }
+    }
     expect(rates.map((rect) => rect.top)).toEqual([
       rates[0]!.top,
       rates[0]!.top,
@@ -1380,6 +1398,25 @@ describe("till-guest-bill at different screen sizes", () => {
     expect(fifteen!.top).toBe(ten!.top);
     expect(Math.abs(fifteen!.width - ten!.width)).toBeLessThan(1);
     expect(Math.abs(row.getBoundingClientRect().right - padding - fifteen!.right)).toBeLessThan(1);
+  });
+
+  it("keeps large tip amounts whole on a narrow bill with enlarged Spanish text", async () => {
+    const el = await mountAt(360, 640, view({ language: "es-ES", total: "1493.28" }), 130);
+    await toTipStep(el);
+    const rates = root(el).querySelectorAll("[data-guest-tip]");
+    expect(rates).toHaveLength(3);
+    for (const tile of rates) {
+      const amount = tile.shadowRoot!.querySelector('[part="hint"]')!;
+      const range = document.createRange();
+      range.selectNodeContents(amount);
+      expect(linesOf(range), amount.textContent!).toBe(1);
+    }
+    expect(
+      root(el).querySelector("[data-guest-total]")!.getBoundingClientRect().bottom,
+    ).toBeLessThanOrEqual(rates[0]!.getBoundingClientRect().top);
+    expect(
+      root(el).querySelector("[data-guest-custom]")!.getBoundingClientRect().bottom,
+    ).toBeLessThanOrEqual(footBar(el).getBoundingClientRect().top);
   });
 
   it("keeps the heading in the header, the foot's buttons stacked and the rates side by side on an upright phone", async () => {

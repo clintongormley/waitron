@@ -175,10 +175,6 @@ export class TillGuestBill extends LitElement {
       .inline-bill .share-tip {
         padding-block-start: var(--wt-space-1);
       }
-      .inline-bill .tips {
-        grid-auto-flow: column;
-        grid-auto-columns: minmax(0, 1fr);
-      }
       :where([data-guest-wide]) {
         .inline-bill {
           grid-template-rows: 1fr;
