@@ -1,0 +1,75 @@
+# A2824: delete the checks that can never say no
+
+2027-01-02. After the time zone check (A2820, part 10) the owner asked: "this is worth remembering - what other meaningless checks do we have littered throughout the code?" Four readers found 91. They were shown the worst and what
+stays, and answered "y" to the clean-up, with everything about invoices last and landed by them.
+
+## The rule
+
+**A check is worth having only if its answer can have changed since it was last asked.** For each one: what could have changed it, and who or what would do it? If nothing, it goes. A question already answered in the same transaction goes too.
+The owner: "why? why would it change?", and "the box should keep working as intended - if somebody breaks in and changes things manually then all bets are off". So a change made by hand, in the database or in the box's files, doesn't count.
+
+**These stay:** the first check of what a request sends, even if no screen sends it; sign-in, permissions, and which device or box is asking; anything another person, device, box, Cloud, the clock, a printer or the network can change; a power
+cut, a failing disk, a restore, an incomplete copy; whatever stops two boxes both selling; and the check of the last two invoice records before each new one, which the law requires (Orden HAC/1177/2024 art. 7.i, quoted in `verify.ts`).
+
+The first pull request adds this rule to `CLAUDE.md` section 3, beside "Keep the checks on what a request sends", with the two quotes in its topic file.
+
+## Where the findings are
+
+`~/workspace/.waitron-dev/claude/logic-map/simplify/checks/found/` on the owner's Mac: `fixed.json`, `money.json`, `watch.json`, `setup.json`, and `money-chains.md`, which lists every check of ten till actions in order. Read them with `show.py <file>`.
+`fixed[4]` is the fifth entry of the first. Lines are as of ba86bbf049. The readers **ran nothing**, and some findings appear in two files. Line counts are estimates.
+
+## Rules for every pull request
+
+- **Look for the writer again before deleting.** The finding names the ones the reader looked for. If you find one it missed, the check stays, and the pull request says so.
+- Delete the check, its error code, its words in every language and the tests that only reached it. Where a test reached it by changing the database by hand, the test goes.
+- Keep the answer where it is used: many of these read a row that is needed. Only the allowance for "none" goes.
+- For a question asked twice, keep the one that every path passes. **If removing a copy needs a flag or a second way in, leave it:** the code has to get smaller.
+- Show that the refusals which are left still come, with the same words, and in an order that makes sense to a person.
+- Lanes are changing payments, bookings and devices now (A2782, A2795, A2796): take those files after their pull requests land.
+
+## 1. Facts set at setup
+
+- **Does the box's own row exist?** (`fixed[4]`, 24 places.) Callers use `readVenueClock`. The start keeps its check.
+- Is staff activity being recorded (`fixed[2]`, 83 places), is the staffing module on (`[10]`), are the payments and bookings tables there (`[7]`), is a module's setup finished (`[11]`), was this part of the server given what it needs (`[15]`).
+- **First, two checks in the setup import:** exactly one default station, and at least one season. Then: is there a default station (`[1]`, `[13]`), does the venue have seasons (`[12]`).
+- Does this order have a zone (`[0]`), does the area have VAT rates (`[9]`; a test over the supported areas replaces it), is there a taxpayer (`[8]`: one reader for a running box, which always answers, and the present one for setup and restore).
+- Does the table with the list of boxes exist (`[5]`): only code that opens an unprepared database asks. Which environment is this, for every guest link (`[6]`): use the one the start holds, spelled the same, so that links already given out work.
+- The box's name label every minute (`watch[13]`): it is already woken by a change.
+
+## 2. Orders and payments, asked twice
+
+- Sending an order (`money[0]`, `[1]`, `[16]`, `[17]`), the basket (`[2]`, `[3]`, `[4]`, `[5]`), the version the box has just read itself (`[6]`, `[7]`), moving and joining bills (`[18]`), Counter orders (`[10]`), printing and leaving unpaid (`[14]`),
+  finishing a table (`[13]`), cancelling (`[8]`), `[21]`, `[22]`, `[23]`.
+- "Is somebody else editing this bill?" and "is a payment under way?" are real questions. Each action still asks them once.
+- **Leave** `[15]` and `[12]`: removing them makes the code longer.
+
+## 3. Setup, restore and Cloud
+
+- **The box's own files** (`setup[0]`, `[7]`, `[8]`, `[9]`, `[10]`, `[15]`, `[17]`, `[18]`, `[27]`). Reading one back: it must parse, and its version must be known. What can really change stays: the address of Cloud, the environment, which box. An answer
+  from Cloud or another box is still checked in full when it arrives. `[0]` first: it runs on every guest's menu.
+- Was setup given its functions (`[1]`, 29 places). The list of boxes, checked for its shape again (`[11]`); keep `assertHeldDocumentTrusted`.
+- Asked twice: `[4]`, `[12]`, `[22]`, `[23]`, `[24]`, `[25]`. A Cloud backup is hashed once while it is prepared and once at the next start (`[5]`).
+
+Test a power cut in the middle of writing each kind of file: the old file is still there, and the box starts.
+
+## 4. Invoices and the identity they are issued under
+
+Last. **The owner lands each one**, small, with full review. Every invoice test gives the same number, date and hash as before.
+
+- **The protection of the records, every 10 seconds** (`watch[0]`): the job goes. The check at every start and before an upgrade stays. Change the rule in `CLAUDE.md` section 5, which names the trading watch, and its topic file.
+- Three tries to add a record (`watch[4]`): one. A record that was already corrected is still refused in its own words.
+- **The invoice series** (`watch[14]`, `fixed[3]`, `money[20]`): don't just delete the refusals. The writer finds the live series itself, once, so that no caller can pass a wrong one. Keep `requireCorrectiveSeries`, which checks a request.
+- `watch[7]` (an impossible case is still refused, not filed), `[8]`, `[9]` (keep line 342), `[10]`, `[11]`, `[15]`, `[16]`, `[17]`, `[18]`; `money[9]`, `[19]`.
+- First setup, Go live and restore: `setup[3]`, `[6]`, `[13]`, `[14]`, `[19]`, `[20]`, `[21]`, `[26]`.
+
+## Left alone, because the owner was not asked
+
+- Refusing a correction while the last two records look wrong (`watch[2]`): staff would notice.
+- The old ways of getting an installation name, on paper or from Cloud, about 1,500 lines that no real box can reach (`watch[5]`, `setup[2]`).
+- The seven repeated checks of test or live in the remedies (`watch[3]`), the missing taxpayer in the tax module (`watch[6]`), the "damaged" line on the Start again page (`setup[16]`), and `money[24]` to `[27]`.
+- **Not read:** giving money back outside a refund, the day close, guests' ordering and online payment, most alerts, Cloud email and billing, passkeys. The nightly scan (A2823) gets to them.
+
+## Who does what
+
+Parts 1, 2 and 3 in three lanes, side by side, in small pull requests. Part 2 gets full review, because it is money; 1 and 3 get it where a pull request touches a file named in the fiscal list. Part 4 after them, in one lane.
+`fixed[14]` (is the time zone readable, for reports) belongs to part 10 of A2820 and is done there. Put each merged commit in the watcher's done note.

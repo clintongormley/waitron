@@ -117,7 +117,7 @@ Three pull requests, in this order. `server[2]`, `server[3]`, `lists[12]`.
 - **a. The page and the half-started box.** Delete the page, its two requests, the gate (`zone-repair-serving.ts`), the cut-down server in `boot.ts`, the repaired alert and the words. A missing or unreadable zone refuses the start with
   `venue.time_zone_invalid`, on the page any failed start shows. Failing test first: such a box sells nothing, files nothing and shows that page, with a way to restore a backup; a box with a good zone starts. The start keeps
   one check, of the zone and of every start of the day in it.
-- **b. Hours for a clock that can't be read.** Delete the answers for it in the menus, the calendar and the prep stations (`server[3]`).
+- **b. Hours for a clock that can't be read.** Delete the answers for it in the menus, the calendar and the prep stations (`server[3]`), and in reports, slips and mail (`fixed[14]` of [A2824](2027-01-02-a2824-checks-that-never-say-no-design.md)).
 - **c. No check before each payment and invoice.** `requireEconomicWrite` asks two things on every path that touches money: whether the box is past the repair page, and whether the saved zone is readable. It reads the zone from the
   database and throws the answer away. Delete it with `TradingAdmission` and `venue.time_zone_not_ready`. An invoice still reads the zone to work out its hour: `readIssueZone` becomes that plain reading, without its refusals.
   Two things to show first, because they were read and not run: nothing that sells is reachable before the start's check has passed (`boot.ts:1866`), and no call relies on `requireEconomicWrite` for anything else, such as its

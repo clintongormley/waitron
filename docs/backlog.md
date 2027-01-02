@@ -1139,6 +1139,9 @@ _Formerly B8, parts of B9, and the old Track C's correctness items; part of A9._
 
 The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-of-each-ui-design.md#a1795--keeping-it-one-of-each) to the watcher.
 
+- **A2824. Delete the checks that can never say no (owner, 2027-01-02).** About 750 places ask something that can't have changed: whether the box exists in its own database, whether its own files are still right, or the same question twice in one
+  save. Invoices come last. See the [design](superpowers/specs/2027-01-02-a2824-checks-that-never-say-no-design.md).
+
 - **A2823. Keep the code simple, at review, in CI and every night (owner, 2027-01-02).** Counts that may only go down for copied functions, code only tests use, requests nobody sends and long test files; and a reading of one section of the code each
   night. See the [design](superpowers/specs/2027-01-02-a2823-code-hygiene-scan-design.md).
 
