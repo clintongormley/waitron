@@ -2,13 +2,13 @@ import { and, desc, eq, inArray, isNull, ne, notInArray, or, sql } from "drizzle
 import { deviceProfiles, devices } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { equipmentRole, equipmentChanges, checkEquipmentPick } from "@waitron/shared";
-import type { EquipmentRole, EquipmentVia } from "@waitron/shared";
+import type { EquipmentRoleState, EquipmentVia } from "@waitron/shared";
 import { IN_PROGRESS_PAYMENT_STATES } from "./provider.js";
 import { cardReaders } from "./schema/card-readers.js";
 import { payments } from "./schema/payments.js";
 
 export type ProfileReaderList = { readerIds: string[]; defaultReaderId: string | null };
-export type ReaderRoleState = EquipmentRole;
+export type ReaderRoleState = EquipmentRoleState;
 export type SelectDeviceReaderInput = {
   deviceId: string;
   selection: "default" | { id: string };

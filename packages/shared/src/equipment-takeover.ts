@@ -9,7 +9,7 @@ export function mayTakeOver(via: EquipmentVia, takeOver: boolean | undefined): b
   return via === "scan" || (via === "list" && takeOver === true);
 }
 
-export type EquipmentRole = {
+export type EquipmentRoleState = {
   chosenId: string | null;
   chosenHolderDeviceId: string | null;
   defaultId: string | null;
@@ -23,7 +23,7 @@ export function equipmentRole(
   defaultId: string | null,
   holder: (id: string) => string | null,
   exclusive: (id: string) => boolean,
-): EquipmentRole {
+): EquipmentRoleState {
   const chosenHolderDeviceId = chosenId === null ? null : holder(chosenId);
   const defaultHolderDeviceId = defaultId === null ? null : holder(defaultId);
   const id = chosenId ?? defaultId;
@@ -54,7 +54,7 @@ export function checkEquipmentPick(
 /** Release holds outside the union of all roles' kept IDs. A device losing a takeover acquires nothing. */
 export function equipmentChanges(
   deviceId: string,
-  role: EquipmentRole,
+  role: EquipmentRoleState,
   acquire: boolean,
   exclusive: (id: string) => boolean,
   mayTake: (id: string) => boolean = () => true,
