@@ -96,7 +96,7 @@ export class TableSplit {
   #people?: number;
   #tip?: Split["tip"];
   #typed?: { field: "pay" | "tip"; value: string };
-  /** This guest's own answer to "Add a tip?", undefined until they give one. */
+  /** This guest's own answer to "Leave a tip?", undefined until they give one. */
   #answer?: number | "other" | null;
   /** Whether the guest pressed Change on their part of the table's tip. */
   #changingTip = false;
@@ -340,17 +340,14 @@ export class TableSplit {
       focusTip();
     };
     const label = this.changing ? text.peopleLeft! : text.howManyPeople!;
-    return html`${this.changing ? nothing : html`<h2 class="subheading">${label}</h2>`}
+    const choices = bill.tips
+      ? html` <div class="tips" role="group" aria-label=${text.tableTip} ?inert=${!!this.press}>
+            ${guestTipChoices({ customAmount: text.otherTip! }, bill.owed!, bill.tips.percents.map(String), rate, language, (percent) => choose({ percent }), other, custom === null ? null : { amount: typed }, { label: text.noTip!, choose: () => choose(null) })}
+          </div>
+          ${custom === null ? nothing : this.#field(page, "tip", text.tip!, custom, this.tipError(bill, text))}`
+      : null;
+    const body = html`${this.changing ? nothing : html`<h2 class="subheading">${label}</h2>`}
       ${this.#stepper(page, label, range)}
-      ${
-        bill.tips
-          ? html`<h2 class="subheading">${text.tableTip}</h2>
-              <div class="tips" role="group" aria-label=${text.tableTip} ?inert=${!!this.press}>
-                ${guestTipChoices({ customAmount: text.otherTip! }, bill.owed!, bill.tips.percents.map(String), rate, language, (percent) => choose({ percent }), other, custom === null ? null : { amount: typed }, { label: text.noTip!, choose: () => choose(null) })}
-              </div>
-              ${custom === null ? nothing : this.#field(page, "tip", text.tip!, custom, this.tipError(bill, text))}`
-          : nothing
-      }
       <div class="split-sums">
         ${amountRemainder(text.eachShare!, share, money)}
         ${
@@ -362,6 +359,7 @@ export class TableSplit {
             : nothing
         }
       </div>`;
+    return { body, choices, answered: !!chosen };
   }
 
   /** Under the share: the guest's part of the table's tip, or the question, or the `fields`. */
@@ -373,32 +371,36 @@ export class TableSplit {
     const { text, language } = words;
     const answer = this.#answer;
     const answered = answer !== undefined;
-    if (!bill.tips || this.#changingTip || (this.#typed && !answered)) return fields;
+    if (!bill.tips || this.#changingTip || (this.#typed && !answered)) return { inline: fields };
     if (!answered && Number(tip) > 0)
-      return html`<div class="split-tip">
-        ${amountRemainder(text.tip!, tip, (value) => formatMoney(value, language))}
-        <wt-button
-          variant="ghost"
-          aria-label=${text.changeTip}
-          @click=${() => {
-            this.#changingTip = true;
-            changed();
-            focusTip();
-          }}
-          >${text.change}</wt-button
-        >
-      </div>`;
+      return {
+        inline: html`<div class="split-tip">
+          ${amountRemainder(text.tip!, tip, (value) => formatMoney(value, language))}
+          <wt-button
+            variant="ghost"
+            aria-label=${text.changeTip}
+            @click=${() => {
+              this.#changingTip = true;
+              changed();
+              focusTip();
+            }}
+            >${text.change}</wt-button
+          >
+        </div>`,
+      };
     const choose = (next: number | "other" | null) => {
       this.#answer = next;
       this.#typed = undefined;
       changed();
       if (next === "other") focusTip();
     };
-    return html`<h2 class="subheading">${text.addTip}</h2>
-      <div class="tips" role="group" aria-label=${text.addTip}>
-        ${guestTipChoices({ customAmount: text.otherTip! }, share, bill.tips.percents.map(String), Number(answer) || null, language, choose, () => choose("other"), answer === "other" ? { amount: tip } : null, { label: text.noTip!, choose: () => choose(null), unanswered: !answered })}
-      </div>
-      ${answer === "other" ? fields : nothing}`;
+    return {
+      answered,
+      choices: html` <div class="tips" role="group" aria-label=${text.addTip}>
+          ${guestTipChoices({ customAmount: text.otherTip! }, share, bill.tips.percents.map(String), Number(answer) || null, language, choose, () => choose("other"), answer === "other" ? { amount: tip } : null, { label: text.noTip!, choose: () => choose(null), unanswered: !answered })}
+        </div>
+        ${answer === "other" ? fields : nothing}`,
+    };
   }
 
   /** The guest's own share, from under the title to the tip. */
@@ -412,7 +414,15 @@ export class TableSplit {
     const pay = toBill && tip ? moneyPlus(toBill, tip) : "";
     const field = (name: "pay" | "tip", label: string, value: string, error: string) =>
       this.#field(page, name, label, typed?.field === name ? typed.value : value, error);
-    return html`<div class="title-row">
+    const part = this.#tipPart(
+      page,
+      { share, tip },
+      html`<div class="split-fields">
+        ${field("pay", text.pay!, pay, shown.pay)}
+        ${bill.tips ? field("tip", text.tipIncluded!, tip && (typed || Number(tip) > 0) ? tip : "", shown.tip) : nothing}
+      </div>`,
+    );
+    const body = html`<div class="title-row">
         <span
           >${text[left === 1 ? "leftToPay.one" : "leftToPay"]!.replace("{n}", String(left))} ·
           ${money(bill.owed!)}</span
@@ -432,13 +442,7 @@ export class TableSplit {
       <div class="split-total">
         ${amountRemainder(this.count > 1 ? text.yourShares! : text.yourShare!, share, money)}
       </div>
-      ${this.#tipPart(
-        page,
-        { share, tip },
-        html`<div class="split-fields">
-          ${field("pay", text.pay!, pay, shown.pay)}
-          ${bill.tips ? field("tip", text.tipIncluded!, tip && (typed || Number(tip) > 0) ? tip : "", shown.tip) : nothing}
-        </div>`,
-      )}`;
+      ${part.inline}`;
+    return { body, choices: part.choices, answered: part.answered };
   }
 }

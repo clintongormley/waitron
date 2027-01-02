@@ -81,6 +81,7 @@ const tooLittleToSplit = (bill?: Bill) => !bill?.split && Number(bill?.owed) < 0
 
 export class TableCheckout {
   private bill?: GuestTable["bill"];
+  private revealed?: "table" | "guest";
   private rate: number | null | "other" = null;
   private custom = "";
   private latest?: GuestTable;
@@ -307,6 +308,7 @@ export class TableCheckout {
     this.balanceChanged = false;
     this.input = "";
     this.medium = "none";
+    this.revealed = undefined;
     this.rate = null;
     this.custom = "";
     this.email = "";
@@ -548,10 +550,14 @@ export class TableCheckout {
         )
         .join(", ");
 
+    const focusField = (field: HTMLElement) => {
+      if (field.closest(".order-bar")) field.focus({ preventScroll: true });
+      else focusAbove(field, this.form.value!.querySelector(".order-bar"));
+    };
     const focusTip = () =>
       requestAnimationFrame(() => {
         const field = this.form.value?.querySelector<HTMLElement>("[data-tip]");
-        if (field) focusAbove(field, this.form.value!.querySelector(".order-bar"));
+        if (field) focusField(field);
       });
     const choose = (rate: typeof this.rate) => {
       this.rate = rate;
@@ -646,11 +652,10 @@ export class TableCheckout {
           email: medium === "email",
         };
         this.update();
-        this.form.value
-          ?.querySelector<HTMLElement>(
-            amountError ? "[data-amount]" : tipError ? "[data-tip]" : "wt-input",
-          )
-          ?.focus();
+        const field = this.form.value?.querySelector<HTMLElement>(
+          amountError ? "[data-amount]" : tipError ? "[data-tip]" : "wt-input",
+        );
+        if (field) focusField(field);
         return;
       }
       const table = {
@@ -686,6 +691,58 @@ export class TableCheckout {
         ${heading(name)}
         <span>${owed}</span>
       </div>`;
+    const splitPage = splitting
+      ? forming
+        ? this.split.form(splitting, this.latest!)
+        : this.split.share(splitting, { pay: shownAmountError, tip: shownTipError })
+      : null;
+    const tipBar = () => {
+      if (attempt || !this.kind || this.picking || !tips || (splitPage && !splitPage.choices))
+        return nothing;
+      const question = forming ? text.tableTip : text.addTip;
+      const scope = forming ? "table" : "guest";
+      if (this.revealed !== scope && !splitPage?.answered)
+        return html`<wt-button
+          variant="secondary"
+          ?disabled=${!!this.split.press}
+          @click=${() => {
+            this.revealed = scope;
+            this.update();
+            requestAnimationFrame(() =>
+              this.form.value
+                ?.querySelector<HTMLElement>(".tips wt-choice-tile")
+                ?.focus({ preventScroll: true }),
+            );
+          }}
+          >${question}</wt-button
+        >`;
+      return html`<div slot="message" class="tip-choices">
+        <h2 class="subheading">${question}</h2>
+        ${
+          splitPage
+            ? splitPage.choices
+            : html` <div class="tips" role="group" aria-label=${text.addTip}>
+                  ${guestTipChoices({ customAmount: text.otherTip! }, amount, tips.percents.map(String), rate, language, choose, () => choose("other"), this.rate === "other" ? { amount: tip } : null, { label: text.noTip!, choose: () => choose(null) })}
+                </div>
+                ${
+                  this.rate === "other"
+                    ? html`<wt-price-input
+                        data-tip
+                        .error=${shownTipError}
+                        label=${text.tip!}
+                        locale=${language}
+                        inputmode="decimal"
+                        .value=${this.custom}
+                        @wt-change=${(event: CustomEvent<{ value: string }>) => {
+                          this.custom = event.detail.value;
+                          this.update();
+                        }}
+                      ></wt-price-input>`
+                    : nothing
+                }`
+        }
+      </div>`;
+    };
     const splitGone = this.failure === "pay.split.none";
     const destination = this.order?.withdraw ? text.yourOrder : text.ourOrder;
     const back = () => {
@@ -806,9 +863,9 @@ export class TableCheckout {
                   : forming
                     ? html`${changing ? title(text.peopleLeft!) : heading(text.splitEqually!)}
                       ${changing ? nothing : html`<div class="title-row"><span>${owed}</span></div>`}
-                      ${this.split.form(splitting!, this.latest!)}`
+                      ${splitPage!.body}`
                     : html`${heading(share ? text.splitEqually! : this.kind === "amount" ? text.anotherAmount! : amount ? money(amount) : text.chooseDishes!)}
-                      ${share ? this.split.share(splitting!, { pay: shownAmountError, tip: shownTipError }) : nothing}
+                      ${share ? splitPage!.body : nothing}
                       ${
                         this.kind === "amount"
                           ? html`<wt-price-input
@@ -825,30 +882,6 @@ export class TableCheckout {
                                 }}
                               ></wt-price-input>
                               ${amountRemainder(text.afterPayment!, remainder, money)}`
-                          : nothing
-                      }
-                      ${
-                        tips && !share
-                          ? html`<h2 class="subheading">${text.addTip}</h2>
-                              <div class="tips" role="group" aria-label=${text.addTip}>
-                                ${guestTipChoices({ customAmount: text.otherTip! }, amount, tips.percents.map(String), rate, language, choose, () => choose("other"), this.rate === "other" ? { amount: tip } : null, { label: text.noTip!, choose: () => choose(null) })}
-                              </div>
-                              ${
-                                this.rate === "other"
-                                  ? html`<wt-price-input
-                                      data-tip
-                                      .error=${shownTipError}
-                                      label=${text.tip!}
-                                      locale=${language}
-                                      inputmode="decimal"
-                                      .value=${this.custom}
-                                      @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                                        this.custom = event.detail.value;
-                                        this.update();
-                                      }}
-                                    ></wt-price-input>`
-                                  : nothing
-                              }`
                           : nothing
                       }
                       ${bill?.payPrinted ? nothing : html`<h2 class="subheading">${text.receipt}</h2>`}
@@ -894,7 +927,8 @@ export class TableCheckout {
               (this.failure && !splitGone) ||
               (!attempt && this.kind) ||
               (!this.paid && payment?.payUrl && !attempt?.stop)
-                ? html`<wt-foot-button-bar class="order-bar">
+                ? html`<wt-foot-button-bar class="order-bar" data-keyboard-band>
+                    ${tipBar()}
                     ${formMessage(this.picking && Number(remainder) < 0 ? text.aboveBalance! : this.failure ? this.line(text) : "", "message")}
                     ${
                       this.picking
