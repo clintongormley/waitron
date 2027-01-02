@@ -10,7 +10,7 @@ export const catalanBackupRecovery = {
   "action.decrease": "Redueix {label}",
   "action.increase": "Augmenta {label}",
   "problem_report.title": "Informa d’un problema",
-  "master_key_dialog.heading": "Vols crear una clau mestra nova?",
+  "master_key_dialog.heading": "Vols generar una clau mestra nova?",
   "todo.dismissed": "Recordatori descartat: {name}",
   "todo.title": "Pendent de fer",
   "todo.tills_title": "Caixes",
@@ -37,7 +37,7 @@ export const catalanBackupRecovery = {
   "master_key_dialog.taken": "Algú ja ha descarregat, imprès o copiat un paquet de recuperació.",
   "master_key_dialog.text":
     "Fes-ho només si has perdut la clau mestra o si algú que no l’hauria de tenir l’ha pogut veure. Les còpies anteriors encara necessiten la clau antiga. Guarda el paquet antic i tots els anteriors mentre conservis alguna còpia de seguretat que pugui necessitar alguna d’aquestes claus. La clau nova es mostra una sola vegada, en un paquet de recuperació nou.",
-  "master_key_dialog.make": "Crea una clau mestra nova",
+  "master_key_dialog.make": "Genera una clau mestra nova",
   "master_key_dialog.stop": "Atura",
   "master_key_shown.heading": "Paquet de recuperació",
   "master_key_shown.lead": SETUP_PACK_LEAD["ca-ES"],
@@ -52,8 +52,10 @@ export const catalanBackupRecovery = {
   "master_key_shown.print": "Imprimeix",
   "master_key_shown.copy": "Copia",
   "master_key_shown.copied": "S’ha copiat.",
-  "master_key_shown.copy_failed": "No s’ha pogut copiar.",
-  "master_key_shown.print_failed": "El navegador ha blocat la impressió.",
+  "master_key_shown.copy_failed":
+    "No s’ha copiat aquesta clau mestra. Selecciona la clau mestra en aquesta pàgina i copia-la manualment.",
+  "master_key_shown.print_failed":
+    "El navegador ha bloquejat la impressió d’aquest paquet de recuperació. Prem «Descarrega» i imprimeix el fitxer.",
   "master_key_shown.continue": "Continua",
   "backup_check.heading": "Comprova una còpia de seguretat",
   "backup_check.intro": "No es restaura res.",
@@ -90,7 +92,7 @@ export const catalanBackupRecovery = {
   "recovery_pack_dialog.not_known":
     "Pot ser que el servidor faci servir aquesta clau mestra nova. Aquest navegador no ho ha pogut confirmar.",
   "recovery_pack_dialog.lost":
-    "Pot ser que el servidor hagi creat el paquet de recuperació, però no ha arribat a aquest navegador.",
+    "Aquest navegador no ha rebut el paquet de recuperació. Prem Torna-ho a provar per demanar una altra còpia.",
   "recovery_pack_dialog.try_again": "Torna-ho a provar",
   "recovery_pack_dialog.stop": "Atura",
   "backup_evidence.heading": "Què ha registrat el servidor",
@@ -190,6 +192,8 @@ export const valencianBackupRecovery = {
   "master_key_dialog.text":
     "Fes-ho només si has perdut la clau mestra o si algú que no l’hauria de tindre l’ha pogut vore. Les còpies anteriors encara necessiten la clau antiga. Guarda el paquet antic i tots els anteriors mentres conserves alguna còpia de seguretat que puga necessitar alguna d’estes claus. La clau nova es mostra una sola vegada, en un paquet de recuperació nou.",
   "master_key_dialog.stop": "Para",
+  "master_key_shown.print_failed":
+    "El navegador ha bloquejat la impressió d’este paquet de recuperació. Prem «Descarrega» i imprimix el fitxer.",
   "master_key_shown.lead": SETUP_PACK_LEAD["ca-ES-valencia"],
   "master_key_shown.warning": PACK_WARNING["ca-ES-valencia"],
   "master_key_shown.earlier":
@@ -197,7 +201,8 @@ export const valencianBackupRecovery = {
   "master_key_shown.backup_key_unchanged":
     "El servidor ha adoptat la clau mestra nova, però les còpies encara fan servir la clau de les còpies antiga.",
   "master_key_shown.print": "Imprimix",
-  "master_key_shown.copy_failed": "No s’ha pogut copiar.",
+  "master_key_shown.copy_failed":
+    "No s’ha copiat esta clau mestra. Selecciona la clau mestra en esta pàgina i copia-la manualment.",
   "backup_check.intro": "No es restaura res.",
   "backup_check.success": "La còpia del {date} s’obri amb la clau mestra.",
   "backup_check.older_key": "La còpia més recent necessita la clau mestra amb data {keyName}.",
@@ -220,7 +225,7 @@ export const valencianBackupRecovery = {
   "recovery_pack_dialog.not_known":
     "Pot ser que el servidor faça servir esta clau mestra nova. Este navegador no ho ha pogut confirmar.",
   "recovery_pack_dialog.lost":
-    "Pot ser que el servidor haja creat el paquet de recuperació, però no ha arribat a este navegador.",
+    "Este navegador no ha rebut el paquet de recuperació. Prem Torna-ho a provar per a demanar una altra còpia.",
   "recovery_pack_dialog.stop": "Para",
   "backup_evidence.no_failures":
     "Des de l’última arrancada del servidor, no s’ha registrat cap error en fer servir els ajustos guardats de les còpies.",

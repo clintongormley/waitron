@@ -14,7 +14,7 @@ A primeira páxina ten a chave mestra, cinco pasos breves para cando o servidor 
 
 O paquete da primeira configuración non pode nomear ningunha copia, porque as copias de seguridade configúranse despois. Imprime un paquete novo cando as teñas configuradas e cada vez que cambies onde se gardan. Mentres non o fagas, ou se a páxina non puido mostrar esas localizacións, **Paquete de recuperación**, en **Copias de seguridade**, indica que o paquete non está ao día.
 
-Se perdiches a chave mestra ou puido vela alguén que non debía, abre **Máis** en **Copias de seguridade**, entra en **Chaves e comprobación** e escolle **Crea unha chave mestra nova**. Descarga o paquete novo ou imprímeo dúas veces e escolle **Continúa**. Garda un en cada lugar: os paquetes anteriores non abren as copias feitas coa chave nova. Conserva o paquete antigo e todos os anteriores mentres gardes algunha copia que poida precisar unha desas chaves.
+Se perdiches a chave mestra ou puido vela alguén que non debía, abre **Máis** en **Copias de seguridade**, entra en **Chaves e comprobación** e escolle **Xera unha chave mestra nova**. Descarga o paquete novo ou imprímeo dúas veces e escolle **Continúa**. Garda un en cada lugar: os paquetes anteriores non abren as copias feitas coa chave nova. Conserva o paquete antigo e todos os anteriores mentres gardes algunha copia que poida precisar unha desas chaves.
 
 Revisa **Paquete de recuperación** en **Copias de seguridade** despois de cambiar onde se gardan as túas copias, de abrir o arranque de emerxencia en Cloud ou de crear unha chave mestra nova. Imprime un paquete novo se o teu non está ao día. Garda os paquetes que abren as túas copias anteriores. Se perdes un paquete ou queda exposto, consulta [Perdas habituais](data-protection.md#breach-losses). Para o arranque de emerxencia, consulta [Comproba o arranque de emerxencia en Cloud](servers.md#cloud-emergency).
 
@@ -22,7 +22,7 @@ Revisa **Paquete de recuperación** en **Copias de seguridade** despois de cambi
 
 Comproba que tes a chave que precisas antes de que falle o servidor. En **Copias de seguridade**, abre **Máis** e entra en **Chaves e comprobación**. Escolle **Comproba unha copia de seguridade**, introduce a chave mestra e escolle **Comproba a copia de seguridade**. O servidor comproba a copia programada máis recente do cartafol ou do almacenamento fóra do servidor que configuraches. A páxina amosa a data da última comprobación correcta se se fixo coa chave mestra actual nos últimos 30 días.
 
-Se a copia precisa unha chave anterior, usa o paquete coa chave indicada na mensaxe. Se non se puideron abrir os datos secretos da copia, escolle **Crea unha chave mestra nova** e volve facer a comprobación despois da seguinte copia, ou escolle **Informa dun problema**.
+Se a copia precisa unha chave anterior, usa o paquete coa chave indicada na mensaxe. Se non se puideron abrir os datos secretos da copia, escolle **Xera unha chave mestra nova** e volve facer a comprobación despois da seguinte copia, ou escolle **Informa dun problema**.
 
 ## Exportación da configuración {#configuration-export}
 

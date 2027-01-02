@@ -7,7 +7,7 @@ password or access key. The pack from first setup names no copies, because none 
 print a new one once backups are set up, and again when a copy moves. When emergency start in Cloud is
 available, the first page also holds a QR code for the venue's Cloud address. Printing another copy
 needs the current master key; if you have lost the recovery pack,
-[make a new master key](#make-a-new-master-key) instead. You need the system-management
+[generate a new master key](#generate-a-new-master-key) instead. You need the system-management
 permission and a secure (HTTPS) connection to that box.
 
 1. Open **Backups**, then **Recovery pack**. Check the latest pack’s number and date.
@@ -15,7 +15,7 @@ permission and a secure (HTTPS) connection to that box.
    your copies. Choose **Print**.
 2. Type the current master key, or choose the recovery pack PDF that holds it. Printing changes no
    key: the new pack holds the same master key. A wrong master key prints nothing. If the master
-   key is lost, choose **Make a new master key** instead (below).
+   key is lost, choose **Generate a new master key** instead (below).
 3. Choose **Print the recovery pack**. If Waitron asks you to confirm it is you, use your password or
    **Use your passkey**. If your account uses an authenticator app, also enter a code from it or one
    of your recovery codes. This confirmation covers protected actions in this browser for 15 minutes
@@ -25,7 +25,7 @@ permission and a secure (HTTPS) connection to that box.
 4. Choose **Download PDF**, **Open to print**, or both. The box keeps no copy, so save the
    pack or print it twice before you leave the page. Keep each one locked away in a different place,
    off the box.
-5. Keep older packs for older backups. After **Make a new master key**, restoring an older
+5. Keep older packs for older backups. After **Generate a new master key**, restoring an older
    backup may still need an earlier master key. A new master key cannot authorise restoring an
    older backup whose master key you have lost.
 
@@ -35,11 +35,11 @@ on Tuesday. Check the key name on the selected copy when you [recover the box](h
 If the pack did not reach this browser, the dialog says so and explains each choice: print it again,
 or stop and change nothing.
 
-## Make a new master key
+## Generate a new master key
 
-In **Backups**, open **More**, then **Keys and backup check**, and choose **Make a new master key**. The dialog asks you to keep the old pack, and every
+In **Backups**, open **More**, then **Keys and backup check**, and choose **Generate a new master key**. The dialog asks you to keep the old pack, and every
 earlier pack, for as long as you keep any backup that might need one of those keys; it gives no date.
-Choose **Make a new master key** and confirm it is you as above, even if you have just signed in. It makes a new master key in a
+Choose **Generate a new master key** and confirm it is you as above, even if you have just signed in. It makes a new master key in a
 new pack, but the box keeps the current master key until the pack has reached this browser: the
 browser then sends the new key back, and only then does the box take it.
 While the box is making or taking the key, **Stop** and Escape do nothing. Once the box
@@ -56,7 +56,7 @@ Restoring any new backup then needs the new master key. New backups are encrypte
 If the dialog cannot finish, it says which of these happened:
 
 - **The new master key did not reach this browser**, or **the box did not take the new master key**: the
-  box kept the current master key, and the dialog shows no new key. **Make a new master key** tries again; **Stop** closes the window.
+  box kept the current master key, and the dialog shows no new key. **Generate a new master key** tries again; **Stop** closes the window.
 - **The box may be using this new master key**: the browser could not confirm whether the box took
   it. The dialog still shows the key, with **Download** and **Print**. Save or print the pack, then
   choose **Try again**, which asks the box again: the dialog then carries on as above, or says the

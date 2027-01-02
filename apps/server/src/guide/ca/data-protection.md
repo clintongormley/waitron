@@ -629,7 +629,7 @@ Revoca les claus d’accés antigues al proveïdor d’emmagatzematge. Waitron n
 noves. Les còpies programades fora del servidor tenen claus pròpies que aquesta acció no modifica.
 Si feien servir les antigues, obre també la pàgina **Còpia programada**, introdueix les
 noves a **Identificador de la clau d’accés** i **Clau d’accés secreta** i tria **Desa els canvis**.
-A **Còpies de seguretat**, obre **Més**, entra a **Claus i comprovació** i tria **Crea una clau mestra nova**. Això també canvia la
+A **Còpies de seguretat**, obre **Més**, entra a **Claus i comprovació** i tria **Genera una clau mestra nova**. Això també canvia la
 clau de les còpies perquè les còpies noves facin servir una clau que aquesta persona no té. La clau
 nova no canvia les contrasenyes ni les claus dels altres proveïdors. Canvia-les també a cadascun.
 Conserva el paquet corresponent a cada còpia antiga que puguis necessitar. Per restaurar-la encara

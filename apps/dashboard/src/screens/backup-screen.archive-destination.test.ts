@@ -252,7 +252,7 @@ describe("each place's row", () => {
       "On this box",
       "",
       "Not checked",
-      "Timed out reading the list of backups in this folder, so this box can't tell whether they are up to date. Existing backups aren't affected. Check that the folder is accessible, then open this page again.",
+      "Timed out reading the list of backups in this folder, so this box can't tell whether they are up to date. Existing backups aren't affected. Check that the folder is accessible, then check again.",
     ]);
   });
 

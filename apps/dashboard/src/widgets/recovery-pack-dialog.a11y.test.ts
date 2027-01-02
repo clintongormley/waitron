@@ -42,7 +42,7 @@ type State =
   | "key copied"
   | "key downloaded";
 
-/** The states that draw Print the recovery pack; the rest draw Make a new master key. */
+/** The states that draw Print the recovery pack; the rest draw Generate a new master key. */
 const PRINT: readonly State[] = ["empty", "typed", "wrong key", "rate limited"];
 
 function makeFor(state: State) {

@@ -124,7 +124,7 @@ it("says after a minute that the restart takes longer, and goes on until the box
   await m.pass(6_000);
   expect(m.steps()[2]).toBe("working Restarting is taking longer than expected.");
   const keep =
-    "Keep the box on and this page open. When the box is back, the page continues or says that the restart failed.";
+    "Keep the box on and this page open. When the box is back, the page continues automatically or says that the restart failed.";
   expect(m.said()).toBe(`In progress: Restarting is taking longer than expected. ${keep}`);
   expect(m.el.shadowRoot!.querySelector("[role=status] + p")!.textContent).toBe(keep);
   expect(m.text()).not.toContain("Keep this page open.");

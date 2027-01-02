@@ -9,6 +9,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-disclosure.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
 import { formatElapsedAgo, formatRecentMinute, subscribeLocalDay } from "@waitron/shared";
+import { holdRetryFocus } from "@waitron/ui/src/first-read-notice.js";
 import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { WtButton, WtMenuRow } from "@waitron/ui";
@@ -78,6 +79,8 @@ const OPENS: Record<Exclude<BackupAction, "run_now">, Opens> = {
   connect_cloud: { label: "cloud.connect_again", screen: "cloud" },
   restart_copy: { label: "stream.restart" },
   set_up_copy: { label: "action.setup", page: "continuous" },
+  check_again: { label: "payments.check_again" },
+  open_disk: { label: null, screen: "box-status" },
   open_box_status: { label: null, screen: "box-status" },
   open_alerts: { label: null, screen: "alerts" },
 };
@@ -319,14 +322,30 @@ export class BackupFrontPage extends LitElement {
       screen,
     } = onKeysPage ? { ...opens, page: "keys" as const, ask: false } : opens;
     const query = page === "pack" && ask ? "?recovery-pack=make" : "";
-    const path = screen === "box-status" ? boxStatusAddress("disk") : undefined;
+    const path =
+      screen === "box-status"
+        ? boxStatusAddress(button.action === "open_disk" ? "disk" : undefined)
+        : undefined;
     const address = path ?? (page ? `/backup/view/${page}${query}` : screen && `/${screen}`);
     const go = openHere(() =>
       page
         ? this.#open(page, ask)
         : this.#send("wt-alert-go-to", path ? { screen, path } : { screen }),
     );
-    const restart = () => void this.#press(block, "restart", () => this.api.restartStream());
+    const request = async (event: Event) => {
+      if (button.action !== "check_again")
+        return this.#press(block, "restart", () => this.api.restartStream());
+      const check = event.currentTarget as WtButton;
+      const keepFocus = holdRetryFocus(check);
+      check.loading = true;
+      try {
+        this.api.liveData.invalidate([{ type: "backup_status" }]);
+        await this.#queries.settled("getBackupStatus");
+      } finally {
+        check.loading = false;
+        keepFocus?.();
+      }
+    };
     return html`<wt-button
       class=${alone ? "" : "own-line"}
       data-test="mend"
@@ -334,7 +353,7 @@ export class BackupFrontPage extends LitElement {
       href=${address ?? nothing}
       data-own-click
       ?loading=${button.action === "restart_copy" && this.pressed === "restart"}
-      @click=${address ? go : restart}
+      @click=${address ? go : request}
       >${label ? t(label) : screen === "alerts" ? fill("alerts.go_to", { screen: t("alerts.title") }) : goToLabel(screen!)}</wt-button
     >`;
   }

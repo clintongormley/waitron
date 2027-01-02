@@ -23,7 +23,7 @@ export const basqueBackupRecovery = {
   "recovery_pack_dialog.not_known":
     "Baliteke Waitron zerbitzaria gako nagusi berri hau erabiltzen aritzea. Nabigatzaileak ezin izan du berretsi.",
   "recovery_pack_dialog.lost":
-    "Baliteke Waitron zerbitzariak berreskuratze-paketea sortu izana, baina ez da nabigatzaile honetara iritsi.",
+    "Arakatzaile honek ez du berreskuratze-paketea jaso. Sakatu Saiatu berriro beste kopia bat eskatzeko.",
   "recovery_pack_dialog.try_again": "Saiatu berriro",
   "recovery_pack_dialog.stop": "Gelditu",
   "backup_check.heading": "Egiaztatu segurtasun-kopia bat",
@@ -89,8 +89,10 @@ export const basqueBackupRecovery = {
   "master_key_shown.print": "Inprimatu",
   "master_key_shown.copy": "Kopiatu",
   "master_key_shown.copied": "Kopiatu da.",
-  "master_key_shown.copy_failed": "Ezin izan da kopiatu.",
-  "master_key_shown.print_failed": "Nabigatzaileak inprimatzea blokeatu du.",
+  "master_key_shown.copy_failed":
+    "Gako nagusi hau ez da kopiatu. Hautatu gako nagusia orri honetan eta kopiatu zeuk.",
+  "master_key_shown.print_failed":
+    "Nabigatzaileak berreskuratze-pakete hau inprimatzea blokeatu du. Sakatu «Deskargatu» eta inprimatu fitxategia.",
   "master_key_shown.continue": "Jarraitu",
   "backup_evidence.heading": "Waitron zerbitzariak erregistratutakoa",
   "backup_evidence.happened": "Zer gertatu den",

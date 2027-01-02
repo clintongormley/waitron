@@ -4,8 +4,8 @@ export const galicianBackups = {
   "recovery_pack.title": "Paquete de recuperación",
   "recovery_pack.older_key":
     "As copias de seguridade seguen usando a chave anterior ao último cambio porque o servidor non puido cargar a nova configuración.",
-  "recovery_pack.row.made": "Creado",
-  "recovery_pack.row.maker": "Creado por",
+  "recovery_pack.row.made": "Xerado",
+  "recovery_pack.row.maker": "Xerado por",
   "recovery_pack.row.number": "Número do paquete",
   "recovery_pack.row.backup_key": "Chave das copias de seguridade",
   "recovery_pack.backup_key_changed": "Número {number}, cambiada o {date} · pegada {fingerprint}",
@@ -23,7 +23,7 @@ export const galicianBackups = {
   "recovery_pack.row.master_key": "Chave mestra",
   "recovery_pack.master_key_in": "{name}, no paquete {number}",
   "recovery_pack.master_key_none": "Aínda ningunha",
-  "recovery_pack.make_master_key": "Crea unha chave mestra nova",
+  "recovery_pack.make_master_key": "Xera unha chave mestra nova",
   "backup.title": galicianSignInAndShell["nav.backup"],
   "backup.page.scheduled": "Copia programada",
   "backup.page.keys": "Chaves e comprobación",
@@ -170,11 +170,11 @@ export const galicianBackups = {
   "backup.fault.timed_out_saving_folder.reason":
     "Esgotouse o tempo para gardar esta copia no cartafol deste servidor. Comproba o disco onde está o cartafol. As copias retomaranse automaticamente á seguinte hora programada.",
   "backup.fault.timed_out_listing.reason":
-    "Esgotouse o tempo para ler a lista de copias que hai alí e este servidor non sabe se están ao día. As copias que xa tes non se ven afectadas. Comproba que tanto este servidor como o almacenamento estean en liña e volve abrir esta páxina.",
+    "Esgotouse o tempo para ler a lista de copias que hai alí e este servidor non sabe se están ao día. As copias que xa tes non se ven afectadas. Comproba que tanto este servidor como o almacenamento estean en liña e volve comprobalo.",
   "backup.fault.timed_out_deleting.reason":
     "Esgotouse o tempo para borrar as copias antigas. Gardouse a copia nova. Este servidor borrará as antigas despois da seguinte copia.",
   "backup.fault.timed_out_listing_folder.reason":
-    "Esgotouse o tempo para ler a lista de copias deste cartafol e o servidor non sabe se están ao día. As copias existentes non se ven afectadas. Comproba que se pode acceder ao cartafol e volve abrir esta páxina.",
+    "Esgotouse o tempo para ler a lista de copias deste cartafol e o servidor non sabe se están ao día. As copias existentes non se ven afectadas. Comproba que se pode acceder ao cartafol e volve comprobalo.",
   "backup.fault.disk_low.first":
     "A última copia de seguridade non se gardou porque o disco deste servidor está demasiado cheo",
   "backup.fault.disk_low.reason":

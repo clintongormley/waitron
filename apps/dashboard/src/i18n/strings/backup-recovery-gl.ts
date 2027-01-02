@@ -23,7 +23,7 @@ export const galicianBackupRecovery = {
   "recovery_pack_dialog.not_known":
     "É posible que o servidor estea a usar esta nova chave mestra. O navegador non puido confirmalo.",
   "recovery_pack_dialog.lost":
-    "É posible que o servidor crease o paquete de recuperación, pero non chegou a este navegador.",
+    "Este navegador non recibiu o paquete de recuperación. Preme Téntao de novo para pedir outra copia.",
   "recovery_pack_dialog.try_again": "Téntao de novo",
   "recovery_pack_dialog.stop": "Detén",
   "backup_check.heading": "Comproba unha copia de seguridade",
@@ -47,7 +47,7 @@ export const galicianBackupRecovery = {
     "Gardouse a configuración, pero o servidor non puido cargala.",
   "backup_key_dialog.unconfirmed":
     "Gardouse a chave {number}, pero o servidor non puido confirmar que as copias de seguridade a usen.",
-  "master_key_dialog.heading": "Queres crear unha chave mestra nova?",
+  "master_key_dialog.heading": "Queres xerar unha chave mestra nova?",
   "todo.dismissed": "Lembrete descartado: {name}",
   "todo.title": "Pendente de facer",
   "todo.tills_title": "Caixas",
@@ -74,7 +74,7 @@ export const galicianBackupRecovery = {
   "master_key_dialog.taken": "Alguén xa descargou, imprimiu ou copiou un paquete de recuperación.",
   "master_key_dialog.text":
     "Faino só se perdiches a chave mestra ou se puido vela alguén que non debería tela. As copias de seguridade anteriores aínda precisan a chave antiga. Conserva o paquete antigo e todos os anteriores mentres gardes copias que poidan precisar algunha desas chaves. A nova chave móstrase unha soa vez, nun novo paquete de recuperación.",
-  "master_key_dialog.make": "Crea unha chave mestra nova",
+  "master_key_dialog.make": "Xera unha chave mestra nova",
   "master_key_dialog.stop": "Detén",
   "master_key_shown.heading": "Paquete de recuperación",
   "master_key_shown.lead": SETUP_PACK_LEAD["gl-ES"],
@@ -89,8 +89,10 @@ export const galicianBackupRecovery = {
   "master_key_shown.print": "Imprime",
   "master_key_shown.copy": "Copia",
   "master_key_shown.copied": "Copiada.",
-  "master_key_shown.copy_failed": "Non se puido copiar.",
-  "master_key_shown.print_failed": "O navegador bloqueou a impresión.",
+  "master_key_shown.copy_failed":
+    "Non se copiou esta chave mestra. Selecciona a chave mestra nesta páxina e cópiaa ti.",
+  "master_key_shown.print_failed":
+    "O navegador bloqueou a impresión deste paquete de recuperación. Preme «Descarga» e despois imprime o ficheiro.",
   "master_key_shown.continue": "Continúa",
   "backup_evidence.heading": "O que rexistrou o servidor",
   "backup_evidence.happened": "Que pasou",

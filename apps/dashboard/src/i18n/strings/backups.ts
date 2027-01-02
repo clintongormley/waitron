@@ -149,11 +149,11 @@ export const catalanBackups = {
   "backup.fault.timed_out_saving_folder.reason":
     "S’ha esgotat el temps per desar aquesta còpia a la carpeta d’aquest servidor. Comprova el disc on és la carpeta. Les còpies es reprendran automàticament a la pròxima hora programada.",
   "backup.fault.timed_out_listing.reason":
-    "S’ha esgotat el temps per llegir la llista de còpies que hi ha allà i aquest servidor no sap si estan al dia. Les còpies que ja tens no es veuen afectades. Comprova que tant aquest servidor com l’emmagatzematge estiguin en línia i torna a obrir aquesta pàgina.",
+    "S’ha esgotat el temps per llegir la llista de còpies que hi ha allà i aquest servidor no sap si estan al dia. Les còpies que ja tens no es veuen afectades. Comprova que tant aquest servidor com l’emmagatzematge estiguin en línia i torna a comprovar-ho.",
   "backup.fault.timed_out_deleting.reason":
     "S’ha esgotat el temps per esborrar les còpies antigues. La còpia nova s’ha desat. Aquest servidor esborrarà les antigues després de la pròxima còpia.",
   "backup.fault.timed_out_listing_folder.reason":
-    "S’ha esgotat el temps per llegir la llista de còpies d’aquesta carpeta i el servidor no sap si estan al dia. Les còpies existents no es veuen afectades. Comprova que es pugui accedir a la carpeta i torna a obrir aquesta pàgina.",
+    "S’ha esgotat el temps per llegir la llista de còpies d’aquesta carpeta i el servidor no sap si estan al dia. Les còpies existents no es veuen afectades. Comprova que es pugui accedir a la carpeta i torna a comprovar-ho.",
   "backup.fault.disk_low.first":
     "L’última còpia de seguretat no s’ha desat perquè el disc d’aquest servidor és massa ple",
   "backup.fault.disk_low.reason":
@@ -338,8 +338,8 @@ export const catalanBackups = {
   "recovery_pack.title": "Paquet de recuperació",
   "recovery_pack.older_key":
     "Les còpies del servidor encara fan servir la clau de les còpies anterior a l’últim canvi, perquè el servidor no ha pogut carregar els ajustos nous.",
-  "recovery_pack.row.made": "Fet",
-  "recovery_pack.row.maker": "Fet per",
+  "recovery_pack.row.made": "Generat",
+  "recovery_pack.row.maker": "Generat per",
   "recovery_pack.row.number": "Número del paquet",
   "recovery_pack.row.backup_key": "Clau de les còpies",
   "recovery_pack.backup_key_changed":
@@ -358,7 +358,7 @@ export const catalanBackups = {
   "recovery_pack.row.master_key": "Clau mestra",
   "recovery_pack.master_key_in": "{name}, al paquet {number}",
   "recovery_pack.master_key_none": "Encara cap",
-  "recovery_pack.make_master_key": "Crea una clau mestra nova",
+  "recovery_pack.make_master_key": "Genera una clau mestra nova",
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianBackups = {
@@ -442,11 +442,11 @@ export const valencianBackups = {
   "backup.fault.timed_out_saving_folder.reason":
     "S’ha esgotat el temps per a guardar esta còpia a la carpeta d’este servidor. Comprova el disc on està la carpeta. Les còpies es reprendran automàticament a la pròxima hora programada.",
   "backup.fault.timed_out_listing.reason":
-    "S’ha esgotat el temps per a llegir la llista de còpies que hi ha allà i este servidor no sap si estan al dia. Les còpies que ja tens no es veuen afectades. Comprova que tant este servidor com l’emmagatzematge estiguen en línia i torna a obrir esta pàgina.",
+    "S’ha esgotat el temps per a llegir la llista de còpies que hi ha allà i este servidor no sap si estan al dia. Les còpies que ja tens no es veuen afectades. Comprova que tant este servidor com l’emmagatzematge estiguen en línia i torna a comprovar-ho.",
   "backup.fault.timed_out_deleting.reason":
     "S’ha esgotat el temps per a esborrar les còpies antigues. La còpia nova s’ha guardat. Este servidor esborrarà les antigues després de la pròxima còpia.",
   "backup.fault.timed_out_listing_folder.reason":
-    "S’ha esgotat el temps per a llegir la llista de còpies d’esta carpeta i el servidor no sap si estan al dia. Les còpies existents no es veuen afectades. Comprova que es puga accedir a la carpeta i torna a obrir esta pàgina.",
+    "S’ha esgotat el temps per a llegir la llista de còpies d’esta carpeta i el servidor no sap si estan al dia. Les còpies existents no es veuen afectades. Comprova que es puga accedir a la carpeta i torna a comprovar-ho.",
   "backup.fault.settings_unusable.first":
     "Les còpies programades estan desactivades perquè este servidor no ha pogut utilitzar els ajustos guardats",
   "backup.fault.settings_unusable.reason":
