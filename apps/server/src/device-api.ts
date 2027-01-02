@@ -25,7 +25,7 @@ import {
   type DevicePrinterChoices,
   type ProfilePrinterRole,
 } from "@waitron/layouts";
-import { readerChoiceClearedOnProfile } from "@waitron/payments";
+import { isKnownReader, readerChoiceClearedOnProfile } from "@waitron/payments";
 import { refuseDeletedPrinters } from "@waitron/printing";
 import { kitchenNotices } from "@waitron/venue-service";
 import { createErrorBoundary } from "@waitron/server-kit";
@@ -89,6 +89,7 @@ import { releasePassItems, type PassActor } from "./pass-release.js";
 import type { AttendanceRecorder } from "./attendance-capture.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { mountDeviceStationReads } from "./device-station-reads.js";
+import { requireEconomicWrite, TradingAdmission } from "./trading-admission.js";
 import type { TradingContext } from "./trading-context.js";
 import type { Logger } from "./logger.js";
 import { listMadeHereStations, requireMadeHereStations } from "./made-here.js";
@@ -119,6 +120,7 @@ import {
 export interface DeviceApiDeps {
   db: Database;
   cfg: TradingContext;
+  admission?: TradingAdmission;
   secureCookies: boolean;
   /**
    * The venue-wide window during which a knock is admitted (`pairing-mode.ts`). REQUIRED, not optional:
@@ -730,6 +732,7 @@ export function mountDeviceApi(root: Hono, deps: DeviceApiDeps, log: Logger): vo
         paymentSlipPrinterId?: unknown;
         cashDrawerPrinterId?: unknown;
         invoicePrinterId?: unknown;
+        cardReaderId?: unknown;
         madeHereStationIds?: unknown;
         approvedProfileIds?: unknown;
       }>(c);
@@ -860,6 +863,19 @@ export function mountDeviceApi(root: Hono, deps: DeviceApiDeps, log: Logger): vo
         await keepApprovedAfterSwitch(tx, id, device.deviceProfileId, profileId);
         if (approvedIds !== undefined) await approveDeviceProfiles(tx, id, approvedIds as string[]);
         if (switching) await endSessionsNotAdmitted(tx, id, profileId, device.formFactor);
+        if (body.cardReaderId !== undefined) {
+          await requireEconomicWrite(tx, deps.cfg, deps.admission ?? new TradingAdmission());
+          const readerId = requireNullableBodyUuid(body.cardReaderId, "cardReaderId");
+          if (readerId !== null && !(await isKnownReader(tx, readerId))) {
+            throw new AppError("reader.not_found", { id: readerId });
+          }
+          await selectDeviceEquipment(tx, {
+            deviceId: id,
+            role: "card_terminal",
+            selection: readerId === null ? "default" : { id: readerId },
+            via: "manage",
+          });
+        }
       });
       return c.body(null, 204);
     }),

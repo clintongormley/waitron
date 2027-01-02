@@ -64,7 +64,12 @@ export const run = createErrorBoundary(STATUS, "device.failed");
 /** A device's edit names its profiles and made-here stations only in the body
  * (docs/developers/conventions-data.md, "A refusal's HTTP status says what was wrong"). */
 export const runDeviceEdit = createErrorBoundary(
-  { ...STATUS, "device_profile.not_found": 400, "station.not_found": 400 },
+  {
+    ...STATUS,
+    "device_profile.not_found": 400,
+    "station.not_found": 400,
+    "venue.time_zone_not_ready": 409,
+  },
   "device.failed",
 );
 /** A kitchen screen's move names its dishes and destination station only in the body

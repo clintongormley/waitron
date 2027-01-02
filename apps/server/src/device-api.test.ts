@@ -3765,7 +3765,6 @@ describe("a device's approved profiles and switching its active one", () => {
     return profiles.map((profile) => profile.id);
   }
 
-  /** The manager's edit, as the dashboard sends it: every stored field plus `changes`. */
   async function manage(
     app: Hono,
     venue: Venue,
@@ -4054,9 +4053,14 @@ describe("a device's approved profiles and switching its active one", () => {
       const app = mountApp(venue.cfg);
       const t = await till(app, venue);
       const next = await seedProfile("pos");
-      await signIn(t, "staff");
+      const staff = await signIn(t, "staff");
       const manager = await signIn(t, "manager");
       await admitOnly(next, "manager");
+      const refused = await manage(app, venue, t.deviceId, { profileId: next, cardReaderId: null });
+      expect(refused.status).toBe(409);
+      expect(await refused.json()).toMatchObject({ error: { code: "venue.time_zone_not_ready" } });
+      expect(await openSessionsOn(t.deviceId)).toEqual([manager.personId, staff.personId].sort());
+      expect(await approved(t.deviceId)).toEqual([t.profileId]);
       expect((await manage(app, venue, t.deviceId, { profileId: next })).status).toBe(204);
       expect(await openSessionsOn(t.deviceId)).toEqual([manager.personId]);
     });
@@ -4280,6 +4284,17 @@ describe("a device's approved profiles and switching its active one", () => {
       const res = await switchTo(app, me.cookie, s.to);
       expect(res.status).toBe(200);
       expect(await res.json()).toEqual({ activeProfileId: s.to });
+      expect(await deviceBindings(s.deviceId)).toEqual({
+        deviceProfileId: s.to,
+        receiptPrinterId: s.counter,
+        paymentSlipPrinterId: null,
+      });
+      const renamed = await send(app, "PATCH", `/management-api/devices/${s.deviceId}`, {
+        cookie: venue.managerCookie,
+        body: { name: "Bar till" },
+      });
+      expect(renamed.status).toBe(204);
+      expect(await openSessionsOn(s.deviceId)).toEqual([me.personId]);
       expect(await deviceBindings(s.deviceId)).toEqual({
         deviceProfileId: s.to,
         receiptPrinterId: s.counter,

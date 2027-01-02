@@ -2351,6 +2351,7 @@ async function bootServer(
       app,
       {
         db,
+        admission: tradingAdmission,
         cfg: tradingContext,
         secureCookies,
         pairingMode,

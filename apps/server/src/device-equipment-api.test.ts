@@ -86,6 +86,7 @@ const quiet: Logger = () => {};
 
 let venue: BillVenue;
 let deviceApp: Hono;
+let admission: ReturnType<typeof testTradingAdmission>;
 let managerCookie: string;
 let profileId: string;
 let a: string;
@@ -165,10 +166,17 @@ beforeEach(async () => {
   dr = await seedPrinter("Drawer printer", { hasCashDrawer: true });
   await printerLists({});
   await readerList([r1, r2, r3]);
+  admission = testTradingAdmission();
   deviceApp = new Hono();
   mountDeviceApi(
     deviceApp,
-    { db: suite.db, cfg: venue.cfg, secureCookies: false, pairingMode: createPairingMode() },
+    {
+      db: suite.db,
+      cfg: venue.cfg,
+      admission,
+      secureCookies: false,
+      pairingMode: createPairingMode(),
+    },
     quiet,
   );
   const session = await inTx((tx) =>
@@ -1199,6 +1207,73 @@ describe("management: a device's equipment", () => {
         }),
       );
   }
+
+  it.each(["held", "busy"])(
+    "rolls back a rename and printer pick for a %s reader",
+    async (state) => {
+      if (state === "busy") await stalledPayment(venue.cookie);
+      const before = await readerChoices();
+      const res = await patch(b, { name: "Garden", receiptPrinterId: pp, cardReaderId: r1 });
+      expect(res.status).toBe(409);
+      expect(res.json).toMatchObject(
+        state === "busy"
+          ? { code: "reader.payment_in_progress", params: { readerId: r1 } }
+          : { code: "device.equipment_held", params: { field: "cardReaderId", holderDeviceId: a } },
+      );
+      const [row] = await suite.db.select().from(devices).where(eq(devices.id, b));
+      expect(row).toMatchObject({ label: "Terrace", receiptPrinterId: null });
+      expect(await printerHolder(pp)).toBeNull();
+      expect(await readerChoices()).toEqual(before);
+      expect(await readerHolders(r1)).toEqual([a]);
+      expect(await readerHolders(r2)).toEqual([b]);
+    },
+  );
+
+  it("saves the reader and printer together and checks trading even to clear the reader", async () => {
+    expect((await patch(a, { receiptPrinterId: pp, cardReaderId: r3 })).status).toBe(204);
+    expect(await printerHolder(pp)).toBe(a);
+    expect(await readerHolders(r3)).toEqual([a]);
+    expect(await readerHolders(r1)).toEqual([]);
+    admission.requireRestart();
+    const refused = await patch(a, { cardReaderId: null, receiptPrinterId: null });
+    expect(refused.status).toBe(409);
+    expect(refused.json).toMatchObject({ code: "venue.time_zone_not_ready" });
+    expect(await readerHolders(r3)).toEqual([a]);
+    expect(await printerHolder(pp)).toBe(a);
+    expect((await patch(a, { receiptPrinterId: null })).status).toBe(204);
+    expect(await printerHolder(pp)).toBeNull();
+    expect(await readerHolders(r3)).toEqual([a]);
+  });
+
+  it("refuses invalid reader data before committing a printer change", async () => {
+    for (const [cardReaderId, code] of [
+      ["bad", "management.request_invalid"],
+      [randomUUID(), "reader.not_found"],
+    ]) {
+      const res = await patch(a, { receiptPrinterId: pp, cardReaderId });
+      expect(res.status).toBe(400);
+      expect(res.json).toMatchObject({ code });
+      expect(await printerHolder(pp)).toBeNull();
+    }
+  });
+
+  it("treats missing trading admission as unchecked for a reader change", async () => {
+    const app = new Hono();
+    mountDeviceApi(
+      app,
+      { db: suite.db, cfg: venue.cfg, secureCookies: false, pairingMode: createPairingMode() },
+      quiet,
+    );
+    const res = await send(app, managerCookie, "PATCH", `/management-api/devices/${a}`, {
+      cardReaderId: null,
+    });
+    expect(res.status).toBe(409);
+    expect(res.json).toMatchObject({
+      code: "venue.time_zone_not_ready",
+      params: { reason: "unchecked" },
+    });
+    expect(await readerHolders(r1)).toEqual([a]);
+  });
 
   it("a portable printer another device holds is device.equipment_held under its field", async () => {
     expect((await choose(venue.cookie2, "receipt", { id: pp }, "list")).status).toBe(200);
