@@ -1,3 +1,4 @@
+import { deferred } from "../testing/backup-settings-evidence-fixture.js";
 import { NavigationGuard } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, onTestFinished, expect, it, vi } from "vitest";
@@ -52,6 +53,7 @@ it("retries an unavailable log and reads the next page from the server", async (
   setLocale("en-GB");
   history.replaceState(null, "", "/activity-log");
   let first = true;
+  const next = deferred<void>();
   const api = new DashboardApi("", async (input) => {
     if (first) {
       first = false;
@@ -59,6 +61,7 @@ it("retries an unavailable log and reads the next page from the server", async (
     }
     const url = new URL(String(input), location.href);
     const page = Number(url.searchParams.get("page"));
+    if (page === 1) await next.promise;
     return Response.json({
       page,
       total: 51,
@@ -82,6 +85,12 @@ it("retries an unavailable log and reads the next page from the server", async (
   table()!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
   await vi.waitFor(() => expect(table()?.textContent).toContain("Latest entry"));
   table()!.querySelector<HTMLElement>("[data-next-page]")!.click();
+  try {
+    await vi.waitFor(() => expect(table()?.querySelector("tr[data-row-key]")).toBeNull());
+    expect(table()?.querySelector("[data-next-page]")).toBeNull();
+  } finally {
+    next.resolve();
+  }
   await vi.waitFor(() => expect(table()?.textContent).toContain("Earlier entry"));
   expect(table()?.textContent).not.toContain("Latest entry");
 });
@@ -112,6 +121,9 @@ it("combines a number with Who, What and dates, restoring the selection on Back"
   const table = root.querySelector("wt-data-table")!;
   await vi.waitFor(() => expect(table.shadowRoot?.textContent).toContain("Guest"));
   expect(table.shadowRoot?.textContent).toContain("Orders");
+  await vi.waitFor(() =>
+    expect(table.shadowRoot?.textContent).toContain("Nothing matches your search or filters."),
+  );
   change("wt-input", "wt-change", { value: "215" });
   await vi.waitFor(() => expect(reads.at(-1)?.search).toBe("215"));
   expect(location.pathname).toContain("/q/215");
@@ -128,6 +140,16 @@ it("combines a number with Who, What and dates, restoring the selection on Back"
   const dates = "wt-date-range-filter";
   change(dates, "wt-date-preset", { key: "custom" });
   change(dates, "wt-date-edit", { field: "from", value: "2026-12-29" });
+  change('[name="who"]', "wt-change", { value: "box" });
+  await vi.waitFor(() => expect(reads.at(-1)?.who).toBe("box"));
+  expect(root.querySelector("wt-date-range-filter")!.from?.value).toBe("2026-12-29");
+  change(dates, "wt-date-edit", { field: "to", value: "2026-12-28" });
+  await vi.waitFor(() =>
+    expect(root.querySelector("wt-date-range-filter")!.to?.error).toBe(
+      "The final date is before the first date.",
+    ),
+  );
+  expect(reads.at(-1)).not.toHaveProperty("from");
   change(dates, "wt-date-edit", { field: "to", value: "2026-12-31" });
   await vi.waitFor(() =>
     expect(reads.at(-1)).toMatchObject({ from: "2026-12-29", to: "2026-12-31", group: "service" }),
@@ -183,6 +205,7 @@ it.each([390, 1280])(
       );
     await vi.waitFor(() => expect(table.shadowRoot!.textContent).toContain("Entry 5"));
     expect(links()).toEqual(["/orders/order/a%2Fb", "/access-roles/role/a%2Fb"]);
+    expect(table.shadowRoot!.querySelectorAll('[part~="row-link-chevron"]')).toHaveLength(2);
     el.permissions = [...el.permissions, "schedule.manage", "person.manage"];
     el.canOpen = () => true;
     await vi.waitFor(() =>
@@ -207,3 +230,22 @@ it.each([390, 1280])(
     await vi.waitFor(() => expect(location.pathname).toBe("/activity-log/q/214"));
   },
 );
+
+it("lets staff search the kinds of activity in Filters", async () => {
+  setLocale("en-GB");
+  history.replaceState(null, "", "/activity-log");
+  const api = new DashboardApi("", async () =>
+    Response.json({ page: 0, total: 0, people: [], rows: [] }),
+  );
+  const { el } = await mountWidget<HTMLElement & { api: DashboardApi }>(
+    "dashboard-activity-log-screen",
+    { api },
+  );
+  const root = el.shadowRoot!;
+  const table = root.querySelector("wt-data-table")!.shadowRoot!;
+  await vi.waitFor(() => expect(table.querySelector(".filters-trigger")).toBeTruthy());
+  table.querySelector<HTMLElement>(".filters-trigger")!.click();
+  const group = root.querySelector('[name="group"]')!.shadowRoot!;
+  group.querySelector<HTMLElement>(".trigger")!.click();
+  await vi.waitFor(() => expect(group.querySelector(".search")).toBeTruthy());
+});

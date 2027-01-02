@@ -63,6 +63,12 @@ export class ActivityLogScreen extends LitElement {
       wt-data-table[phone-rows]::part(entry)::before {
         border-inline-start: 0;
       }
+      wt-data-table::part(activity-value) {
+        inline-size: max-content;
+        display: inline-block;
+        max-inline-size: 15ch;
+        overflow-wrap: anywhere;
+      }
       p,
       wt-data-table::part(activity-detail) {
         color: var(--wt-color-text-muted);
@@ -82,12 +88,16 @@ export class ActivityLogScreen extends LitElement {
     () => this.api,
     () => this.requestUpdate(),
   );
+  #shownQuery?: Query;
   readonly #pages = new TableRequestController<Query>(this, async (query, page) => {
+    this.requestUpdate();
     await this.#queries
       .watch(
         "listActivity",
         [{ ...query, locale: currentLocale(), page: String(page) }],
         (value) => {
+          if (query !== this.#pages.query) return;
+          this.#shownQuery = query;
           this.result = value;
           this.#pages.move(value.page);
         },
@@ -112,7 +122,12 @@ export class ActivityLogScreen extends LitElement {
       filters.from = from;
       filters.to = to;
     } else if (this.#url.read("period") === "today") filters.period = "today";
-    this.dates = filters.from ? { from: filters.from, to: to! } : undefined;
+    if (
+      filters.from !== this.filters.from ||
+      filters.to !== this.filters.to ||
+      filters.period !== this.filters.period
+    )
+      this.dates = filters.from ? { from: filters.from, to: to! } : undefined;
     this.filters = filters;
     this.#pages.setQuery(filters);
   }
@@ -153,7 +168,10 @@ export class ActivityLogScreen extends LitElement {
       @wt-date-preset=${(event: CustomEvent<{ key: string }>) => {
         const key = event.detail.key;
         if (key === "custom") this.dates ??= { from: "", to: "" };
-        else this.#change({ period: key === "today" ? key : null, from: null, to: null });
+        else {
+          this.dates = undefined;
+          this.#change({ period: key === "today" ? key : null, from: null, to: null });
+        }
       }}
       @wt-date-edit=${(event: CustomEvent<{ field: "from" | "to"; value: string }>) => this.#editDate(event.detail.field, event.detail.value)}
     ></wt-date-range-filter>`;
@@ -206,7 +224,7 @@ export class ActivityLogScreen extends LitElement {
               hide-label
               show-empty-option
               ?preserve-order=${key === "group"}
-              search=${key === "who" ? "auto" : "never"}
+              search=${key === "who" ? "auto" : "always"}
               .value=${this.filters[key] ?? ""}
               .options=${options}
               @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change({ [key]: event.detail.value || null })}
@@ -244,9 +262,21 @@ export class ActivityLogScreen extends LitElement {
     const failure = this.#queries.failure("listActivity");
     const error = failure && panelReadFailure(dashboardReadError(failure.error));
     const time = (row: ActivityRow) => formatRecentMinute(row.at, currentLocale());
+    const current =
+      this.#shownQuery === this.#pages.query && this.result?.page === this.#pages.page
+        ? this.result
+        : undefined;
     const columns: DataTableColumn<ActivityRow>[] = [
-      { key: "when", label: t("activity.when"), cell: time },
-      { key: "who", label: t("activity.who"), cell: (row) => row.who },
+      {
+        key: "when",
+        label: t("activity.when"),
+        cell: (row) => html`<span part="activity-value">${time(row)}</span>`,
+      },
+      {
+        key: "who",
+        label: t("activity.who"),
+        cell: (row) => html`<span part="activity-value">${row.who}</span>`,
+      },
       {
         key: "what",
         label: t("activity.what"),
@@ -283,15 +313,15 @@ export class ActivityLogScreen extends LitElement {
         @wt-filters-clear=${() => this.#change({ who: null, group: null })}
         aria-label=${t("nav.activity_log")}
         .columns=${columns}
-        .rows=${this.result?.rows ?? []}
+        .rows=${current?.rows ?? []}
         .rowKey=${(row: ActivityRow) => row.id}
         .phoneRow=${(row: ActivityRow) => ({ title: row.sentence, detail: html`${row.detail ? html`<div>${row.detail}</div>` : nothing}${[row.who, time(row)].filter(Boolean).join(" · ")}` })}
-        .serverPaging=${{ page: this.result?.page ?? 0, pageSize: 50, total: this.result?.total ?? 0 }}
+        .serverPaging=${{ page: current?.page ?? 0, pageSize: 50, total: current?.total ?? 0 }}
         .pageRangeLabel=${pageRangeLabel}
         previousPageLabel=${t("table.previous_page")}
         nextPageLabel=${t("table.next_page")}
         @wt-page-change=${(event: CustomEvent<{ page: number }>) => this.#pages.move(event.detail.page)}
-        .loading=${!this.result && !failure}
+        .loading=${!current && !failure}
         .loadingMessage=${t("activity.loading")}
         .emptyMessage=${failure ? "" : tableNoMatches()}
         .readError=${error ? { ...error, retry: this.#retry.start } : undefined}
