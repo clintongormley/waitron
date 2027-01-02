@@ -117,7 +117,7 @@ other venues so that only one fresh setup or recovery runs at a time.
 
 If the page offers **Recover from backup** and **Set up again**, choose **Recover from backup**
 and have the backup’s master key ready. You may lose sales made after that backup. **Set up again** opens a fresh setup
-instead. If setup stopped before the restaurant could trade, choose **Start again**.
+instead. If setup stopped before the venue could trade, choose **Start again**.
 
 If another box is running Waitron and you see **Add this box as a spare**, choose it. After
 the restart, enter the main box’s address to join it. To continue with recovery or a fresh
@@ -133,7 +133,7 @@ If the backup has no usable time zone, the clock times show UTC. Recovery keeps 
 
 ### Confirm the backup
 
-If another box still runs the restaurant, choose **Add this box as a spare** to join it.
+If another box still runs the venue, choose **Add this box as a spare** to join it.
 Set up this box as the main box only when the old box, its replacement and any spare
 boxes are off for good. Check the number shown if another box took over.
 

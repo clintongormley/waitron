@@ -62,11 +62,11 @@ Si Waitron no s’ha iniciat i veus **Obre la configuració**, tria aquesta opci
 
 Si la pàgina ofereix **Recupera una còpia de seguretat** i **Torna a configurar**, tria **Recupera una còpia de seguretat** i tingues a mà la clau mestra de la còpia. Pots perdre les vendes posteriors a la còpia. Si no tens cap còpia, tria **Torna a configurar** per introduir les dades des de zero.
 
-Totes dues opcions aparten els fitxers anteriors al servidor. Si el servidor està configurat per practicar però conté vendes reals, o a l’inrevés, introdueix el correu i la contrasenya d’un administrador o la clau mestra. Si la pàgina indica que s’ha interromput la configuració inicial o que Waitron no pot obrir les dades del restaurant, no necessites contrasenya. Si tries **Recupera una còpia de seguretat**, veuràs les opcions de recuperació quan es reiniciï el servidor. Si hi ha un altre servidor amb Waitron en marxa, tria **Afegeix aquest servidor com a reserva** per obrir la pàgina d’incorporació després del reinici. Tria **Configura aquest com a servidor Waitron principal** només si el servidor de substitució, si n’hi ha, està apagat definitivament.
+Totes dues opcions aparten els fitxers anteriors al servidor. Si el servidor està configurat per practicar però conté vendes reals, o a l’inrevés, introdueix el correu i la contrasenya d’un administrador o la clau mestra. Si la pàgina indica que s’ha interromput la configuració inicial o que Waitron no pot obrir les dades d’aquest local, no necessites contrasenya. Si tries **Recupera una còpia de seguretat**, veuràs les opcions de recuperació quan es reiniciï el servidor. Si hi ha un altre servidor amb Waitron en marxa, tria **Afegeix aquest servidor com a reserva** per obrir la pàgina d’incorporació després del reinici. Tria **Configura aquest com a servidor Waitron principal** només si el servidor de substitució, si n’hi ha, està apagat definitivament.
 
 Torna a carregar la pestanya que has fet servir per configurar el servidor. Si veus **Atura la configuració**, tria **Cancel·la** perquè l’altra persona pugui continuar. Si l’atures, s’acaba la seva configuració i el servidor es reinicia. Tria **Torna a connectar** quan arrenqui.
 
-Si la configuració s’ha aturat abans d’acabar, tria **Torna a començar**. Després del reinici podràs configurar un restaurant nou o restaurar una còpia.
+Si la configuració s’ha aturat abans d’acabar, tria **Torna a començar**. Després del reinici podràs configurar un local nou o restaurar una còpia.
 
 Si la pàgina diu **La nova configuració d’aquest servidor no ha acabat**,
 tria **Recupera una còpia de seguretat**. Tria **Torna a configurar** només si no tens cap còpia.
@@ -142,7 +142,7 @@ Comprova la data i l’hora de la còpia seleccionada. Escriu la **Clau mestra**
 canviar de còpia després de triar **Revisa la còpia**. Si la pàgina mostra «Vols restaurar aquesta còpia de seguretat?»,
 tria **Enrere** fins que vegis la llista. Selecciona l’altra còpia, escriu-ne la clau mestra i torna a triar **Revisa la còpia**.
 
-Amb **Afegeix un servidor de reserva**, aquest servidor s’uneix al principal i manté una còpia de les dades del restaurant.
+Amb **Afegeix un servidor de reserva**, aquest servidor s’uneix al principal i manté una còpia de les dades del local.
 Un cop incorporat, pot prendre el relleu. Consulta [Traspassa el local a un servidor de reserva](servers.md#hand-over)
 i [Si falla el servidor principal, comença aquí](servers.md#emergency). Un servidor nou no es pot unir a un principal
 que ja no hi és. En aquest cas, tria una opció de restauració.
@@ -153,7 +153,7 @@ per obrir la còpia de seguretat.
 Si restaures des d’una memòria USB o una unitat, mantén la pàgina oberta mentre el servidor copia el fitxer. Si es tanca abans
 d’acabar, el servidor deixa de copiar i no restaura res. Torna a obrir la pàgina i repeteix la restauració.
 
-Tria **Revisa la còpia**. Si t’ho demana, tria **Configura aquest com a servidor Waitron principal** només si el servidor anterior, el que el va substituir i els de reserva estan apagats definitivament. Si un altre servidor continua gestionant el restaurant, tria **Afegeix aquest servidor com a reserva** per unir-t’hi. Si la pàgina indica que un servidor continuava en marxa, comprova de nou quin servidor continua en marxa abans de triar.
+Tria **Revisa la còpia**. Si t’ho demana, tria **Configura aquest com a servidor Waitron principal** només si el servidor anterior, el que el va substituir i els de reserva estan apagats definitivament. Si un altre servidor continua gestionant el local, tria **Afegeix aquest servidor com a reserva** per unir-t’hi. Si la pàgina indica que un servidor continuava en marxa, comprova de nou quin servidor continua en marxa abans de triar.
 
 Comprova el local, l’empresa, la data i l’hora de la còpia i el **Mode** abans de continuar.
 El servidor restaurat funcionarà en el mode indicat, **En servei** o **Preparació o demostració**. A **Més sobre aquesta

@@ -42,15 +42,15 @@ La copia del servidor de sustitución deja fuera las ventas que este servidor re
 
 Si la página ofrece **Restaurar los ajustes**, conservas la carta, las facturas y todas las ventas, incluso las posteriores a la última copia de seguridad. Introduce la clave maestra del paquete de recuperación con el que se protegieron los ajustes. Comprueba que ningún otro servidor registra ventas de este local, marca la casilla y elige **Restaurar los ajustes**.
 
-Si Waitron no se ha iniciado y ves **Abrir la configuración**, elige esta opción para ver las dos formas de recuperar el restaurante. Si te lo pide, introduce el correo y la contraseña de un administrador o la clave maestra. **Volver** vuelve a la página anterior sin mover ningún archivo.
+Si Waitron no se ha iniciado y ves **Abrir la configuración**, elige esta opción para ver las dos formas de recuperar el local. Si te lo pide, introduce el correo y la contraseña de un administrador o la clave maestra. **Volver** vuelve a la página anterior sin mover ningún archivo.
 
 Si la página ofrece **Recuperar desde una copia de seguridad** y **Configurar de nuevo**, elige **Recuperar desde una copia de seguridad** y ten a mano la clave maestra de la copia. Puedes perder las ventas posteriores a esa copia. Si no tienes una copia, elige **Configurar de nuevo** para introducir los datos desde cero.
 
-Ambas opciones apartan los archivos anteriores en el servidor. Si el servidor está configurado para practicar pero contiene ventas reales, o al revés, introduce el correo y la contraseña de un administrador o la clave maestra. Si la página indica que se interrumpió la configuración inicial o que Waitron no puede abrir los datos del restaurante, no necesitas contraseña. Tras elegir **Recuperar desde una copia de seguridad**, verás las opciones de recuperación al reiniciarse el servidor. Si hay otro servidor con Waitron en marcha, elige **Añadir este servidor como reserva** para abrir la página de unión tras el reinicio. Elige **Configurar este como servidor Waitron principal** solo si el servidor de sustitución, de haberlo, está apagado definitivamente.
+Ambas opciones apartan los archivos anteriores en el servidor. Si el servidor está configurado para practicar pero contiene ventas reales, o al revés, introduce el correo y la contraseña de un administrador o la clave maestra. Si la página indica que se interrumpió la configuración inicial o que Waitron no puede abrir los datos de este local, no necesitas contraseña. Tras elegir **Recuperar desde una copia de seguridad**, verás las opciones de recuperación al reiniciarse el servidor. Si hay otro servidor con Waitron en marcha, elige **Añadir este servidor como reserva** para abrir la página de unión tras el reinicio. Elige **Configurar este como servidor Waitron principal** solo si el servidor de sustitución, de haberlo, está apagado definitivamente.
 
 Vuelve a cargar la pestaña que usaste para la configuración. Si ves **Detener esta configuración**, elige **Cancelar** para que la otra persona pueda continuar. Si la detienes, termina su configuración y el servidor se reinicia. Pulsa **Reconectar** cuando vuelva a arrancar.
 
-Si la configuración se detuvo antes de terminar, elige **Empezar de nuevo**. Tras el reinicio podrás configurar un restaurante nuevo o restaurar una copia.
+Si la configuración se detuvo antes de terminar, elige **Empezar de nuevo**. Tras el reinicio podrás configurar un local nuevo o restaurar una copia.
 
 Si la página dice **La nueva configuración de este servidor no terminó**,
 elige **Recuperar desde una copia de seguridad**. Elige **Configurar de nuevo** solo si no tienes copia.
@@ -84,11 +84,11 @@ Apaga el servidor anterior y coordínate con los otros locales: solo una persona
 En un servidor nuevo no hace falta instalar su certificado: acepta el aviso del navegador
 y elige **Unirse o recuperar** en la primera pantalla. En «Unirse a un local existente o
 recuperarlo», elige **Restaurar desde mi ubicación de la copia de seguridad** para una copia programada o la copia en directo en tu
-propio almacenamiento, o **Restaurar desde una copia de seguridad** para un archivo local. Para una copia de Waitron Cloud, elige **Restaurar desde una copia
+propio almacenamiento, o **Restaurar desde una copia de seguridad** para un archivo de copia de seguridad. Para una copia de Waitron Cloud, elige **Restaurar desde una copia
 de seguridad** y después **Restaurar desde Waitron Cloud**.
 
 **Añadir un servidor de reserva**: este servidor se une al principal y guarda una copia de los datos del
-restaurante. Cuando termina de unirse, puede sustituirlo: consulta [Traspasar el local a un servidor
+local. Cuando termina de unirse, puede sustituirlo: consulta [Traspasar el local a un servidor
 de reserva](servers.md#hand-over) e [Iniciar aquí si ha fallado el servidor principal](servers.md#emergency).
 Un servidor nuevo no puede unirse a un principal que ya no está: en ese caso, elige una opción de
 restauración.
@@ -139,7 +139,7 @@ Cuando restauras desde una memoria USB o un disco, mantén esta página abierta 
 copia el archivo. Si la página se cierra antes de que termine la copia, el servidor deja de copiar y no
 restaura nada: abre la página y vuelve a restaurar.
 
-Después elige **Revisar copia**. Si te lo pregunta, elige **Configurar este como servidor Waitron principal** solo si el servidor anterior, el que lo sustituyó y los de reserva están apagados definitivamente. Si otro servidor sigue gestionando el restaurante, elige **Añadir este servidor como reserva** para unirte a él. Si la página indica que un servidor seguía en marcha, comprueba de nuevo qué servidor sigue en marcha antes de elegir.
+Después elige **Revisar copia**. Si te lo pregunta, elige **Configurar este como servidor Waitron principal** solo si el servidor anterior, el que lo sustituyó y los de reserva están apagados definitivamente. Si otro servidor sigue gestionando el local, elige **Añadir este servidor como reserva** para unirte a él. Si la página indica que un servidor seguía en marcha, comprueba de nuevo qué servidor sigue en marcha antes de elegir.
 
 La página muestra el local, la empresa y la fecha de la copia, y
 su **Modo**, **En vivo** o **Preparación o demostración**; **Más sobre esta copia** muestra el

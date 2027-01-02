@@ -11,7 +11,7 @@ pot impedir que s’òbriga `waitron.local`. Desactiva-la als dispositius que fa
 ## Quan obris el servidor de reserva {#spare}
 
 Si veus **Este és el servidor de reserva del local**, obri el principal per accedir a les pantalles
-i les dades del restaurant. Tria **Obri el servidor principal** si hi surt. El de reserva no accepta
+i les dades del local. Tria **Obri el servidor principal** si hi surt. El de reserva no accepta
 vendes ni permet iniciar sessió al tauler.
 
 La pàgina també indica si el servidor de reserva rep resposta del principal. Si ha deixat de
@@ -40,7 +40,7 @@ Com que `waitron.local` obri el principal, obri l’URL amb l’adreça IP que v
 del servidor nou, per exemple `http://192.168.1.20/setup/trust`. No cal instal·lar-ne el certificat.
 Accepta l’avís del navegador, tria **Unix-te o recupera** a la primera pantalla
 i després **Afig un servidor de reserva**. Si tries **Continua amb la configuració**, la pantalla
-**Configura este servidor** t’avisa si detecta un altre servidor Waitron amb un restaurant
+**Configura este servidor** t’avisa si detecta un altre servidor Waitron amb un local
 a la xarxa. La primera opció, **Unix-te com a servidor de reserva**, obri la mateixa pàgina.
 
 Escriu l’adreça del principal amb el nom, `https://waitron.local`, i tria **Unix-te**.
@@ -73,7 +73,7 @@ al servidor nou i seguix este apartat des del principi.
 A **Sistema → Servidors** del principal, busca les files **Servidor principal** i **Servidor de reserva**.
 A la de reserva, comprova el retard en segons i **Última còpia rebuda**. Mantín tots dos encesos.
 Si la còpia porta més d’un minut de retard o continua apareixent **El servidor no pot saber quan es va fer la còpia**,
-comprova la connexió del servidor de reserva a la xarxa del restaurant. Si hi diu
+comprova la connexió del servidor de reserva a la xarxa del local. Si hi diu
 **S’està reconstruint la còpia**, deixa tots dos encesos mentre es restaura.
 
 Abans del canvi s’actualitza la còpia del servidor de reserva. Revisa la còpia que t’oferix
@@ -87,7 +87,7 @@ i **Trau de la llista** tal com indica la pàgina de restabliment.
 
 ## Imprimix un codi QR per a cada servidor {#switch-label}
 
-El servidor d’un restaurant nou mostra el codi QR a **Configuració completada** i el de reserva,
+El servidor d’un local nou mostra el codi QR a **Configuració completada** i el de reserva,
 a la seua pàgina. Tria **Imprimix el codi QR** i enganxa’l al servidor corresponent.
 Per tornar-lo a imprimir, obri **Sistema → Servidors** al principal i, al menú de la fila,
 tria **Imprimix el codi QR** i després **Imprimix**. Si falla el principal, escaneja el codi
