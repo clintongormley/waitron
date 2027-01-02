@@ -403,6 +403,7 @@ export class NameTranslations {
     busy: boolean,
     change: (names: Texts) => void,
     retry: () => Promise<void>,
+    draftParent: object = this.host,
   ) {
     if (languages.length < 2) return nothing;
     const value = { name, customerName: names, ...this.review(names) };
@@ -422,7 +423,7 @@ export class NameTranslations {
     ${
       this.editing
         ? productTranslations(
-            this.host,
+            draftParent,
             this.kind,
             languages,
             value,
@@ -691,7 +692,7 @@ export class FormTranslations extends LitElement {
 }
 
 export function moduleNameTranslations(request: DashboardRequest): ModuleNameTranslations {
-  return (host, kind, id, original, languages) => {
+  return (host, kind, id, original, languages, draftParent) => {
     let editor = new NameTranslations(host, kind, original);
     const api = new TranslationsApi(request);
     const load = () => editor.load(api, languages, id);
@@ -711,7 +712,7 @@ export function moduleNameTranslations(request: DashboardRequest): ModuleNameTra
             ${translationActionStyles.cssText}
           </style>
           ${translationRows(locales, "name", names, error, undefined, false, editor.read, "name")}
-          ${editor.actions(locales, name, names, busy, change, load)}`;
+          ${editor.actions(locales, name, names, busy, change, load, draftParent)}`;
       },
     };
   };

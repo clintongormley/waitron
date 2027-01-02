@@ -3065,6 +3065,24 @@ describe("dashboard-app", () => {
       return { el, root, find, name, type, decide, save, update, getMe };
     }
 
+    it("Back protects a reason translation before Done", async () => {
+      const { find, root, name, type, decide } = await mountReasons();
+      setContentLanguages({ defaultLanguage: "en", languages: ["en", "es"] });
+      find("open-comp")!.click();
+      await expect.poll(() => name()?.value).toBe("Complaint");
+      root()!.querySelector<HTMLElement>(".translation-action wt-button")!.click();
+      const translation = () =>
+        root()!
+          .querySelector("dashboard-form-translations")
+          ?.shadowRoot?.querySelector("dashboard-content-translation-window")
+          ?.shadowRoot?.querySelectorAll("wt-input")[1];
+      await expect.poll(translation).toBeTruthy();
+      await type(translation()!, "Guest complaint");
+      history.back();
+      await decide("keep");
+      expect(translation()?.value).toBe("Guest complaint");
+    });
+
     it("marks only the overlong reason translation", async () => {
       const { find, root, name, update } = await mountReasons();
       setContentLanguages({ defaultLanguage: "en", languages: ["en", "es", "ca"] });

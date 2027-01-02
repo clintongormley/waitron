@@ -636,6 +636,7 @@ export class AdjustmentReasonsScreen extends LitElement {
         reason?.id,
         reason?.names ?? {},
         this.#languages(),
+        editor,
       );
     this.#translations = startTranslations();
     const draft = draftScopeFor(this, {

@@ -89,6 +89,7 @@ export type ModuleNameTranslations = (
   id: string | undefined,
   original: Names,
   languages: string[],
+  draftParent?: object,
 ) => ModuleNameEditor;
 
 /** What a contributed screen is handed at construction. */
