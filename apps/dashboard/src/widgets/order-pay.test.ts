@@ -298,6 +298,93 @@ it("puts cash in the drawer chosen, and offers the last one used first next time
   expect(page.inside("wt-combobox")!.value).toBe("dining");
 });
 
+it.each([
+  ["cash", "bar"],
+  ["tip", undefined],
+])("offers no Pay after a part paid by %s until the bill is read again", async (way, drawer) => {
+  const page = await paying();
+  await page.choose(way);
+  if (drawer) await page.drawer(drawer);
+  await page.type("0.50");
+  await page.send();
+  const { getOrderMoney } = page.el.api;
+  const failed = vi.fn(() => Promise.reject({ code: "connection.timed_out" }));
+  Object.assign(page.el.api, { getOrderMoney: failed });
+  page.answers[0]!.resolve();
+  await expect.poll(page.host).toBeNull();
+  await expect.poll(() => page.button("Close bill")).toMatchObject({ disabled: false });
+  expect(failed).toHaveBeenCalled();
+  expect(page.buttons()).toEqual(["Close bill"]);
+  expect(page.root.querySelector(".first-read-notice")!.textContent).toContain("Try again");
+  page.box.money = { ...TIPPED, outstanding: "1.50", tipToUse: "1.50" };
+  Object.assign(page.el.api, { getOrderMoney });
+  page.el.api.liveData.invalidate([{ type: "bill_payments" }]);
+  await expect.poll(page.buttons).toEqual(["Pay €1.50", "Close bill"]);
+  expect(page.sent).toHaveLength(1);
+});
+
+/** Answers every later read of the bill's money, or of the bill, only when the test says. */
+function holdReads(page: Awaited<ReturnType<typeof paying>>, name: "getOrder" | "getOrderMoney") {
+  const read = page.el.api[name] as (id: string) => Promise<unknown>;
+  const held: { answer(): void; fail(): void }[] = [];
+  Object.assign(page.el.api, {
+    [name]: (id: string) =>
+      new Promise((resolve, reject) => {
+        held.push({
+          answer: () => resolve(read(id)),
+          fail: () => reject({ code: "connection.timed_out" }),
+        });
+      }),
+  });
+  return { held, release: () => Object.assign(page.el.api, { [name]: read }) };
+}
+
+async function payingPartInCash() {
+  const page = await paying();
+  await page.choose("cash");
+  await page.drawer("bar");
+  await page.type("0.50");
+  await page.send();
+  return page;
+}
+
+it("offers no Pay after a part payment when the bill changes again before its money is read", async () => {
+  const page = await payingPartInCash();
+  const money = holdReads(page, "getOrderMoney");
+  page.answers[0]!.resolve();
+  await expect.poll(() => money.held.length).toBe(2);
+  page.el.api.liveData.invalidate([{ type: "print_jobs" }]);
+  await expect.poll(() => money.held.length).toBe(3);
+  await expect.poll(() => page.button("Close bill")).toMatchObject({ disabled: false });
+  expect(page.buttons()).toEqual(["Close bill"]);
+  expect(page.host()).toBeNull();
+  for (const read of money.held) read.fail();
+  await expect.poll(() => page.root.querySelector(".first-read-notice")).not.toBeNull();
+  expect(page.buttons()).toEqual(["Close bill"]);
+  page.box.money = { ...TIPPED, outstanding: "1.50", tipToUse: "1.50" };
+  money.release();
+  page.el.api.liveData.invalidate([{ type: "bill_payments" }]);
+  await expect.poll(page.buttons).toEqual(["Pay €1.50", "Close bill"]);
+  expect(page.sent).toHaveLength(1);
+});
+
+it("offers no Pay after a part payment when a read from before it lands and the next one fails", async () => {
+  const page = await payingPartInCash();
+  const money = holdReads(page, "getOrderMoney");
+  const order = holdReads(page, "getOrder");
+  page.el.api.liveData.invalidate([{ type: "devices" }]);
+  await expect.poll(() => money.held.length).toBe(1);
+  page.answers[0]!.resolve();
+  await expect.poll(() => order.held.length).toBe(1);
+  money.held[0]!.answer();
+  await expect.poll(() => money.held.length).toBe(2);
+  order.held[0]!.answer();
+  await expect.poll(() => money.held.length).toBe(3);
+  money.held[2]!.fail();
+  await expect.poll(() => page.button("Close bill")).toMatchObject({ disabled: false });
+  expect(page.buttons()).toEqual(["Close bill"]);
+});
+
 it("takes a part and then the rest", async () => {
   const edit = { ...EDIT, editorVersion: 4 };
   const page = await paying();
@@ -381,6 +468,14 @@ it("shows Cash as plain text with its only drawer when the bill holds no tip", a
     "bill-1",
     { submissionId: ID, amount: "2.00", drawer: "bar", expectedEdit: EDIT },
   ]);
+});
+
+it("stands Cash to 8 px under Cash when that is the only way", async () => {
+  const page = await paying({ ...UNTIPPED, drawers: [BAR] });
+  const field = page.inside("wt-combobox")!;
+  await field.updateComplete;
+  const way = page.inside("p[data-way]")!.getBoundingClientRect();
+  expect(field.getBoundingClientRect().top - way.bottom).toBeCloseTo(8, 0);
 });
 
 it.each([
@@ -531,6 +626,26 @@ it.each([
   await page.send();
   expect(page.sent).toEqual([]);
   expect(page.inside("wt-combobox")!.error).toBe("That drawer is unavailable.");
+});
+
+it("sends the drawer chosen when the last one goes, and says above the buttons that it is unavailable", async () => {
+  const page = await paying();
+  await page.choose("cash");
+  await page.drawer("bar");
+  page.box.money = { ...TIPPED, drawers: [] };
+  page.el.api.liveData.invalidate([{ type: "printers" }]);
+  await expect.poll(() => page.inside("wt-combobox")).toBeNull();
+  for (const press of [0, 1]) {
+    await page.send();
+    expect(page.sent[press]).toEqual([
+      "cash",
+      "bill-1",
+      { submissionId: ID, amount: "2.00", drawer: "bar", expectedEdit: EDIT },
+    ]);
+    page.answers[press]!.reject({ code: "drawer.assignment_changed" });
+    await expect.poll(page.red).toBe("That drawer is unavailable.");
+    await expect.poll(() => page.main().loading).toBe(false);
+  }
 });
 
 it("says above the buttons that the drawer is unavailable when none is left", async () => {

@@ -25,6 +25,16 @@ it("starts with the last eligible Dashboard drawer and keeps it for cash outside
   expect(ui.readRefundDrawer(drawers)).toBe("side");
 });
 
+it("starts on the only drawer, or else the last one used while it is listed", () => {
+  const office = { id: "office", name: "Office" };
+  expect(ui.startingDrawer([])).toBe("");
+  expect(ui.startingDrawer(drawers)).toBe("");
+  localStorage.setItem(key, "side");
+  expect(ui.startingDrawer(drawers)).toBe("side");
+  expect(ui.startingDrawer([office])).toBe("office");
+  expect(ui.startingDrawer([office, drawers[0]!])).toBe("");
+});
+
 it("keeps the most recent drawer in this session when storage refuses a write", () => {
   localStorage.setItem(key, "bar");
   vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => {

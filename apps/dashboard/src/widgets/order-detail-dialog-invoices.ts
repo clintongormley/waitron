@@ -16,6 +16,13 @@ export function invoiceNumber(invoice: OrderInvoiceReferenceDto, canInspect: boo
     : number;
 }
 
+/** The name the server's `invoicePdfFileName` gives the file (`apps/server/src/orders-invoice-pdf.ts`). */
+export function pdfFileName(invoiceNumber: string): string {
+  const cut = invoiceNumber.lastIndexOf("/");
+  const series = invoiceNumber.slice(0, cut).replace(/[^A-Za-z0-9_.-]/g, "_");
+  return `${series}-${invoiceNumber.slice(cut + 1)}.pdf`;
+}
+
 export const invoiceLines = (
   detail: OrderDetailDto,
   date: (at: string) => string,

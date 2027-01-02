@@ -29,6 +29,13 @@ export type BillChange = { id: string } & (
 export type ReopenedPayment =
   { change: "cash"; payment: OrderCashPayment } | { change: "tip"; payment: OrderTipPayment };
 
+/** Anything the bill's window sends about the bill's money. */
+export type BillRequest = Settlement | BillChange;
+
+/** The request a sign-in kept while the bill's window was drawn again. */
+export const handedOver = (continuation?: DashboardPermissionContinuation) =>
+  continuation?.takeHandOver(ORDER_SETTLEMENT) as BillRequest | undefined;
+
 const BILL_CHANGE = "[data-bill-change]";
 export const PAY = "[data-pay-bill]";
 
@@ -50,16 +57,14 @@ export const answered = (request: Retry | BillChange, balance: OrderMoney, reope
 export const takesPayment = (balance: OrderMoney, reopened: boolean) =>
   reopened && !!balance.edit && stringToCents(balance.outstanding) > 0;
 
-type Sending = Settlement | BillChange | null;
-
-const isSending = (sending: Sending, id: string, ...changes: BillChange["change"][]) =>
+const isSending = (sending: BillRequest | null, id: string, ...changes: BillChange["change"][]) =>
   !!sending && "change" in sending && sending.id === id && changes.includes(sending.change);
 
 export function payButton(
   id: string,
   balance: OrderMoney,
   reopened: boolean,
-  sending: Sending,
+  sending: BillRequest | null,
   press: () => void,
 ) {
   if (!takesPayment(balance, reopened)) return nothing;
@@ -81,7 +86,7 @@ export function billChangeButton(
   id: string,
   balance: OrderMoney,
   reopened: boolean,
-  sending: Sending,
+  sending: BillRequest | null,
   press: (request: BillChange) => void,
 ) {
   if (reopened ? balance.payments.some((p) => p.state === "pending") : !balance.mayReopen)
@@ -148,7 +153,7 @@ export async function sendBillChange(
     }
     const code = codeOf(error);
     if (unanswered(code)) return "unanswered";
-    const why = refusalText(code);
+    const why = refusalText(code === "working_order.out_of_date" ? "bill.changed" : code);
     const words = billMoneyWords(currentLocale());
     return {
       refusal:

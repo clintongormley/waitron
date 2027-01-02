@@ -1,15 +1,15 @@
 import { decimal, formatMoney, stringToCents, subtractDecimal } from "@waitron/shared";
 import {
   amountField,
+  amountUpTo,
   baseStyles,
   cashFrom,
   draftScopeFor,
   EMPTY_REQUIRED,
   type LeaveReason,
-  readRefundDrawer,
   refundFooter,
   refundMaximum,
-  typedMoney,
+  startingDrawer,
 } from "@waitron/ui";
 import { wayLines } from "@waitron/ui/src/bill-money/way-lines.js";
 import { billMoneyWords, fill } from "@waitron/ui/src/i18n/bill-money-strings.js";
@@ -75,8 +75,7 @@ export class OrderPay extends LitElement {
   override connectedCallback() {
     super.connectedCallback();
     const { drawers = [] } = this.balance;
-    const drawer = drawers.length === 1 ? drawers[0]!.id : readRefundDrawer(drawers);
-    this.draft = { ...this.draft, drawer: drawer ?? "" };
+    this.draft = { ...this.draft, drawer: startingDrawer(drawers) };
     this.#scope = draftScopeFor<PayDraft>(this, {
       id: this,
       current: () => this.draft,
@@ -119,37 +118,36 @@ export class OrderPay extends LitElement {
     const tipGone = this.#tipOffered && !tip && !this.busy;
     const chosen = tipGone && this.draft.way === "tip" ? "" : this.draft.way;
     const way = this.#tipOffered ? chosen : "cash";
-    const requested = typedMoney(typed ?? outstanding);
-    const cents = requested ? stringToCents(requested) : 0;
-    const asked = cents > 0 && cents <= stringToCents(outstanding) ? requested : null;
-    const listed = drawers.some(({ id }) => id === drawer);
+    const asked = amountUpTo(typed ?? outstanding, outstanding);
+    const amount = asked && tip && way === "tip" ? refundMaximum(tip, asked) : asked;
+    const gone = !!drawers.length && !!drawer && !drawers.some(({ id }) => id === drawer);
+    const missing = !amount
+      ? "wt-price-input"
+      : !way
+        ? "wt-choice-tile"
+        : way === "cash" && drawers.length && (gone || !drawer)
+          ? "wt-combobox"
+          : null;
     return {
       outstanding,
       drawers,
       tip,
       tipGone,
       way,
-      amount: asked && tip && way === "tip" ? refundMaximum(tip, asked) : asked,
-      drawer: listed ? drawer : "",
-      drawerGone: way === "cash" && !!drawers.length && !!drawer && !listed,
+      amount,
+      drawer: gone ? "" : drawer,
+      drawerGone: way === "cash" && gone,
+      missing,
     };
   }
 
   #send() {
-    const { outstanding, drawers, way, amount, drawer } = this.#read();
-    const missing = !amount
-      ? "wt-price-input"
-      : !way
-        ? "wt-choice-tile"
-        : way === "cash" && drawers.length && !drawer
-          ? "wt-combobox"
-          : null;
+    const { outstanding, way, amount, drawer, missing } = this.#read();
+    this.attempted = true;
     if (missing) {
-      this.attempted = true;
       this.renderRoot.querySelector<HTMLElement>(missing)!.focus();
       return;
     }
-    this.attempted = true;
     const payment = {
       submissionId: crypto.randomUUID(),
       amount: amount!,
@@ -163,7 +161,8 @@ export class OrderPay extends LitElement {
   }
 
   override render() {
-    const { outstanding, drawers, tip, tipGone, way, amount, drawer, drawerGone } = this.#read();
+    const read = this.#read();
+    const { outstanding, drawers, tip, tipGone, way, amount, drawer, drawerGone } = read;
     const { typed } = this.draft;
     const { busy } = this;
     const attempted = this.attempted && !busy;
@@ -172,7 +171,6 @@ export class OrderPay extends LitElement {
     const money = (value: string) => formatMoney(value, locale);
     const left = amount ? subtractDecimal(decimal(outstanding), decimal(amount)) : "0.00";
     const asksDrawer = !!drawers.length;
-    const incomplete = !amount || !way || (way === "cash" && asksDrawer && !drawer);
     const { field } = amountField({
       name: "amount",
       label: t("sales.amount"),
@@ -259,7 +257,7 @@ export class OrderPay extends LitElement {
           <wt-button
             variant="primary"
             .loading=${busy}
-            .disabled=${attempted && incomplete}
+            .disabled=${attempted && !!read.missing}
             @click=${this.#send}
             >${
               way !== "tip"

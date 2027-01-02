@@ -1,6 +1,6 @@
 import { html, render } from "lit";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { amountField, typedAmount, typedMoney } from "../index.js";
+import { amountField, amountUpTo, typedAmount, typedMoney } from "../index.js";
 import type { AmountFieldOptions } from "./amount-field.js";
 import { cleanup, mount } from "../test-helpers.js";
 
@@ -65,6 +65,18 @@ describe("the amount a person typed", () => {
   it.each(["", "abc", "-5", "1,234", "1000000000"])("refuses %j", (typed) => {
     expect(typedAmount(typed)).toBeNull();
     expect(typedMoney(typed)).toBeNull();
+  });
+
+  it.each([
+    ["0,01", "0.01"],
+    ["5", "5.00"],
+    ["12,50", "12.50"],
+    ["0", null],
+    ["12.51", null],
+    ["", null],
+    ["x", null],
+  ])("reads %j as %s where the most is 12.50", (typed, amount) => {
+    expect(amountUpTo(typed, "12.50")).toBe(amount);
   });
 
   it("reads two spellings of one amount as the same money", () => {

@@ -1,24 +1,18 @@
 import { html, type LitElement } from "lit";
-import { cashFrom, readRefundDrawer } from "@waitron/ui";
+import { cashFrom, startingDrawer } from "@waitron/ui";
 import type { TillApi } from "../api/client.js";
 import type { DeviceEquipment } from "../api/device-session-api.js";
 import type { RefundRight } from "../state/bill-state.js";
-import {
-  compareDecimal,
-  decimal,
-  formatMoney,
-  isZeroDecimal,
-  MONEY_SCALE,
-  toScale,
-} from "@waitron/shared";
+import { decimal, formatMoney, isZeroDecimal } from "@waitron/shared";
 import type { RefundDestination } from "../api/payments-api.js";
 import {
   refundSubmissionFor,
-  typedAmount,
   type RefundAsk,
   type RefundSubmission,
 } from "../state/bill-payment.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
+
+export { amountUpTo as refundAmount } from "@waitron/ui";
 
 export function cashPayoutRefusal(code: string): string | undefined {
   return code === "drawer.no_printer" ? t("refund_payout.no_drawer") : undefined;
@@ -52,17 +46,6 @@ export function missingRefundRight(
   return (["sale.refund", "payment.take"] as const).find(
     (right) => rights.includes(right) && !permissions.includes(right),
   );
-}
-
-/** What a refund's amount field holds, at the money scale, or null when it is not above zero and up
- * to `most`. */
-export function refundAmount(text: string, most: string): string | null {
-  const typed = typedAmount(text);
-  if (typed === null) return null;
-  const amount = decimal(typed);
-  if (compareDecimal(amount, decimal("0")) <= 0 || compareDecimal(amount, decimal(most)) > 0)
-    return null;
-  return toScale(amount, MONEY_SCALE);
 }
 
 export function refundAmountInvalid(most: string): string {
@@ -142,8 +125,7 @@ export class RefundDrawer {
       const drawers = await api.refundDrawers({ signal: read.signal });
       if (read.signal.aborted) return;
       this.drawers = drawers;
-      if (drawers && !unavailable)
-        this.value = drawers.length === 1 ? drawers[0]!.id : (readRefundDrawer(drawers) ?? "");
+      if (drawers && !unavailable) this.value = startingDrawer(drawers);
     } catch {
       if (read.signal.aborted) return;
       this.failed = true;

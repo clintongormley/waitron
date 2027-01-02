@@ -29,6 +29,7 @@ import { billMoneyWords, fill } from "@waitron/ui/src/i18n/bill-money-strings.js
 import { currentLocale, t, fill as label } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { methodName } from "./alert-format.js";
+import type { BillRequest } from "./order-reopen.js";
 import type { OrderMoney, OrderDetailDto, OrderRefundDto } from "../api/orders-api.js";
 import type { PaymentFigure } from "../api/reporting-api.js";
 
@@ -283,17 +284,12 @@ export function cardFields(
   const value = draft ?? {
     paymentId: selected ? key(selected) : "",
     amount: overpaid,
-    drawer: drawers.length === 1 ? drawers[0]!.id : (ui.readRefundDrawer(drawers) ?? ""),
+    drawer: ui.startingDrawer(drawers),
     note: "",
   };
   const paymentId = selected?.paymentId ?? selected?.shares?.[0]?.paymentId ?? "";
-  const requested = ui.typedMoney(value.amount);
-  const valid =
-    !!paymentId &&
-    !!selected?.available &&
-    !!requested &&
-    compareDecimal(requested, decimal("0")) > 0 &&
-    compareDecimal(requested, decimal(overpaid)) <= 0;
+  const requested = ui.amountUpTo(value.amount, overpaid);
+  const valid = !!paymentId && !!selected?.available && !!requested;
   const amount = valid ? decimal(ui.refundMaximum(selected.maximum, requested)) : decimal("0");
   const asked = valid ? requested : overpaid;
   const left = subtractDecimal(decimal(keptTip ? asked : overpaid), amount);
@@ -453,6 +449,9 @@ export const moneyStyles = [
   ui.billHistoryStyles,
   paymentLineStyles,
   css`
+    p[data-way] + wt-combobox {
+      margin-block-start: var(--wt-space-2);
+    }
     /* The height of Cash from or Note under the chosen way, less the wider gaps wayLines() draws without it. */
     [data-cash-room] {
       padding-block-end: calc(var(--wt-field-height) + (1 - var(--ways)) * var(--wt-space-1));
@@ -473,7 +472,7 @@ export const moneyStyles = [
 
 export function settlementButtons(
   balance: OrderMoney,
-  sending: object | null,
+  sending: BillRequest | null,
   refund: () => void,
   keep: (() => void) | undefined,
 ) {

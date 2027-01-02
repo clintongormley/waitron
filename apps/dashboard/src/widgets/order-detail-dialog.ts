@@ -55,7 +55,7 @@ import type {
 } from "../api/orders-api.js";
 import { allergenLabel } from "../i18n/domain.js";
 import { deliveryWords, attemptLine, emailLabel } from "./order-detail-dialog-delivery.js";
-import { invoiceLines, invoiceNumber } from "./order-detail-dialog-invoices.js";
+import { invoiceLines, invoiceNumber, pdfFileName } from "./order-detail-dialog-invoices.js";
 import { itemLabel, takenOffSections } from "./order-detail-dialog-taken-off.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -137,13 +137,6 @@ function historyLines(
   ]
     .sort((a, b) => b.at - a.at)
     .map((entry) => entry.line);
-}
-
-/** The name the server's `invoicePdfFileName` gives the file (`apps/server/src/orders-invoice-pdf.ts`). */
-export function pdfFileName(invoiceNumber: string): string {
-  const cut = invoiceNumber.lastIndexOf("/");
-  const series = invoiceNumber.slice(0, cut).replace(/[^A-Za-z0-9_.-]/g, "_");
-  return `${series}-${invoiceNumber.slice(cut + 1)}.pdf`;
 }
 
 function without(ids: ReadonlySet<string>, id: string): ReadonlySet<string> {
@@ -232,7 +225,7 @@ export class OrderDetailDialog extends LitElement {
     if (this.orderId === null) this.#queries.release("getOrder");
     else void this.#load();
   }
-  @state() private settling: orderMoney.Settlement | orderReopen.BillChange | null = null;
+  @state() private settling: orderReopen.BillRequest | null = null;
   @state() private paying = false;
   @state() private changedBalance: false | "refund" | "keep" = false;
   readonly #unanswered = new Map<string, orderMoney.Retry | orderReopen.BillChange>();
@@ -264,10 +257,14 @@ export class OrderDetailDialog extends LitElement {
     const refused = typeof outcome === "object";
     if (outcome === "unanswered") this.#unanswered.set(id, request);
     this.api.liveData.invalidate([{ type: "working_orders" }]);
+    const held = this.balance;
     if (refused || outcome === "done") {
       this.#unanswered.delete(id);
       for (const read of ["getOrder", "getOrderMoney"] as const) await this.#queries.settled(read);
     }
+    const unread = this.balance === held || this.#queries.failing("getOrderMoney");
+    if (shown() && this.balance && outcome === "done" && unread)
+      this.balance = { ...this.balance, edit: undefined };
     const done = refused ? orderReopen.standsAs(request, this.#reopened) : outcome === "done";
     if (shown() && refused && !done) this.refusal = outcome.refusal;
     this.settling = null;
@@ -290,7 +287,7 @@ export class OrderDetailDialog extends LitElement {
       void this.#settle({ id: this.orderId!, ...payment }),
   };
 
-  async #settle(request: orderMoney.Settlement | orderReopen.BillChange) {
+  async #settle(request: orderReopen.BillRequest) {
     if (this.settling || !this.balance) return;
     if ("change" in request) return this.#changeBill(request);
     if (
@@ -664,8 +661,7 @@ export class OrderDetailDialog extends LitElement {
             this.balance = balance;
             if (answered && "change" in retry) this.#returnToBill(orderReopen.nextButton(retry));
             this.#syncReread();
-            const request = this.permissionContinuation?.takeHandOver(ORDER_SETTLEMENT) as
-              orderMoney.Settlement | orderReopen.BillChange | undefined;
+            const request = orderReopen.handedOver(this.permissionContinuation);
             if (request?.id === detail.row.id) void this.#settle(request);
           })
           .catch(() => undefined);

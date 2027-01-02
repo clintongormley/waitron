@@ -121,23 +121,23 @@ it("moves the focus to Close bill, and after closing to Reopen bill", async () =
   }
 });
 
-it.each(["working_order.out_of_date", "bill.reopened", "authorization.not_permitted"])(
-  "says Not reopened and why when the box refuses with %s",
-  async (code) => {
-    const page = await shown();
-    await page.press("Reopen bill");
-    page.answers[0]!.reject({ code });
-    const why = codeMessage(code);
-    expect(why).not.toBe(codeMessage("unknown.code"));
-    await expect.poll(page.line).toBe(`Not reopened. ${why.replace(/\.$/, "")}.`);
-    expect(page.signIn).not.toHaveBeenCalled();
-    expect(page.button("Reopen bill")).toMatchObject({ loading: false, disabled: false });
-    expect(page.button("Check again")).toBeUndefined();
-    await page.press("Reopen bill");
-    await answered(page.answers, 2);
-    expect(page.line()).toBe("");
-  },
-);
+it.each([
+  ["working_order.out_of_date", "Someone else changed this bill."],
+  ["bill.reopened", codeMessage("bill.reopened")],
+  ["authorization.not_permitted", codeMessage("authorization.not_permitted")],
+])("says Not reopened and why when the box refuses with %s", async (code, why) => {
+  const page = await shown();
+  await page.press("Reopen bill");
+  page.answers[0]!.reject({ code });
+  expect(why).not.toBe(codeMessage("unknown.code"));
+  await expect.poll(page.line).toBe(`Not reopened. ${why.replace(/\.$/, "")}.`);
+  expect(page.signIn).not.toHaveBeenCalled();
+  expect(page.button("Reopen bill")).toMatchObject({ loading: false, disabled: false });
+  expect(page.button("Check again")).toBeUndefined();
+  await page.press("Reopen bill");
+  await answered(page.answers, 2);
+  expect(page.line()).toBe("");
+});
 
 it("gives the box's reason alone when Close bill is refused", async () => {
   const page = await shown(OWES, { open: true });
@@ -269,7 +269,7 @@ it("gives the reason and the button back when Check again is refused", async () 
   await expect.poll(() => page.button("Check again")).toBeDefined();
   await page.press("Check again");
   page.answers[1]!.reject({ code: "working_order.out_of_date" });
-  await expect.poll(page.line).toBe("Not reopened. Someone else changed this order.");
+  await expect.poll(page.line).toBe("Not reopened. Someone else changed this bill.");
   expect(page.button("Check again")).toBeUndefined();
   expect(page.buttons()).toEqual(["Reopen bill"]);
 });
