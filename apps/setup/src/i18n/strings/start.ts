@@ -355,7 +355,7 @@ export const startEs: Record<keyof typeof startEn, string> = {
   "connect.refusal.join_code_taken":
     "Otro servidor ya está usando este código de unión. Vuelve a intentarlo para obtener otro.",
   "connect.refusal.join_full":
-    "El servidor principal ha recibido demasiadas solicitudes de incorporación. Aceptará otra después de las {retryAt}.",
+    "El servidor principal ha recibido demasiadas solicitudes de unión. Aceptará otra después de las {retryAt}.",
   "connect.refusal.join_waiting":
     "Este servidor ya está pidiendo unirse o todavía está terminando su última solicitud. Pulsa «Empezar de nuevo» para terminarla y empezar otra.",
   "connect.refusal.join_approving":

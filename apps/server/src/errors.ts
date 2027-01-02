@@ -1757,11 +1757,6 @@ declare module "@waitron/shared" {
      * cancelled first.
      */
     "mirror.join_waiting": Record<string, never>;
-    /**
-     * A join cancel, Yes or start without the current join's handle, while the page holding that handle
-     * read the join's state in the last 15 seconds.
-     */
-    /** A Finish joining without the current join's handle. */
     "mirror.join_handle_invalid": Record<string, never>;
     /** A secret file's path, from a backup archive being restored, would land outside the state
      * folder or on a first-setup host file. */
