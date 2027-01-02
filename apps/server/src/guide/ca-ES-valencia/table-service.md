@@ -2172,7 +2172,7 @@ segons el servei. Per exemple, pots deixar la terrassa buida en el conjunt Està
 un conjunt Terrassa d’estiu. Tria una zona dins d’un conjunt per a col·locar-ne les taules. En un
 mòbil, toca el nombre de zones del conjunt per a mostrar primer les zones.
 
-Quan afiges les primeres taules, tria la sala com a **Zona inicial** en el perfil **Cambrer** i selecciona **Taules** en **Més → Este dispositiu → Comença a** en la caixa.
+Quan afiges les primeres taules, tria la sala com a **Zona inicial** en el perfil **Cambrer** i selecciona **Taules** en **Més → Este dispositiu → Comença a** en cada dispositiu que use este perfil.
 
 Prem **Col·loca** al costat de cada taula que vulgues en el plànol i després **Guarda**.
 En la caixa, tria [Actualitza el plànol](table-service.md#zone-reset) quan veges l’opció.

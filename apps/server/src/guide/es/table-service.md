@@ -2146,7 +2146,7 @@ ejemplo, puedes dejar la terraza libre en el conjunto Estándar y abrirla en el 
 verano. Elige una zona dentro de un conjunto para colocar sus mesas. En el móvil, toca el número
 de zonas del conjunto para verlas primero.
 
-Cuando añadas las primeras mesas, elige la sala como **Zona inicial** en el perfil **Camarero** y selecciona **Mesas** en **Más → Este dispositivo → Empezar en** en la caja.
+Cuando añadas las primeras mesas, elige la sala como **Zona inicial** en el perfil **Camarero** y selecciona **Mesas** en **Más → Este dispositivo → Empezar en** en cada dispositivo que use este perfil.
 
 Pulsa **Colocar** junto a cada mesa que quieras en el plano y después **Guardar**.
 En la caja, elige [Actualizar plano](table-service.md#zone-reset) cuando aparezca la opción.

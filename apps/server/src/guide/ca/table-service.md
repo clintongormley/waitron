@@ -2071,7 +2071,7 @@ A **Departaments**, tria el teu departament i obre **Plànols de sala** per dist
 deixar la terrassa lliure al conjunt Estàndard i obrir-la en un conjunt Terrassa d’estiu. Tria una zona
 d’un conjunt per col·locar-hi les taules. En un mòbil, toca primer el nombre de zones del conjunt per mostrar-les.
 
-Quan afegeixis les primeres taules, tria la sala com a **Zona inicial** al perfil **Cambrer** i selecciona **Taules** a **Més → Aquest dispositiu → Comença a** a la caixa.
+Quan afegeixis les primeres taules, tria la sala com a **Zona inicial** al perfil **Cambrer** i selecciona **Taules** a **Més → Aquest dispositiu → Comença a** a cada dispositiu que faci servir aquest perfil.
 
 Prem **Col·loca** al costat de cada taula que vulguis al plànol i després **Desa**.
 A la caixa, tria [Actualitza el plànol](table-service.md#zone-reset) quan vegis l’opció.

@@ -112,7 +112,7 @@ Leave the older Pay window's reader and printer row (`till[0]`): it belongs to *
 After part 4, because they share files.
 
 - Edit a profile opens from the row on the page, as Devices, Printers and Prep stations do (`profiles[3]`). Change "Devices and profiles" under "Couldn't load" in `docs/design/dashboard-devices.md` to match.
-- **A printer or reader that is switched off is marked in the Devices list**, wide and on a phone (`devices[5]`). Use the words Edit already uses (`printerChoiceDetail`). **This waits for a drawing.**
+- **A card reader that is switched off is marked “(Unavailable)” in the Devices list**, wide and on a phone, and in Edit device (A2796 drawings 06 and 07, 2 January 2027). This applies to card readers only.
 - A link to one device opens it as soon as the devices are read (`devices[7]`).
 - The profile page keeps its form in one piece, as the others do (`profiles[4]`), and no longer remembers an order nobody can change (`profiles[6]`). Card readers stay in name order.
 - The smaller ones marked SAME: `profiles[7]`, `[10]` to `[13]`, and `devices[8]`, `[9]`, `[13]`, `[14]`, `[17]`.
@@ -136,7 +136,7 @@ Reading the card readers again after a refused save (`profiles[15]`); Save on a 
 
 ## Who lands it
 
-Nothing here decides or files tax. Parts 3, 4, 7 and 9 get full review: who can take money, permissions, two devices wanting one thing, and the database's columns. **For the owner before landing:** the drawing for part 8 and pictures of it as built.
+Nothing here decides or files tax. Parts 3, 4, 7 and 9 get full review: who can take money, permissions, two devices wanting one thing, and the database's columns. **For the owner before landing:** pictures of part 8 as built.
 
 ## Order
 
