@@ -42,6 +42,10 @@ publication dates, imports), so it needs a decision.
 
 ## Decisions and deliberate limits
 
+- **A2820, owner 2027-01-02.** Saving hours doesn't check whether the start of the day changed while the page was open: hours that clash with a waiting start are still refused. A painting page left open overnight during such a change
+  can save a block on the next morning. Painting pages don't take in other people's changes while there are unsaved ones: the last save wins, and on a special day it decides the name and the dates. Replaces, when built, the
+  months listed when Year can't be read (A759), the old addresses that open an editor (A722), and the Week's 560 px width, below. [Design](../superpowers/specs/2027-01-02-a2820-simpler-opening-hours-design.md)
+
 - **A1523, owner 2026-12-22.** Leave out cover charges. Use the table’s main menu for the full
   price of a dish it lists, even when staff pick it from another menu. Moving tables keeps the
   prices of dishes already ordered. [Zone menus](../superpowers/plans/2026-12-22-g-a1523-zone-menu.md)
