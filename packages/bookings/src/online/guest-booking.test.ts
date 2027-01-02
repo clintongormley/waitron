@@ -4,8 +4,6 @@ import {
   diningTables,
   floorZones,
   outgoingMail,
-  readSettings,
-  saveSettings,
   subscribeToChanges,
   withTransaction,
   type Transaction,
@@ -22,8 +20,9 @@ import { offerArea, paintDay, seedBooking } from "../testing/booking-slot.js";
 import { fakeCore } from "../testing/fake-core.js";
 import { BOOKINGS_TEST_MIGRATIONS } from "../testing/migrations.js";
 import { at, businessDay, oneTable } from "../testing/one-table.js";
+import { saveOnlineSettings } from "../testing/online-settings.js";
 import { BOOKINGS_GUEST_SAVES as saves } from "./guest-booking.js";
-import { ONLINE_BOOKING_SETTINGS, type OnlineBookingSettings } from "./settings.js";
+import type { OnlineBookingSettings } from "./settings.js";
 
 const suite = useVenueDb({ migrations: BOOKINGS_TEST_MIGRATIONS });
 const core = fakeCore({ nodeId: "unused" }).bookingAdvances;
@@ -60,23 +59,8 @@ async function venue(tx: Transaction) {
   const fixture = await oneTable(tx);
   const { departmentId } = fixture.ask;
   await offerArea(tx, departmentId, fixture.zoneId, businessDay);
-  const settings = async (doc: Record<string, Partial<OnlineBookingSettings>>) => {
-    const { revision: expectedRevision } = await readSettings(tx, ONLINE_BOOKING_SETTINGS);
-    const standard: OnlineBookingSettings = {
-      enabled: true,
-      opens: { kind: "daily", days: 60 },
-      lastBookingMinutes: 60,
-      lastChangeMinutes: 120,
-      lateMinutes: 15,
-      message: {},
-    };
-    const full = Object.entries(doc).map(([id, over]) => [id, { ...standard, ...over }]);
-    await saveSettings(tx, ONLINE_BOOKING_SETTINGS, {
-      doc: Object.fromEntries(full),
-      expectedRevision,
-      personId: null,
-    });
-  };
+  const settings = (doc: Record<string, Partial<OnlineBookingSettings>>) =>
+    saveOnlineSettings(tx, doc);
   await settings({ [departmentId]: { address: "sol" } });
   const addBar = async () => {
     const values = { name: "Bar", tradingName: "Bar" };
