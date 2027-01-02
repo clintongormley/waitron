@@ -1043,8 +1043,8 @@ describe("till-table-order-screen: the period line above the menu box", () => {
         zoneOpen: true,
         keepOpen: null,
       },
-      zoneName: "Dining room",
-      receiptEquipment: { id: "p1", name: "Bar receipt printer by the door", available: false },
+      zoneName: "Dining room beside the garden and the fountain",
+      receiptEquipment: { id: "p1", name: "Bar printer", available: false },
     });
     await resizeTestWindow(width);
     host.style.width = `${width}px`;

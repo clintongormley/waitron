@@ -2889,8 +2889,7 @@ it.each(["counter", "table"] as const)(
     const screen = () => (kind === "counter" ? counter(el) : tableScreen(el));
     const status = () =>
       screen().shadowRoot!.querySelector("[data-receipt-status]")?.textContent?.trim();
-    if (kind === "table")
-      await expect.poll(status).toBe("Receipt printer unavailable: Front printer");
+    if (kind === "table") await expect.poll(status).toBe("No receipt printer");
     else expect(status()).toBeUndefined();
     const before = read.mock.calls.length;
     available = true;
