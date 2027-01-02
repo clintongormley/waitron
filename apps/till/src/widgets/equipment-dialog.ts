@@ -19,6 +19,7 @@ import "./equipment-scanner.js";
 import { trackDialog } from "./track-dialog.js";
 import {
   equipmentOption,
+  freeToChoose,
   inheritEquipmentOption,
   noneFor,
   pickedUpMessage,
@@ -624,12 +625,9 @@ export class TillEquipmentDialog extends LitElement {
   #onPick(equipment: RoleEquipment, value: string): void {
     if (this.saving) return;
     const current = equipment.selection === "default" ? "" : (equipment.chosenId ?? "");
-    if (value === current) {
-      const item = this.#unheldDefault(equipment);
-      if (item === null || !item.available || item.busy || item.heldBy !== null) {
-        this.#forgetPick(equipment.role);
-        return;
-      }
+    if (value === current && !freeToChoose(equipment)) {
+      this.#forgetPick(equipment.role);
+      return;
     }
     if (value === "") {
       this.#stage({ role: equipment.role, selection: "default", via: "list", takeOver: false });

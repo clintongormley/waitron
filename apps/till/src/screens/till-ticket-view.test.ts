@@ -2823,6 +2823,7 @@ describe("A790 recorded document then printer", () => {
       });
       await press(el, "document-print-toggle");
       await press(el, "document-" + role);
+      if (role === "receipt") expect(noPrinter(el)).toBe("Free to choose");
       const field = el.shadowRoot!.querySelector("wt-combobox")!;
       expect(field.options[0]).toEqual({
         value: "",

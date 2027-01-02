@@ -55,6 +55,18 @@ export function noneFor(role: EquipmentRole): string {
   return t(printer ? "equipment.none_printer" : "equipment.none");
 }
 
+export function freeToChoose(role: RoleEquipment | undefined): boolean {
+  const item = role?.default;
+  return (
+    !!item?.portable &&
+    role?.selection === "default" &&
+    role.resolved === null &&
+    item.available &&
+    !item.busy &&
+    item.heldBy === null
+  );
+}
+
 export function inheritEquipmentOption(equipment: RoleEquipment): ComboboxOption {
   const item = equipment.default;
   const name =
