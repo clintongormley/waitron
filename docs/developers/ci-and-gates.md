@@ -233,9 +233,11 @@ disposable guest is qualified (watcher, 2026-11-09 08:20). CI still passes
 
 PR planning (`changes`) uses a server guest only on the first attempt of a same-repository
 PR, with server mode and the existing selected-head and hosted-attempt gates. The published
-snapshot must show no waiting server jobs and fewer occupied slots than the slots it offers to new work (`slots`).
-Absent, partial or zero capacity selects GitHub. The capacity variable must contain valid JSON,
-as must the existing hosted-attempt variable. This placement uses the snapshot available before
+snapshot must show a non-negative running count and positive capacity. The planner uses the
+server if a slot is free and no server jobs are waiting, or if more than 20 jobs are waiting
+on GitHub (`hostedWaiting`). The automatic retry skips the planner while a capacity reading
+less than five minutes old shows all usable server slots occupied. The capacity variable
+and the hosted-attempt variable must contain valid JSON. This placement uses the snapshot available before
 the planner starts. Later planner attempts, forks, pushes, schedules and manual runs use GitHub.
 Concurrent placements reserve no slots.
 
@@ -319,8 +321,7 @@ Queue balancing requires a readable inventory, positive server capacity, both ho
 a snapshot less than five minutes old and dated no later than now. A reported stall, missing
 hosted counts or a snapshot outside the age window sends placement back to the published free-slot
 calculation. Unreadable server inputs send the batch to GitHub, as does a stall paired with a
-snapshot outside the age window. Dependent merges and the mutation aggregate use GitHub on the first attempt. A PR's
-`changes` planner still uses GitHub when its run-creation snapshot shows server jobs waiting.
+snapshot outside the age window. Dependent merges and the mutation aggregate use GitHub on the first attempt.
 
 A rerun that runs the planner again keeps the whole-route decision. Idle positive server capacity
 wins without a hosted count. Otherwise CI reads this repository's queued and running workflows,

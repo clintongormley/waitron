@@ -727,6 +727,25 @@ describe("disposable server routing", () => {
     expect(jobCondition(job("server-queue-watchdog").body, context)).toBe(admitted);
   });
 
+  it.each([
+    [11, 0, 0, ["self-hosted", "dt-42-1234-1-changes-1"]],
+    [12, 0, 20, "ubuntu-latest"],
+    [12, 1, 21, ["self-hosted", "dt-42-1234-1-changes-1"]],
+  ])(
+    "routes PR planning with %i running, %i waiting on the server and %i waiting on GitHub",
+    (serverRunning, serverWaiting, hostedWaiting, expected) => {
+      const context = routingContext();
+      context.vars.DISPOSABLE_TESTS_CAPACITY = JSON.stringify({
+        slots: 12,
+        serverRunning,
+        serverWaiting,
+        hostedWaiting,
+      });
+      const planner = job("changes").body.find((line) => /^ {4}runs-on:/.test(line));
+      expect(expressionValue(planner, context)).toEqual(expected);
+    },
+  );
+
   it("keeps non-PR planning hosted and routes other jobs without old first-attempt limits", () => {
     const planner = job("changes").body.find((line) => /^ {4}runs-on:/.test(line));
     for (const [event, attempt, fork, expected] of [
