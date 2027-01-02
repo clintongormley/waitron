@@ -119,6 +119,8 @@ describe("the public surface", () => {
         "listPendingAbsences",
         "requestSwap",
         "acceptSwap",
+        "offerSwap",
+        "withdrawSwap",
         "decideSwap",
         "listPendingSwaps",
         "listShiftsForPerson",

@@ -5,7 +5,14 @@ import { seedTaxpayer } from "@waitron/db/testing/seed.js";
 import { AppError } from "@waitron/shared";
 import { sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { acceptSwap, decideSwap, listPendingSwaps, requestSwap } from "./shift-swaps.js";
+import {
+  offerSwap,
+  withdrawSwap,
+  acceptSwap,
+  decideSwap,
+  listPendingSwaps,
+  requestSwap,
+} from "./shift-swaps.js";
 import { listSwapsForPerson } from "./schedule-reads.js";
 import { WorkforceBackend } from "./clocking.js";
 import { WORKFORCE_MIGRATIONS } from "./migrations.js";
@@ -63,6 +70,72 @@ beforeEach(() => {
   return () => {
     vi.useRealTimers();
   };
+});
+
+describe("requests to anybody", () => {
+  async function ask(period: string) {
+    const { requester, toPerson, fromShift, rosterVersionId } = await twoPeopleAndAShift(period);
+    await run((tx) => new WorkforceBackend().publishRoster(tx, { versionId: rosterVersionId }));
+    const requestId = await run((tx) =>
+      requestSwap(tx, {
+        requestedByPersonId: requester,
+        fromShiftId: fromShift,
+        toPersonId: null,
+        toShiftId: null,
+      }),
+    );
+    const offer = (personId: string) =>
+      run((tx) => offerSwap(tx, { requestId, personId, toShiftId: null }));
+    return { requester, toPerson, fromShift, requestId, offer };
+  }
+
+  it("only the asker can choose one offer for a manager to decide", async () => {
+    const { requester, toPerson, requestId, offer, fromShift } = await ask("2027-02-01");
+    const other = await seedPerson(suite.db, "alternative");
+    const accept = (swapId: string, acceptingPersonId: string) =>
+      run((tx) => acceptSwap(tx, { swapId, acceptingPersonId }));
+    expect(await codeOfRejection(() => offer(requester))).toBe("swap.not_permitted");
+    const first = await offer(toPerson);
+    expect(await codeOfRejection(() => offer(toPerson))).toBe("swap.not_acceptable");
+    const second = await offer(other);
+    expect(await codeOfRejection(() => accept(first, toPerson))).toBe("swap.not_permitted");
+    await accept(second, requester);
+    expect(await codeOfRejection(() => accept(first, requester))).toBe("swap.not_found");
+    expect(await codeOfRejection(() => offer(toPerson))).toBe("swap.not_found");
+    expect((await run(listPendingSwaps)).filter((r) => r.fromShiftId === fromShift)).toMatchObject([
+      { id: second, toPersonId: other },
+    ]);
+    expect(
+      (
+        await suite.db.execute(sql`select id, status, request_id from shift_swaps
+      where from_shift_id = ${fromShift} order by status`)
+      ).rows,
+    ).toEqual([
+      { id: second, status: "accepted", request_id: null },
+      { id: first, status: "rejected", request_id: requestId },
+    ]);
+  });
+
+  it("refuses an offer if the asker has since been suspended", async () => {
+    const { requester, toPerson, requestId, offer } = await ask("2027-02-15");
+    await suite.db.execute(sql`update persons set status = 'suspended' where id = ${requester}`);
+    expect(await codeOfRejection(() => offer(toPerson))).toBe("swap.suspended");
+    await run((tx) => withdrawSwap(tx, { swapId: requestId, personId: requester }));
+  });
+
+  it("lets a colleague withdraw and offer again, then removes all replies with the request", async () => {
+    const { requester, toPerson, requestId, offer } = await ask("2027-02-08");
+    const withdraw = (swapId: string, personId: string) =>
+      run((tx) => withdrawSwap(tx, { swapId, personId }));
+    const first = await offer(toPerson);
+    expect(await codeOfRejection(() => withdraw(first, requester))).toBe("swap.not_permitted");
+    expect(await codeOfRejection(() => withdraw(requestId, toPerson))).toBe("swap.not_permitted");
+    await withdraw(first, toPerson);
+    const second = await offer(toPerson);
+    await withdraw(requestId, requester);
+    expect(await codeOfRejection(() => withdraw(second, toPerson))).toBe("swap.not_found");
+    expect(await codeOfRejection(() => offer(toPerson))).toBe("swap.not_found");
+  });
 });
 
 describe("requestSwap", () => {

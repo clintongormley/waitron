@@ -7,6 +7,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { addRotaShift, createStaffRole } from "@waitron/staffing";
 import { createDepartment, deleteDepartment } from "@waitron/venue-service";
 import {
+  shiftSwaps,
   saveLeaveChange,
   readTipHistory,
   attendanceAnswers,
@@ -125,6 +126,20 @@ it("an open swap comes only when both its shifts do", async () => {
     await swap("accepted", next, back),
     await swap("requested", next, null),
   ];
+  const requestId = newId();
+  const offerId = newId();
+  await source.db.insert(shiftSwaps).values([
+    { id: requestId, requestedByPersonId: ann, fromShiftId: next, toPersonId: null },
+    {
+      id: offerId,
+      requestId,
+      requestedByPersonId: ann,
+      fromShiftId: next,
+      toPersonId: luke,
+      toShiftId: back,
+    },
+  ]);
+  coming.push(requestId, offerId);
   await swap("approved", next, back);
   await swap("rejected", next, back);
   await swap("requested", past, null);
@@ -132,6 +147,9 @@ it("an open swap comes only when both its shifts do", async () => {
   await swap("accepted", next, backPast);
   await goLive(source, target, ann, { today });
   expect(liveIds("shift_swaps")).toEqual(coming.sort());
+  expect(rowsIn(target.db, "shift_swaps").find((row) => row.id === offerId)).toMatchObject({
+    request_id: requestId,
+  });
 });
 
 it("a shift at a removed station or department comes without its place", async () => {

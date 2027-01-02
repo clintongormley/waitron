@@ -83,7 +83,14 @@ export {
   listPendingAbsences,
 } from "./absences.js";
 export type { CreateAbsenceInput, SetAbsenceStatusInput, PendingAbsenceRow } from "./absences.js";
-export { requestSwap, acceptSwap, decideSwap, listPendingSwaps } from "./shift-swaps.js";
+export {
+  requestSwap,
+  offerSwap,
+  withdrawSwap,
+  acceptSwap,
+  decideSwap,
+  listPendingSwaps,
+} from "./shift-swaps.js";
 export type {
   RequestSwapInput,
   AcceptSwapInput,

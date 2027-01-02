@@ -14,7 +14,7 @@ import {
 import { setBreakRule } from "./pay-periods.js";
 import { WORKFORCE_MIGRATIONS } from "./migrations.js";
 import { WorkforceBackend } from "./clocking.js";
-import { listPendingSwaps } from "./shift-swaps.js";
+import { acceptSwap, offerSwap, requestSwap, listPendingSwaps } from "./shift-swaps.js";
 import {
   insertAbsence,
   insertDraftShift,
@@ -273,6 +273,43 @@ describe("listSwapsForPerson", () => {
     const other = await seedPerson(suite.db, `other-${crypto.randomUUID()}`);
     return { me, other };
   }
+
+  it("shows all replies to the asker and only a colleague's own reply to that colleague", async () => {
+    const { me, other } = await twoPeople();
+    const third = await seedPerson(suite.db, "third colleague");
+    const backend = new WorkforceBackend();
+    const rosterVersionId = await run((tx) =>
+      backend.createRosterVersion(tx, { period: "2027-03-01" }),
+    );
+    const fromShiftId = await insertDraftShift(suite.db, {
+      personId: me,
+      rosterVersionId,
+      startsAt: "2027-03-01T10:00:00Z",
+      endsAt: "2027-03-01T16:00:00Z",
+    });
+    await run((tx) => backend.publishRoster(tx, { versionId: rosterVersionId }));
+    const read = (personId: string) => run((tx) => listSwapsForPerson(tx, { personId }));
+    const requestId = await run((tx) =>
+      requestSwap(tx, { requestedByPersonId: me, fromShiftId, toPersonId: null, toShiftId: null }),
+    );
+    const offer = (personId: string) =>
+      run((tx) => offerSwap(tx, { requestId, personId, toShiftId: null }));
+    const first = await offer(other);
+    expect(await read(third)).toMatchObject([{ id: requestId, toPersonId: null }]);
+    expect(JSON.stringify(await read(third))).not.toContain(first);
+    vi.setSystemTime(new Date("2025-12-01T10:01:00Z"));
+    const second = await offer(third);
+    expect(await read(me)).toMatchObject([
+      { id: requestId, offers: [{ id: first }, { id: second }] },
+    ]);
+    const theirs = await read(other);
+    expect(theirs).toMatchObject([{ id: requestId, myOffer: { id: first } }]);
+    expect(theirs[0]).not.toHaveProperty("offers");
+    await run((tx) => acceptSwap(tx, { swapId: second, acceptingPersonId: me }));
+    expect(await read(me)).toMatchObject([{ id: second, status: "accepted" }]);
+    expect(await read(other)).toMatchObject([{ id: first, status: "rejected" }]);
+    expect(await read(third)).toMatchObject([{ id: second, status: "accepted" }]);
+  });
 
   it("returns swaps I REQUESTED and swaps OFFERED TO ME with the right direction, and nobody else's", async () => {
     const { me, other } = await twoPeople();
