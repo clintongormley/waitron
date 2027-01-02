@@ -12,7 +12,7 @@ there; the list at the top of its Patterns says which file holds which. Who deci
 - **Devices and pairing:** `mockups/2026-12-04-devices-pairing/` `d1`–`d5`, `m1`–`m7`, `d2-dark`,
   `m3-dark`. Spec: `2026-12-04-a1851-devices-and-pairing-design.md`. Approved 4 Dec. Later words win
   over the number step's picture: the grey note is gone, leaving "Tap the number {name} is showing."
-  (decision 12, 6 Dec).
+  (decision 12, 6 Dec). On a phone `m2`'s Deny and Pair stand under the name, at the two edges: "Where buttons stand" in [DESIGN.md](../../DESIGN.md).
 - **Device profiles:** `mockups/2026-12-04-a1849-device-profiles/` `caps`, `add`, `equip`, `list`,
   `kitchen`. Spec: `2026-12-04-a1849-device-profiles-redesign-design.md`. Approved 4 Dec. The Pass
   switch's words on the Kitchen screen tab: `mockups/2026-12-11-kitchen-boards/png/k11`, spec
@@ -123,9 +123,9 @@ there; the list at the top of its Patterns says which file holds which. Who deci
 - **Owner decision:** the bell's row, 13 Dec 2026 14:06 ("Use the bell's row (Recommended)"); rows only where the list draws rows, and where an alert came from, the watcher, 13 Dec 2026 16:04; the grey line's dots, the Spanish wide table and no repeated area, the watcher, 14 Dec 2026 08:12; the edge on Handled and stacked buttons on wide rows, lane P's read 2 of #5898, passed by the watcher 14 Dec 2026 09:08 with no owner picture step; the wide table's buttons one under another, 27 Dec 2026 21:35 ("stack the buttons vertically"); the words taking the freed width on Open, lane P's read, confirmed by the watcher 27 Dec 2026 22:30, not an owner decision (#7560) ([receipts](../developers/design-decisions.md#list-rows)).
 - **Waiting pairing requests:** Add a device and Add an agent draw each waiting request as a card:
   the name in bold, with how long ago it asked in grey under it, level with two full-size buttons,
-  outlined **Deny** then **Pair**, teal where it is the main action. The buttons stay side by side
-  wherever they fit, on a phone too (`pairingRequestCard`).
-- **Owner decision:** 4 Dec 2026, frame `m2`; 11 Dec 2026 ([receipts](../developers/design-decisions.md#list-rows)).
+  outlined **Deny** then **Pair**, teal where it is the main action. The buttons stand beside the
+  name on a wide page; on a phone they stand under it, at the two edges (`pairingRequestCard`).
+- **Owner decision:** 4 Dec 2026, frame `m2`; 11 Dec 2026; the buttons on a phone, 2 Jan 2027 ([receipts](../developers/design-decisions.md#list-rows)).
 - **Editing a device:** Name and Device profile come first, with no heading; Device profile shows the
   profile's name and kind, as in "Deli till · Till, phone or tablet". Printer, cash drawer and card
   reader fields show only where the profile supports them, under one heading: "Printers and card

@@ -211,9 +211,9 @@ there; the list at the top of its Patterns says which file holds which. Who deci
 
 ### Answering "Check the table" (till)
 
-- **Use:** two secondary buttons, **Snooze 5 min** and then **Checked**, side by side on a line of their own under the warning's words, their left edge level with the words, 44 px tall. The same two, in the same order, wherever staff can answer: the table's row in the floor's jobs list (`apps/till/src/screens/floor-job-list.ts`), and the warning strip (`tableWarningBand`, `apps/till/src/widgets/table-status.ts`) in the menu that opens when a table is held on Tables and at the top of the order.
+- **Use:** two secondary buttons, **Snooze 5 min** and then **Checked**, on a line of their own under the warning's words, 44 px tall: at the line's two edges where it is under 600 px wide, together at the right where it is wider, never one over the other. The same two, in the same order, wherever staff can answer: the table's row in the floor's jobs list (`apps/till/src/screens/floor-job-list.ts`), and the warning strip (`tableWarningBand`, `apps/till/src/widgets/table-status.ts`) in the menu that opens when a table is held on Tables and at the top of the order.
 - **What they do:** Snooze 5 min hides the warning for five minutes. Checked clears it and restarts the department's full quiet-table countdown. While either is being sent, or while the till cannot reach the box, both are greyed. "Take the order" has Snooze 5 min alone.
-- **Owner decision:** 12 Dec 2026, approved as shown ([receipts](../developers/design-decisions.md#answering-check-the-table-till)).
+- **Owner decision:** 12 Dec 2026, approved as shown; the buttons' place, 2 Jan 2027 ([receipts](../developers/design-decisions.md#answering-check-the-table-till)).
 
 ### Answering a guest's call (till)
 
