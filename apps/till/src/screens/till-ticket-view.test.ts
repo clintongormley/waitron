@@ -2832,6 +2832,19 @@ describe("A790 recorded document then printer", () => {
         valueLabel: "Bar",
         trailing: "receipt paper",
       });
+      if (role === "receipt") {
+        const changes: unknown[] = [];
+        el.addEventListener("equipment-change", (event) =>
+          changes.push((event as CustomEvent).detail),
+        );
+        await userEvent.click(field.shadowRoot!.querySelector<HTMLElement>(".trigger")!);
+        await field.updateComplete;
+        await userEvent.click(field.shadowRoot!.querySelector<HTMLElement>('[role="option"]')!);
+        expect(changes).toEqual([{ role, selection: "default", via: "list" }]);
+        expect(part(el, "invoice-printer-toggle")!.textContent!.trim().replace(/\s+/g, " ")).toBe(
+          "Receipt printer: None",
+        );
+      }
     },
   );
 

@@ -429,6 +429,10 @@ export class TillTicketView extends LitElement {
       role?.chosen ??
       role?.default ??
       (!receipt ? this.deliveries?.actions.print?.printers[0] : undefined);
+    const printerName =
+      saved?.name ??
+      role?.resolved?.name ??
+      (!receipt ? this.deliveries?.actions.print?.printers[0]?.name : undefined);
     const paper =
       printer?.kind === "a4" ? "A4" : printer?.kind === "receipt" ? t("invoice.receipt_paper") : "";
     return html`<div class="invoice-printer">
@@ -441,7 +445,7 @@ export class TillTicketView extends LitElement {
           if (this.invoicePrinterOpen) this.readInvoicePrinters();
         }}
         >${t(receipt ? "equipment.receipt" : "equipment.invoice")}:
-        ${saved?.name ?? role?.resolved?.name ?? (!receipt ? this.deliveries?.actions.print?.printers[0]?.name : undefined) ?? t("equipment.none_printer")}${paper ? ` · ${paper}` : ""}</wt-button
+        ${printerName ?? t("equipment.none_printer")}${printerName && paper ? ` · ${paper}` : ""}</wt-button
       >
       ${
         this.invoicePrinterOpen
