@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { DeleteImpact, DeleteImpactItem } from "@waitron/shared";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { deleteAgentCopy, printerDeleteCopy } from "./printer-delete-copy.js";
@@ -185,3 +185,28 @@ it.each([
     expect(copy.nameInHeading).toBe(true);
   },
 );
+
+it.each([
+  ["gl-ES", "Retirarase de Barra e de Terraza."],
+  ["eu-ES", "Hemendik kenduko da: Barra eta Terraza."],
+])("joins the affected devices in a browser without %s list data", (locale, sentence) => {
+  onTestFinished(() => void vi.unstubAllGlobals());
+  const Native = Intl.ListFormat;
+  const ListFormat = class extends Native {
+    constructor(locale: string, options?: Intl.ListFormatOptions) {
+      super(/^(gl|eu)/.test(locale) ? "en-GB" : locale, options);
+    }
+    static override supportedLocalesOf(): string[] {
+      return [];
+    }
+  };
+  vi.stubGlobal("Intl", Object.create(Intl, { ListFormat: { value: ListFormat } }));
+  setLocale(locale);
+  const affected = impact([
+    item("device_receipt", [
+      { id: "d1", name: "Barra" },
+      { id: "d2", name: "Terraza" },
+    ]),
+  ]);
+  expect(printerDeleteCopy("Epson").summary(affected).sentence).toBe(sentence);
+});

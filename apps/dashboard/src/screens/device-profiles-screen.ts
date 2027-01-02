@@ -92,6 +92,7 @@ import "@waitron/ui/src/components/wt-delete-dialog.js";
 import { guideHref } from "../help-guide.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
+import { conjunctionList } from "../i18n/list.js";
 import { parentLink, parentLinkStyles } from "../widgets/parent-link.js";
 import { pagePrinterChoices } from "../i18n/domain.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -2145,7 +2146,7 @@ export class DeviceProfilesScreen extends LitElement {
                   ? fill(
                       names.length === 1 ? "device_profiles.one_holder" : "device_profiles.holders",
                       {
-                        names: new Intl.ListFormat(currentLocale()).format(names),
+                        names: conjunctionList(names),
                       },
                     )
                   : codeMessage("device_profile.in_use")

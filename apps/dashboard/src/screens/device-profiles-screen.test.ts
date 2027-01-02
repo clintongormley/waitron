@@ -883,6 +883,41 @@ describe("device-profiles-screen list mode", () => {
     expect(api.listDeviceProfiles).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    ["gl-ES", "Barra e Terraza usan este perfil."],
+    ["eu-ES", "Gailu hauek erabiltzen dute profila: Barra eta Terraza."],
+  ])(
+    "joins the devices using a profile in a browser without %s list data",
+    async (locale, sentence) => {
+      const previous = currentLocale();
+      onTestFinished(() => {
+        vi.unstubAllGlobals();
+        setLocale(previous);
+      });
+      const Native = Intl.ListFormat;
+      const ListFormat = class extends Native {
+        constructor(locale: string, options?: Intl.ListFormatOptions) {
+          super(/^(gl|eu)/.test(locale) ? "en-GB" : locale, options);
+        }
+        static override supportedLocalesOf(): string[] {
+          return [];
+        }
+      };
+      vi.stubGlobal("Intl", Object.create(Intl, { ListFormat: { value: ListFormat } }));
+      setLocale(locale);
+      const listDevices = vi.fn().mockResolvedValue([
+        { ...device, id: "d1", label: "Barra", deviceProfileId: "p1" },
+        { ...device, id: "d2", label: "Terraza", deviceProfileId: "p1" },
+      ]);
+      const el = await mount(stubApi({ listDevices }), true);
+      await profileAction(el, "delete-p1");
+      await flush(el);
+      expect(el.shadowRoot!.querySelector(".profile-usage-refusal")?.textContent?.trim()).toBe(
+        sentence,
+      );
+    },
+  );
+
   it("Duplicate creates a copy from the same capabilities under a '(copy)' name", async () => {
     const api = stubApi();
     const el = await mount(api);
