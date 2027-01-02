@@ -16,7 +16,7 @@ The 19th, the time zone repair, they settled in chat: delete it, with nothing in
 9. Each thing is checked once when it is saved, what nobody can open is deleted, and each small helper has one copy.
 
 10. **The time zone repair page goes.** Owner: "Why would we need to repair the box's time zone? This is something set at setup and should never change, no?", then "y" to deleting it with nothing in its place. A box whose saved time zone
-    is missing or unreadable doesn't start, and the venue restores a backup. This replaces the owner's decision of 15 October 2026 (A696) that a manager confirms the zone.
+    is missing or unreadable doesn't start, and the venue restores a backup. **That start is the only check.** Owner, on checking it again before every invoice: "why? why would it change?" This replaces the owner's decision of 15 October 2026 (A696) that a manager confirms the zone.
 
 **Accepted, and said on the page before the owner answered:**
 - A painting page left open overnight while the start of the day changes can save a block that lands on the next morning (run: 06:30 to 07:30, start moved from 06:00 to 08:00).
@@ -115,11 +115,13 @@ Last for each file another part changes.
 Three pull requests, in this order. `server[2]`, `server[3]`, `lists[12]`.
 
 - **a. The page and the half-started box.** Delete the page, its two requests, the gate (`zone-repair-serving.ts`), the cut-down server in `boot.ts`, the repaired alert and the words. A missing or unreadable zone refuses the start with
-  `venue.time_zone_invalid`, on the page any failed start shows. Failing test first: such a box sells nothing, files nothing and shows that page, with a way to restore a backup; a box with a good zone starts. Keep `readIssueZone`, which
-  every invoice passes, and the check of every start of the day.
+  `venue.time_zone_invalid`, on the page any failed start shows. Failing test first: such a box sells nothing, files nothing and shows that page, with a way to restore a backup; a box with a good zone starts. The start keeps
+  one check, of the zone and of every start of the day in it.
 - **b. Hours for a clock that can't be read.** Delete the answers for it in the menus, the calendar and the prep stations (`server[3]`).
-- **c. "Is the time zone ready?" on the payment paths.** After a, `TradingAdmission` is ready before any request that sells can arrive (`boot.ts:1866`), so its refusals can't happen. This was read, not run: show it first. Then `requireEconomicWrite`
-  becomes `readIssueZone`, and the class, its setting in each path and `venue.time_zone_not_ready` go. If anything can still sell before it is ready, stop and say so in the pull request.
+- **c. No check before each payment and invoice.** `requireEconomicWrite` asks two things on every path that touches money: whether the box is past the repair page, and whether the saved zone is readable. It reads the zone from the
+  database and throws the answer away. Delete it with `TradingAdmission` and `venue.time_zone_not_ready`. An invoice still reads the zone to work out its hour: `readIssueZone` becomes that plain reading, without its refusals.
+  Two things to show first, because they were read and not run: nothing that sells is reachable before the start's check has passed (`boot.ts:1866`), and no call relies on `requireEconomicWrite` for anything else, such as its
+  place in the order of locks. If either is wrong, stop and say so in the pull request. Every invoice test gives the same date, offset and hash as before.
 
 Mention the change in `conventions-data.md` and `conventions-ui.md`, where they name the repair, and delete the two A696 entries in `docs/backlog/fiscal.md` that describe it.
 

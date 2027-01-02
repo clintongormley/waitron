@@ -2563,7 +2563,7 @@ check against a second clock, and dropped the installation code from the sheet; 
   decision is recorded below. A696 stays open and A444 stays separate. (2026-11-12: A444 is
   closed by the creation-date decision above.)
 - **A2820, owner 2027-01-02: the time zone repair page is withdrawn, with nothing in its place.** The zone is set at setup and never changes, so only a damaged database could need it. Such a box doesn't start, and the venue restores a backup.
-  Every invoice still checks the zone. Replaces the repair in the next two entries; part 10 of the [design](../superpowers/specs/2027-01-02-a2820-simpler-opening-hours-design.md) builds it.
+  The start is the only check; payments and invoices don't ask again. Replaces the repair in the next two entries; part 10 of the [design](../superpowers/specs/2027-01-02-a2820-simpler-opening-hours-design.md) builds it.
 - **A696, owner decision 2026-10-15 17:20: include restricted guided zone repair.** Only an
   invalid or missing saved zone is eligible. A manager confirms the named zone, the captured
   payment resumes without another charge, and new issuance uses the recovery instant and its
