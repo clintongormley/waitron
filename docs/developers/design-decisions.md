@@ -291,6 +291,7 @@ The following decisions use the pattern's topic names. The December placements t
 ## Answering "Check the table" (till)
 
 - **Owner decision:** 12 Dec 2026 10:50, approved as shown, with "Don't stack on cards" (A1974, #5792).
+- **Decision, both greyed while the till cannot reach the box, as On my way and OK are:** the watcher, 2 Jan 2027 02:08 (A2797, #8351); not an owner decision.
 
 ## Top bar and title row
 
