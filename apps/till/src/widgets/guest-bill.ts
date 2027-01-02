@@ -291,11 +291,18 @@ export class TillGuestBill extends LitElement {
     this.#shownStep = shown;
   }
 
-  override updated(): void {
+  override updated(changed: PropertyValues<this>): void {
     const partLeftOut = this.#leftOut(this.#focusedPart);
     this.#focusedPart = null;
     if (!this.#headingFocus && !partLeftOut) return;
     this.#headingFocus = false;
+    if (changed.has("tipStep") && this.#step === "tip" && this.#tippedOn !== null) {
+      const first = this.renderRoot.querySelector<LitElement>(
+        "[data-guest-tip], [data-guest-custom]",
+      )!;
+      void first.updateComplete.then(() => first.focus());
+      return;
+    }
     this.renderRoot.querySelector<HTMLElement>("#guest-bill-heading")!.focus();
   }
 

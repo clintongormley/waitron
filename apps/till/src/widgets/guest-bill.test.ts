@@ -703,6 +703,7 @@ describe("till-guest-bill's tip", () => {
     const choice = (selector: string) =>
       root(el).querySelector(selector)!.shadowRoot!.querySelector("button")!;
     expect(choice("[data-guest-custom]").disabled).toBe(true);
+    expect(root(el).activeElement?.id).toBe("guest-bill-heading");
     expect(choice('[data-guest-tip="10"]').disabled).toBe(true);
     await press(el, '[data-guest-tip="10"]');
     expect(tips).toEqual([]);
@@ -735,7 +736,7 @@ describe("till-guest-bill's tip", () => {
       expect(root(el).querySelector("[data-guest-leave-tip]")).not.toBeNull();
       await press(el, "[data-guest-leave-tip]");
       expect(tiles(el)).toEqual([]);
-      expect(root(el).querySelector("[data-guest-custom]")).not.toBeNull();
+      expect(root(el).activeElement?.hasAttribute("data-guest-custom")).toBe(true);
     },
   );
 
@@ -791,8 +792,7 @@ describe("till-guest-bill's tip", () => {
     const el = await mount(view(), true);
     const { tips } = heard(el);
     await press(el, "[data-guest-leave-tip]");
-    await expect.poll(() => root(el).activeElement?.id).toBe("guest-bill-heading");
-    focusTile(el, 5);
+    expect(root(el).activeElement?.getAttribute("data-guest-tip")).toBe("5");
     el.view = view({ total: "0.09" });
     await el.updateComplete;
 
@@ -882,30 +882,26 @@ describe("till-guest-bill's tip", () => {
     expect(failed().closest("[lang]")!.getAttribute("lang")).toBe("es-ES");
   });
 
-  it("moves focus to the new step's heading after Leave a tip? and after Back to the bill", async () => {
+  it("focuses the first suggested tip on reveal and the bill heading on Back", async () => {
     const el = await mount(view(), true);
     const focused = () => root(el).activeElement;
     await press(el, "[data-guest-leave-tip]");
-    await expect.poll(() => focused()?.textContent?.trim()).toBe("Your bill");
-    expect(focused()?.localName).toBe("h2");
-    await press(el, "[data-guest-tip-back]");
+    expect(focused()?.getAttribute("data-guest-tip")).toBe("5");
+    root(el).querySelector<HTMLElement>("[data-guest-tip-back]")!.focus();
+    expect(focused()?.hasAttribute("data-guest-tip-back")).toBe(true);
+    await userEvent.keyboard("{Enter}");
     await expect.poll(() => focused()?.textContent?.trim()).toBe(english.heading);
     expect(focused()?.localName).toBe("h2");
   });
 
-  it("moves keyboard focus from Leave a tip? and Back to the bill to the new step's heading", async () => {
+  it("lets a guest reveal and choose the first rate with the keyboard", async () => {
     const el = await mount(view(), true);
-    const focused = () => root(el).activeElement;
-    for (const [button, title] of [
-      ["data-guest-leave-tip", "Your bill"],
-      ["data-guest-tip-back", english.heading],
-    ] as const) {
-      root(el).querySelector<HTMLElement>(`[${button}]`)!.focus();
-      expect(focused()?.hasAttribute(button)).toBe(true);
-      await userEvent.keyboard("{Enter}");
-      await expect.poll(() => focused()?.textContent?.trim()).toBe(title);
-      expect(focused()?.localName).toBe("h2");
-    }
+    const { tips } = heard(el);
+    root(el).querySelector<HTMLElement>("[data-guest-leave-tip]")!.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(root(el).activeElement?.getAttribute("data-guest-tip")).toBe("5");
+    await userEvent.keyboard("{Enter}");
+    expect(tips).toEqual([{ amount: "1.96", percent: 5 }]);
   });
 
   async function mountCustom() {
@@ -994,7 +990,7 @@ describe("till-guest-bill's tip", () => {
   it("keeps focus on the language choice when the step changes under it", async () => {
     const el = await mount(view(), true);
     await press(el, "[data-guest-leave-tip]");
-    await expect.poll(() => root(el).activeElement?.localName).toBe("h2");
+    expect(root(el).activeElement?.getAttribute("data-guest-tip")).toBe("5");
     chip(el)!.shadowRoot!.querySelector<HTMLElement>('button[part="trigger"]')!.focus();
     const before = root(el).activeElement;
     expect(before).toBe(chip(el));
