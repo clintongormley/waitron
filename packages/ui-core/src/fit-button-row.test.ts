@@ -1,6 +1,6 @@
 import { html, render } from "lit";
 import { expect, it, onTestFinished, vi } from "vitest";
-import { buttonRowStyles, fitButtonRow } from "./button-row-styles.js";
+import { buttonRowStyles, fitButtonRow } from "./button-row-style.js";
 
 function mount(content: ReturnType<typeof html>) {
   const host = document.createElement("div");
@@ -81,5 +81,24 @@ it("keeps three answers together at the right on a phone when they fit", async (
   );
   expect(row.lastElementChild!.getBoundingClientRect().right).toBe(
     row.getBoundingClientRect().right,
+  );
+});
+
+it("stacks buttons with help at full width and groups them again when space returns", async () => {
+  const row = mount(
+    html`<div class="button-row tools" style="width: 180px; --wt-space-2: 8px" ${fitButtonRow()}>
+      <span style="display:flex"
+        ><button>Check with this device</button><span hidden>Help</span></span
+      >
+      <button>Confirm the time</button>
+    </div>`,
+  );
+  const first = row.querySelector("button")!;
+  const last = row.lastElementChild!;
+  await vi.waitFor(() => expect(first.offsetWidth).toBe(180));
+  expect(last.getBoundingClientRect().width).toBe(180);
+  row.style.width = "480px";
+  await vi.waitFor(() =>
+    expect(last.getBoundingClientRect().left - first.getBoundingClientRect().right).toBe(8),
   );
 });

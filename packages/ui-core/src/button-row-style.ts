@@ -1,3 +1,9 @@
+import { noChange, unsafeCSS } from "lit";
+import { AsyncDirective } from "lit/async-directive.js";
+import { directive, type ElementPart } from "lit/directive.js";
+
+const action = ":is(button, wt-button, .button, span:has(> :is(button, wt-button)))";
+
 export const BUTTON_ROW_STYLE = `
   .with-button-row,
   .button-row {
@@ -26,7 +32,8 @@ export const BUTTON_ROW_STYLE = `
   .button-row:not(.tools, [data-grouped]) > :where(:last-child:not(:only-child)) {
     margin-inline-start: auto;
   }
-  .button-row[data-stacked] > :is(button, wt-button, .button) {
+  .button-row[data-stacked] > ${action},
+  .button-row[data-stacked] > span > :is(button, wt-button) {
     width: 100%;
   }
 `;
@@ -44,3 +51,45 @@ export function buttonsOverflow(line: Element, buttons: HTMLElement[]): boolean 
   }
   return needed > line.getBoundingClientRect().width;
 }
+
+export const buttonRowStyles = unsafeCSS(BUTTON_ROW_STYLE);
+
+class FitButtonRow extends AsyncDirective {
+  #row!: Element;
+  #fit = () => {
+    const buttons = [...this.#row.querySelectorAll<HTMLElement>(`:scope > ${action}`)];
+    const narrow = this.#row.getBoundingClientRect().width < 600;
+    this.#row.toggleAttribute(
+      "data-grouped",
+      buttons.length > 2 || (!narrow && buttons.length === 2),
+    );
+    this.#row.toggleAttribute(
+      "data-stacked",
+      narrow && buttons.length > 1 && buttonsOverflow(this.#row, buttons),
+    );
+  };
+  #size = new ResizeObserver(this.#fit);
+  #labels = new MutationObserver(this.#fit);
+
+  override render() {
+    return noChange;
+  }
+
+  override update(part: ElementPart) {
+    this.#row = part.element;
+    this.reconnected();
+    return noChange;
+  }
+
+  override reconnected() {
+    this.#size.observe(this.#row);
+    this.#labels.observe(this.#row, { childList: true, subtree: true, characterData: true });
+  }
+
+  override disconnected() {
+    this.#size.disconnect();
+    this.#labels.disconnect();
+  }
+}
+
+export const fitButtonRow = directive(FitButtonRow);

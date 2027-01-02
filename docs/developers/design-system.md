@@ -3723,9 +3723,11 @@ Follow [Button row and pinned footer](../../DESIGN.md#button-row-and-pinned-foot
 Add `buttonRowStyles` from `@waitron/ui` to your Lit styles. For plain HTML, include
 `BUTTON_ROW_STYLE` from `@waitron/ui-core/button-row-style` in the page styles.
 
-In Lit, put `${fitButtonRow()}` from `@waitron/ui` on the `button-row` wrapper.
+In Lit, put `${fitButtonRow()}` on the `button-row` wrapper. You can import both
+`buttonRowStyles` and `fitButtonRow` from `@waitron/ui-core/button-row-style` or `@waitron/ui`.
 Make each visible button a direct child. Use `wt-button`, `button` or the class `button`
 for a link drawn as a button. Leave plain navigation links unmarked.
+A button with a help badge can sit inside a span alongside its badge.
 
 - For tools you can use again, add the class `tools` to the wrapper. Put Back first
   and Delete last. The tools stay together at the left.
