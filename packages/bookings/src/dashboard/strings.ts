@@ -694,7 +694,7 @@ const gl: Record<keyof typeof en, string> = {
   "booking.guest_column": "Comensais",
   "booking.other_times": "Outras horas",
   "booking.request_waiting": "Pendentes de resposta",
-  "booking.request_asked": "Solicitouno ",
+  "booking.request_asked": "Solicitouna ",
   "booking.request_notice": "Pouca antelación",
   "booking.request_partySize": "Grupo grande",
   "booking.request_always": "Confirmación do persoal",
