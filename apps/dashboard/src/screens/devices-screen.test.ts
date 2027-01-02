@@ -2898,7 +2898,7 @@ describe("the Edit dialog", () => {
     await flush(el);
     await userEvent.click(q(el, "[data-test=edit-device-modal] [data-first-read-retry]")!);
     await vi.waitFor(() => expect(field(el, "edit-reader").disabled).toBe(false));
-    expect(field(el, "edit-reader").value).toBe("");
+    expect(field(el, "edit-reader").value).toBe("r2");
     expect(api.getProfileReaders).toHaveBeenLastCalledWith("pb");
   });
 
@@ -4055,28 +4055,37 @@ describe("the Edit dialog", () => {
       });
     });
 
-    it("changing profile sends no automatic printer resets", async () => {
-      const chosen: DeviceRow = { ...till, cashDrawerPrinterId: "pr1" };
-      const api = equipmentApi({
-        listDevices: vi.fn().mockResolvedValue([chosen]),
-        getDeviceReader: vi.fn().mockResolvedValue({ readerId: "r2" }),
-      });
-      const el = await openEdit(api);
-      expect(field(el, "edit-receipt-printer").value).toBe("pr3");
-      expect(field(el, "edit-cash-drawer").value).toBe("pr1");
-      expect(field(el, "edit-reader").value).toBe("r2");
-      await chooseOption(q(el, "[data-test=edit-profile]")!, "pb");
-      await flush(el);
-      expect(field(el, "edit-receipt-printer").value).toBe("pr3");
-      for (const id of ["edit-slip-printer", "edit-cash-drawer", "edit-reader"])
-        expect(field(el, id).value).toBe("");
-      await save(el);
-      await vi.waitFor(() => expect(api.updateDevice).toHaveBeenCalledTimes(1));
-      expect(vi.mocked(api.updateDevice).mock.calls[0]![1]).toEqual({
-        profileId: "pb",
-      });
-      await vi.waitFor(() => expect(api.setDeviceReader).toHaveBeenCalledWith("t1", null));
-    });
+    it.each([true, false])(
+      "changing profile sends no automatic equipment resets (reader listed: %s)",
+      async (listed) => {
+        const chosen: DeviceRow = { ...till, cashDrawerPrinterId: "pr1" };
+        const api = equipmentApi({
+          getProfileReaders: async (id) => ({
+            readerIds: id === "pa" || listed ? ["r2"] : ["r1"],
+            defaultReaderId: null,
+          }),
+          listDevices: vi.fn().mockResolvedValue([chosen]),
+          getDeviceReader: vi.fn().mockResolvedValue({ readerId: "r2" }),
+        });
+        const el = await openEdit(api);
+        expect(field(el, "edit-receipt-printer").value).toBe("pr3");
+        expect(field(el, "edit-cash-drawer").value).toBe("pr1");
+        expect(field(el, "edit-reader").value).toBe("r2");
+        await chooseOption(q(el, "[data-test=edit-profile]")!, "pb");
+        await flush(el);
+        expect(field(el, "edit-receipt-printer").value).toBe("pr3");
+        expect(field(el, "edit-reader").value).toBe(listed ? "r2" : "");
+        for (const id of ["edit-slip-printer", "edit-cash-drawer"])
+          expect(field(el, id).value).toBe("");
+        await save(el);
+        await vi.waitFor(() => expect(api.updateDevice).toHaveBeenCalledTimes(1));
+        expect(vi.mocked(api.updateDevice).mock.calls[0]![1]).toEqual({
+          profileId: "pb",
+        });
+        await vi.waitFor(() => expect(q(el, "[data-test=edit-device-modal]")).toBeNull());
+        expect(api.setDeviceReader).not.toHaveBeenCalled();
+      },
+    );
 
     it("a held printer is marked busy, and a refusal shows under its field naming the holder device", async () => {
       const api = equipmentApi({
@@ -4233,7 +4242,7 @@ describe("the Edit dialog", () => {
       ]);
     });
 
-    it("keeps the stored inactive reader on its original profile only", async () => {
+    it("keeps the stored inactive reader on another profile that lists it", async () => {
       const el = await openEdit(
         equipmentApi({
           getDeviceReader: vi.fn().mockResolvedValue({ readerId: "r3" }),
@@ -4250,7 +4259,11 @@ describe("the Edit dialog", () => {
         { value: "r3", label: "Old terminal (Acme Pay)", fixed: true },
       ]);
       await chooseOption(q(el, "[data-test=edit-profile]")!, "pb");
-      await vi.waitFor(() => expect(reader.options.map(({ value }) => value)).toEqual(["", "r2"]));
+      await vi.waitFor(() =>
+        expect(reader.options.map(({ value }) => value)).toEqual(["", "r2", "r3"]),
+      );
+      expect(reader.value).toBe("r3");
+      expect(reader.options.at(-1)).toMatchObject({ value: "r3", fixed: true });
     });
 
     it("does not offer an inactive reader after the profile saves and its new reader is refused", async () => {
@@ -4416,7 +4429,7 @@ describe("the Edit dialog", () => {
       return { promise, resolve, reject };
     }
 
-    it("a profile changed and changed back while the reader loads leaves the reader on Use default, reading that profile's readers once", async () => {
+    it("a profile changed and changed back while the reader loads keeps the stored reader, reading that profile's readers once", async () => {
       const stored = deferred<{ readerId: string | null }>();
       const api = equipmentApi({
         getDeviceReader: vi.fn().mockReturnValue(stored.promise),
@@ -4435,7 +4448,7 @@ describe("the Edit dialog", () => {
 
       stored.resolve({ readerId: "r2" });
       await vi.waitFor(() => expect(field(el, "edit-reader").disabled).toBe(false));
-      expect(field(el, "edit-reader").value).toBe("");
+      expect(field(el, "edit-reader").value).toBe("r2");
       expect(field(el, "edit-reader").options.map((option) => option.value)).toEqual([
         "",
         "r1",
@@ -4465,8 +4478,13 @@ describe("the Edit dialog", () => {
       expect(q(el, retry)).not.toBeNull();
       await userEvent.click(q(el, retry)!);
       await vi.waitFor(() =>
-        expect(field(el, "edit-reader").options.map((option) => option.value)).toEqual(["", "r2"]),
+        expect(field(el, "edit-reader").options.map((option) => option.value)).toEqual([
+          "",
+          "r2",
+          "r3",
+        ]),
       );
+      expect(field(el, "edit-reader").value).toBe("r3");
       expect(api.getProfileReaders).toHaveBeenLastCalledWith("pb");
       expect(api.setDeviceReader).toHaveBeenCalledOnce();
       await chooseOption(q(el, "[data-test=edit-profile]")!, "pa");

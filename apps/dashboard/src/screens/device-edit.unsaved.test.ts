@@ -206,7 +206,6 @@ for (const [field, initial, edited] of [
   ["reader", "r1", "r2"],
 ] as const) {
   it(`device ${field} compares submitted values and clears a normalized revert`, async () => {
-    // A profile change puts the reader back to Use default, so this case stores none to keep.
     const { app, screen } = await mount(
       field === "profile" ? { getDeviceReader: async () => ({ readerId: null }) } : {},
     );
@@ -220,15 +219,15 @@ for (const [field, initial, edited] of [
     expect(app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
   });
 }
-it("a profile change that resets a stored reader stays dirty until the reader is chosen again", async () => {
+it("a profile change keeps a listed reader and changing back restores a clean draft", async () => {
   const { screen } = await mount();
   change(screen, "profile", "p2");
   expect(unload()).toBe(true);
+  const choice = () => (q(screen, "[data-test=edit-reader]") as HTMLInputElement).value;
+  await expect.poll(choice).toBe("r1");
   change(screen, "profile", "p1");
   await screen.updateComplete;
-  expect((q(screen, "[data-test=edit-reader]") as HTMLInputElement).value).toBe("");
-  expect(unload()).toBe(true);
-  change(screen, "reader", "r1");
+  expect(choice()).toBe("r1");
   expect(unload()).toBe(false);
 });
 it("a saved cash drawer choice closes the dialog with nothing left to warn about", async () => {
@@ -711,7 +710,7 @@ it("W100 a profile chosen while the reader is still loading keeps Use default an
   await expect.poll(() => reader.options.map((option) => option.value)).toEqual(["", "r2"]);
   expect(unload()).toBe(true);
   change(screen, "profile", "p1");
-  expect(unload()).toBe(true);
-  change(screen, "reader", "r1");
+  await screen.updateComplete;
+  expect(reader.value).toBe("r1");
   expect(unload()).toBe(false);
 });
