@@ -1,7 +1,7 @@
 import { LitElement, type PropertyValues, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { formMessage, formMessageStyles } from "./wt-form-actions.js";
-import { buttonRowStyles } from "../button-row-styles.js";
+import { buttonRowStyles, fitButtonRow } from "../button-row-styles.js";
 import { baseStyles } from "../base-styles.js";
 import { saveFileUrl } from "../save-file.js";
 import "./wt-button.js";
@@ -163,7 +163,7 @@ export class WtMasterKeyBox extends LitElement {
               </span>`,
             )
       }
-      <div class="button-row">
+      <div class="button-row tools" ${fitButtonRow()}>
         ${
           url === undefined
             ? nothing

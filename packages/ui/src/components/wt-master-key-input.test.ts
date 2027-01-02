@@ -582,12 +582,13 @@ test("a field taken off the page leaves its scope and forgets its key", async ()
 
 test("paints the field, its button and its messages from tokens", async () => {
   const { el } = await field();
+  host.style.width = "720px";
   host.style.setProperty("--wt-space-2", "7px");
   host.style.setProperty("--wt-tap-min", "51px");
   host.style.setProperty("--wt-color-danger", "rgb(16, 17, 18)");
   await type(el, `${KEY}2`);
-  expect(el.shadowRoot!.querySelector(".choose")!.getBoundingClientRect().right).toBe(
-    el.getBoundingClientRect().right,
+  expect(buttonNamed(el, EN.button)!.getBoundingClientRect().left).toBe(
+    buttonNamed(el, EN.scan)!.getBoundingClientRect().right + 7,
   );
   const row = getComputedStyle(el.shadowRoot!.querySelector(".button-row")!);
   expect(row.marginTop).toBe("7px");

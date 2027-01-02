@@ -1,7 +1,7 @@
 import { LitElement, type PropertyValues, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { decodeMasterKeyCode, encodeMasterKeyCode } from "@waitron/shared";
-import { buttonRowStyles } from "../button-row-styles.js";
+import { buttonRowStyles, fitButtonRow } from "../button-row-styles.js";
 import { baseStyles, visuallyHiddenStyles } from "../base-styles.js";
 import { delegatesFocusShadowRootOptions } from "../interactive.js";
 import type { DraftScope } from "@waitron/ui-core/unsaved-changes";
@@ -386,7 +386,7 @@ export class WtMasterKeyInput extends LitElement {
         ><slot name="help" slot="help"></slot
       ></wt-input>
       <slot name="hint"></slot>
-      <div class="controls button-row">
+      <div class="controls button-row tools" ${fitButtonRow()}>
         ${
           canFilm()
             ? html`<wt-button

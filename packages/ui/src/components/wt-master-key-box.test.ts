@@ -137,7 +137,7 @@ test("a Print the browser blocks says so in an alert under the key, and is not r
   const line = alert.closest(".form-message[role=alert]")!;
   expect(line.querySelectorAll("[data-danger-icon]")).toHaveLength(1);
   expect(line.previousElementSibling?.className).toBe("master-key");
-  expect(line.nextElementSibling?.className).toBe("button-row");
+  expect(line.nextElementSibling?.className).toBe("button-row tools");
   expect(part(el, "copy-failed")).toBeNull();
 });
 
@@ -174,7 +174,7 @@ test("a Copy the browser refuses says so in an alert under the key, never Copied
   const line = alert.closest(".form-message[role=alert]")!;
   expect(line.querySelectorAll("[data-danger-icon]")).toHaveLength(1);
   expect(line.previousElementSibling?.className).toBe("master-key");
-  expect(line.nextElementSibling?.className).toBe("button-row");
+  expect(line.nextElementSibling?.className).toBe("button-row tools");
   expect(part(el, "copied")).toBeNull();
   expect(used).toEqual([]);
 });
@@ -312,6 +312,7 @@ test("paints the box, the key and what it says from tokens", async () => {
     .mockResolvedValueOnce(undefined)
     .mockRejectedValueOnce(new Error("denied"));
   const { el } = await box();
+  host.style.width = "720px";
   host.style.setProperty("--wt-color-border", "rgb(1, 2, 3)");
   host.style.setProperty("--wt-color-surface", "rgb(4, 5, 6)");
   host.style.setProperty("--wt-color-text-muted", "rgb(7, 8, 9)");
@@ -345,7 +346,9 @@ test("paints the box, the key and what it says from tokens", async () => {
   expect(actions.marginTop).toBe("13px");
   await userEvent.click(part(el, "copy")!);
   await vi.waitFor(() => expect(part(el, "copied")).not.toBeNull());
-  expect(part(el, "copy")!.getBoundingClientRect().right).toBe(el.getBoundingClientRect().right);
+  expect(part(el, "copy")!.getBoundingClientRect().left).toBe(
+    part(el, "print")!.getBoundingClientRect().right + 7,
+  );
   expect(getComputedStyle(part(el, "copied")!).color).toBe("rgb(13, 14, 15)");
   await userEvent.click(part(el, "copy")!);
   await vi.waitFor(() => expect(part(el, "copy-failed")).not.toBeNull());
