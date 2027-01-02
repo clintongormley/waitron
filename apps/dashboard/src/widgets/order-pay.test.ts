@@ -155,7 +155,7 @@ it("opens on what is owed with neither way chosen", async () => {
   expect(field).toMatchObject({ label: "Amount", value: "2.00", required: true, error: "" });
   expect(page.ways()).toEqual([
     ["Cash", "up to €2.00", false],
-    ["Tip", "up to €2.00", false],
+    ["From tip", "up to €2.00", false],
   ]);
   expect(page.inside("fieldset")!.getAttribute("aria-label")).toBe("Payment method");
   expect(page.inside("fieldset")!.getAttribute("aria-invalid")).toBeNull();
@@ -394,7 +394,7 @@ it("takes a part and then the rest", async () => {
   expect(page.left()).toBe("€1.00 left to pay.");
   expect(page.ways()).toEqual([
     ["Cash", "up to €2.00", true],
-    ["Tip", "up to €2.00", false],
+    ["From tip", "up to €2.00", false],
   ]);
   expect(page.main().textContent!.trim()).toBe("Pay €1.00");
   await page.send();
@@ -436,7 +436,7 @@ it("uses a tip smaller than what is owed, leaving the amount as typed", async ()
 
 it("offers a tip larger than what is owed only up to what is owed", async () => {
   const page = await paying({ ...TIPPED, tips: "5.00" });
-  expect(page.ways()[1]).toEqual(["Tip", "up to €2.00", false]);
+  expect(page.ways()[1]).toEqual(["From tip", "up to €2.00", false]);
 });
 
 it.each([
@@ -451,7 +451,7 @@ it.each([
 
 it("offers no more of the tip than the box says may be used", async () => {
   const page = await paying({ ...TIPPED, tips: "5.00", tipToUse: "0.75" });
-  expect(page.ways()[1]).toEqual(["Tip", "up to €0.75", false]);
+  expect(page.ways()[1]).toEqual(["From tip", "up to €0.75", false]);
   await page.choose("tip");
   expect(page.main().textContent!.trim()).toBe("Use €0.75 of the tip");
   expect(page.left()).toBe("€1.25 left to pay.");
@@ -659,7 +659,7 @@ it("says above the buttons that the drawer is unavailable when none is left", as
   expect(page.inside("wt-combobox")).toBeNull();
 });
 
-it("takes no cash for the Tip chosen once it is no longer offered, until Cash is chosen", async () => {
+it("takes no cash for From tip chosen once it is no longer offered, until Cash is chosen", async () => {
   localStorage.setItem(DRAWER_KEY, "bar");
   const page = await paying();
   await page.choose("tip");
@@ -667,7 +667,7 @@ it("takes no cash for the Tip chosen once it is no longer offered, until Cash is
   page.el.api.liveData.invalidate([{ type: "bill_payments" }]);
   await expect.poll(page.ways).toEqual([
     ["Cash", "up to €2.00", false],
-    ["Tip", "", false],
+    ["From tip", "", false],
   ]);
   expect(page.inside("[data-way-reason]")!.textContent).toBe("Someone else changed this bill.");
   await page.send();

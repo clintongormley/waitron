@@ -40,6 +40,7 @@ it("offers the full tip beside Cash even when it exceeds the debt, and alone wit
     holder.querySelector<HTMLElementTagNameMap["wt-button"]>("wt-button[data-quiet-pay-use-tip]")!;
   render(quietTenderActions("€10.00", false, false, { cash: { run }, tip }), holder);
   expect(button()?.previousElementSibling?.hasAttribute("data-quiet-pay-cash")).toBe(true);
+  expect(button().textContent).toContain("From tip");
   expect(button().textContent).toContain("12.00");
   await button().updateComplete;
   button().click();

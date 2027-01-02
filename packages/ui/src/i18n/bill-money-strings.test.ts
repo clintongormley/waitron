@@ -30,6 +30,17 @@ it.each([
 });
 
 it.each([
+  ["en-GB", "From tip", "Tip"],
+  ["es-ES", "De la propina", "Propina"],
+  ["ca-ES", "De la propina", "Propina"],
+  ["ca-ES-valencia", "De la propina", "Propina"],
+  ["gl-ES", "Da propina", "Propina"],
+  ["eu-ES", "Eskupekotik", "Eskupekoa"],
+])("names paying from the tip apart from the tip itself in %s", (locale, way, tip) => {
+  expect(billMoneyWords(locale)).toMatchObject({ "bill_pay.way_tip": way, "bill_pay.tip": tip });
+});
+
+it.each([
   ["en-GB", "Outside Waitron", "Refunded outside Waitron", "Tip refunded outside Waitron"],
   ["es-ES", "Fuera de Waitron", "Devuelto fuera de Waitron", "Propina devuelta fuera de Waitron"],
   ["ca-ES", "Fora de Waitron", "Retornat fora de Waitron", "Propina retornada fora de Waitron"],

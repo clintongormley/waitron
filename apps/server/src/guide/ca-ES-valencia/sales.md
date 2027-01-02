@@ -26,7 +26,7 @@ proveïdor de targetes. Per a cobrar-los sense anar a una caixa, obri el compte 
 
 - **Efectiu**. Si les teues caixes usen calaixos d’efectiu, tria’n un en **Destinació de l’efectiu**. S’obri quan
   Waitron ha guardat el pagament. El pagament indica quin calaix era i, si no s’ha arribat a obrir, **El calaix no s’ha obert**.
-- **Propina**, quan el compte té una propina que es pot usar. No entren diners i, per tant, no s’obri cap calaix.
+- **De la propina**, quan el compte té una propina que es pot usar. No entren diners i, per tant, no s’obri cap calaix.
 
 Els pagaments amb targeta es cobren en una caixa. L’últim pagament tanca el compte tot sol, i no s’imprimix ni
 s’envia res per correu. Si en cobres només una part, el compte continua obert. **Tanca el compte** el tanca llavors

@@ -24,7 +24,7 @@ provedor de tarxetas. Para cobralos sen ir a un punto de venda, abre a conta en 
 
 - **Efectivo**. Se os teus puntos de venda usan caixóns de efectivo, escolle un en **Destino do efectivo**. Ábrese cando
   Waitron gardou o pagamento. O pagamento indica que caixón era e, se non chegou a abrirse, **O caixón non abriu**.
-- **Propina**, cando a conta ten unha propina que se pode usar. Non entran cartos, así que non se abre ningún caixón.
+- **Da propina**, cando a conta ten unha propina que se pode usar. Non entran cartos, así que non se abre ningún caixón.
 
 Os pagamentos con tarxeta cóbranse nun punto de venda. O último pagamento pecha a conta por si só, e non se imprime nin
 se envía nada por correo. Se cobras só unha parte, a conta segue aberta. **Pecha a conta** péchaa entón sen o

@@ -473,6 +473,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
       .poll(() => inDialog(el, "[data-pay-confirm]")?.textContent?.trim(), { timeout: 10000 })
       .toBe(t("bill_pay.recheck"));
     expect(formError(el)).toBe(t("use_tip.unconfirmed"));
+    expect(text(inDialog(el, "[data-pay-applied] dt"))).toBe("From tip");
     expect(
       inDialog(
         el,

@@ -24,7 +24,7 @@ payments. Then choose **Pay**, check the amount and choose one of these:
 
 - **Cash**. If your tills use cash drawers, choose one under **Cash to**. It opens once Waitron has saved the
   payment. The payment shows which drawer it was, and **Drawer didn’t open** if it stayed shut.
-- **Tip**, when the bill has a tip you can use. No money comes in, so no drawer opens.
+- **From tip**, when the bill has a tip you can use. No money comes in, so no drawer opens.
 
 Card payments are taken on a till. The last payment closes the bill by itself, and nothing is printed or
 emailed. If you take only part, the bill stays open. **Close bill** then closes it without the rest, which

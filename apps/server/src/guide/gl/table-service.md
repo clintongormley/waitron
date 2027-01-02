@@ -2545,7 +2545,7 @@ Se os comensais pagaron 5,00 € de máis e queren deixalos de propina, escolle
 Quedan de propina os 5,00 € enteiros, tanto se pagaron en efectivo como con tarxeta ou das dúas
 formas. Podes facelo mesmo se o local desactivou as propinas no momento de cobrar.
 
-Para pagar coa propina, escolle **Propina** en **Cobra**. Verás o máximo que podes usar.
+Para pagar coa propina, escolle **Da propina** en **Cobra**. Verás o máximo que podes usar.
 Se queres usar menos, escribe o importe. Comproba o importe do botón antes de premelo.
 Se pagas toda a conta, péchase. Se non, escolle **Cobra o resto**.
 

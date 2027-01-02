@@ -197,7 +197,7 @@ export class OrderPay extends LitElement {
         ? [
             {
               id: "tip",
-              name: words["bill_pay.tip"],
+              name: words["bill_pay.way_tip"],
               most: tip,
               reason: tipGone ? codeMessage("bill.changed") : undefined,
               choose: () => this.#change({ way: "tip" }),

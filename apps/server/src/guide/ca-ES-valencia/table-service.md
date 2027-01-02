@@ -2520,7 +2520,7 @@ Si els clients han pagat 5,00 € de més i els volen deixar de propina, tria **
 Es registren els 5,00 € sencers, tant si han pagat en efectiu com amb targeta o de les dos maneres.
 Pots fer-ho encara que el local haja desactivat les propines en cobrar.
 
-Per a pagar amb la propina, tria **Propina** en **Cobra**. Veuràs el màxim que pots usar.
+Per a pagar amb la propina, tria **De la propina** en **Cobra**. Veuràs el màxim que pots usar.
 Si en vols usar menys, escriu l’import. Comprova l’import del botó abans de prémer-lo.
 Si pagues tot el compte, es tanca. Si no, tria **Cobra la resta**.
 

@@ -25,7 +25,7 @@ del proveedor de tarjetas. Para cobrarlo sin ir a una caja, abre la cuenta en **
 
 - **Efectivo**. Si tus cajas usan cajones de efectivo, elige uno en **Destino del efectivo**. Se abre cuando Waitron
   ha guardado el pago. El pago indica qué cajón era y, si no llegó a abrirse, **El cajón no se abrió**.
-- **Propina**, cuando la cuenta tiene una propina que se puede usar. No entra dinero, así que no se abre ningún cajón.
+- **De la propina**, cuando la cuenta tiene una propina que se puede usar. No entra dinero, así que no se abre ningún cajón.
 
 Los pagos con tarjeta se cobran en una caja. El último pago cierra la cuenta por sí solo, y no se imprime ni se
 envía nada por correo. Si cobras solo una parte, la cuenta sigue abierta. **Cerrar cuenta** la cierra entonces sin

@@ -2478,7 +2478,7 @@ Si los clientes han pagado 5,00 € de más y quieren dejarlos de propina, elige
 Se anotan los 5,00 € íntegros, tanto si han pagado en efectivo como con tarjeta o de ambas formas.
 Puedes hacerlo aunque el local haya desactivado las propinas al cobrar.
 
-Para pagar con la propina, elige **Propina** en **Cobrar**. Aparece el máximo que puedes usar.
+Para pagar con la propina, elige **De la propina** en **Cobrar**. Aparece el máximo que puedes usar.
 Si quieres usar menos, escribe el importe. Comprueba la cantidad del botón antes de pulsarlo.
 Si cubres toda la cuenta, se cierra. Si no, elige **Cobrar el resto**.
 
