@@ -47,6 +47,9 @@ export const billRefundCompactStyles = css`
     :is(wt-dialog, wt-step-sheet):has([data-tight][data-tightest]) :is(h2, wt-choice-tile) {
       line-height: 1.1;
     }
+    wt-dialog:has([data-tight][data-tightest])::part(heading-row) {
+      margin-block-end: 0;
+    }
     .body[data-tight] till-numeric-pad[compact] {
       --wt-till-keypad-row-height: var(--wt-tap-min);
       --wt-till-keypad-gap: calc(var(--wt-space-1) / 2);

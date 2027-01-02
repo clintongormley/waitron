@@ -26,7 +26,7 @@ export const basqueRefunds = {
   "give_back.title": "Itzulketa",
   "give_back.loading": "Tiketa irakurtzen…",
   "give_back.read_failed": "Ezin izan da tiketa irakurri. Ez da ezer aldatu.",
-  "give_back.what_for": "Zergatik egin nahi duzu itzulketa?",
+  "give_back.what_for": "Zer itzuli nahi duzu?",
   "give_back.dishes": "Platerak",
   "give_back.goodwill": "Zenbateko bat",
   "give_back.extra": "Gehiegi ordainduta",

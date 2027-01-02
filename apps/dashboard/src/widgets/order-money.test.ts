@@ -200,6 +200,27 @@ it.each([
   },
 );
 
+it("names a refund of the guest's own tip and still gives its reason", () => {
+  setLocale("en");
+  const { balance } = paidOrder();
+  const at = "2027-01-01T20:01:00Z";
+  const refund = {
+    id: "r",
+    state: "completed",
+    reason: "Entry error",
+    appliedAmount: "0.00",
+    tipAmount: "27.00",
+    createdAt: at,
+    completedAt: at,
+  };
+  const payment = { ...balance.payments[0]!, method: "card", tip: "30.00", refunds: [refund] };
+  const root = document.createElement("div");
+  render(history({ ...balance, payments: [payment] } as unknown as OrderMoney), root);
+  const row = [...root.querySelectorAll("wt-menu-row")].at(-1)!;
+  expect([row.label, row.value]).toEqual(["Tip refunded to the card", "−€27.00"]);
+  expect(row.description).toContain("Reason: Entry error");
+});
+
 it("shows the recorded refund once in Orders even when two ways can return the payment", () => {
   setLocale("en");
   const { balance } = paidOrder();

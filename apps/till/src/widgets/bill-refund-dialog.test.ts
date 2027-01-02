@@ -2106,6 +2106,32 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
     },
   );
 
+  it.each(["en", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
+    "shows the whole title, the amount, the keys and full-size buttons on a 390 × 664 phone in %s",
+    async (lang) => {
+      setLocale(lang);
+      await usePhoneFont();
+      await pageAt(390, 664);
+      const el = await mount({ payment: cardWithTip, takesCash: true });
+      sizeActionsAsTheTill(el);
+      await settled(el);
+      await settled(el);
+      const dialog = root(el).querySelector("wt-dialog")!.shadowRoot!;
+      const view = dialog.querySelector("[part=body]")!.getBoundingClientRect();
+      const title = dialog.querySelector("h2")!;
+      for (const part of [
+        title,
+        field(el, "amount")!,
+        root(el).querySelector("till-numeric-pad")!,
+      ]) {
+        const { top, bottom } = part.getBoundingClientRect();
+        expect.soft(top, part.localName).toBeGreaterThanOrEqual(view.top - 0.5);
+        expect.soft(bottom, part.localName).toBeLessThanOrEqual(view.bottom + 0.5);
+      }
+      expect(button(el, "[data-refund-continue]").getBoundingClientRect().height).toBe(52);
+    },
+  );
+
   it("at 1280 × 800 leaves 8 px under the choice of Bill or Tip, and between reason, ways and amount", async () => {
     await pageAt(1280, 800);
     const el = await mount({ payment: cardWithTip, takesCash: true });

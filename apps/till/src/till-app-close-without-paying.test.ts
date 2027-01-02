@@ -4,14 +4,25 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
 import { TillApp } from "./till-app.js";
-import { cancelReason, cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import {
+  cancelReason,
+  cleanupWidgets,
+  mountWidget,
+  segmentedButton,
+  segmentedButtons,
+} from "./widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import { appRefusals, appText } from "../test/order-refusal.js";
 import type { CloseWithoutPayingView, TillApi } from "./api/client.js";
 import type { TillCloseWithoutPaying } from "./widgets/close-without-paying-screen.js";
 import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
-import type { BillBalance, BillPaymentResult, BillPaymentView } from "./api/payments-api.js";
+import type {
+  BillBalance,
+  BillPaymentResult,
+  BillPaymentView,
+  BillRefundResult,
+} from "./api/payments-api.js";
 import type { BillRefunding } from "./state/till-app-types.js";
 import type { TillBillRefundDialog } from "./widgets/bill-refund-dialog.js";
 import {
@@ -984,6 +995,10 @@ describe("a bill cancelled while it holds money", () => {
     createdAt: "2026-12-13T20:10:00.000Z",
     completedAt: "2026-12-13T20:10:00.000Z",
   };
+  const tipBack = { ...appliedBack, id: "r-tip", appliedAmount: "0.00", tipAmount: "2.00" };
+  /** `tipped` once its part of the bill went back, and once its tip followed. */
+  const tipLeft = { ...tipped, refunds: [appliedBack] };
+  const allBack = { ...tipped, refunds: [appliedBack, tipBack] };
   const waiting = (payment: BillPaymentView, over: Partial<BillBalance> = {}) =>
     balanceOf({
       status: "placed",
@@ -1003,6 +1018,7 @@ describe("a bill cancelled while it holds money", () => {
     delete open.saleId;
     return open;
   };
+  const onlyTipLeft = waiting(tipLeft, { received: "0.00", overpaid: "0.00" });
   const chargedTwice = { ...cancelReason, id: "Charged twice", name: "Charged twice" };
   const refundDialog = (el: TillApp) =>
     el.shadowRoot!.querySelector<TillBillRefundDialog>("till-bill-refund-dialog");
@@ -1032,12 +1048,29 @@ describe("a bill cancelled while it holds money", () => {
     });
   }
 
+  /** The box takes the next refund, and its bill then reads `balance`. */
+  function takesRefund(
+    api: ReturnType<typeof cancelApi>,
+    refund: BillRefundResult["refund"],
+    balance: BillBalance,
+  ): void {
+    vi.mocked(api.refundBillPayment).mockImplementationOnce(async () => {
+      vi.mocked(api.getBillBalance).mockResolvedValue(balance);
+      return { replayed: false, refund, balance };
+    });
+  }
+
   async function closeRefund(el: TillApp): Promise<void> {
     emit(refundDialog(el)!, "bill-refund-close");
     await expect.poll(() => refundDialog(el)).toBeNull();
   }
 
-  async function giveBack(el: TillApp): Promise<void> {
+  const parts = (el: TillApp) =>
+    segmentedButtons(refundDialog(el)!.shadowRoot!, "[name=part]").map(text);
+
+  /** Refunds what the window holds, or `part` of a payment that still holds both. */
+  async function giveBack(el: TillApp, part?: "bill" | "tip"): Promise<void> {
+    if (part) segmentedButton(refundDialog(el)!.shadowRoot!, "[name=part]", part)!.click();
     const combo = inRefund(
       el,
       'wt-combobox[name="reason"]',
@@ -1061,24 +1094,59 @@ describe("a bill cancelled while it holds money", () => {
     await flush(el);
   }
 
-  it("cancels, then opens the payment's own refund window, which gives back its money and tip whole", async () => {
-    const api = cancelApi(
-      heldView,
-      balanceOf({ status: "placed", saleId: "sale-7" }),
-      waiting(tipped),
-    );
-    const { el } = await openClose(api);
-    await press(el);
+  it.each([
+    ["printed", receipt, waiting(tipped), onlyTipLeft, "settled" as const, "wo-4"],
+    [
+      "unprinted",
+      null,
+      unprinted(waiting(tipped)),
+      unprinted(onlyTipLeft),
+      "abandoned" as const,
+      "wo-5",
+    ],
+  ])(
+    "cancels the %s bill, then opens the payment's own refund window for its money and again by itself for its tip, which ends the bill",
+    async (_, issued, whole, left, status, showing) => {
+      const before = issued ? balanceOf({ status: "placed", saleId: "sale-7" }) : balanceOf();
+      const api = cancelApi({ ...heldView, receipt: issued }, before, whole);
+      const ended: BillBalance = { ...left, status, tips: "0.00", payments: [allBack] };
+      delete ended.cancelled;
+      takesRefund(api, appliedBack, left);
+      takesRefund(api, tipBack, ended);
+      const { el } = await openClose(api);
+      await press(el);
 
-    expect(sentBodies(api)).toMatchObject([{ ending: "cancel" }]);
-    expect(screen(el)).toBeNull();
-    expect(refundDialog(el)).not.toBeNull();
-    expect(inRefund(el, '[name="amount"]')).toMatchObject({ value: "22.00" });
-    await giveBack(el);
-    expect(refundsSent(api)).toMatchObject([
-      { appliedAmount: "20.00", tipAmount: "2.00", manualConfirmed: true },
-    ]);
-  });
+      expect(sentBodies(api)).toMatchObject([{ ending: "cancel" }]);
+      expect(screen(el)).toBeNull();
+      expect(refundDialog(el)).not.toBeNull();
+      expect(parts(el)).toEqual(["Bill €20.00", "Tip €2.00"]);
+      expect(inRefund(el, '[name="amount"]')).toMatchObject({ value: "" });
+      const first = refundDialog(el);
+      await giveBack(el, "bill");
+      await flush(el, 5);
+      expect(refundsSent(api)).toMatchObject([
+        { appliedAmount: "20.00", tipAmount: "0.00", manualConfirmed: true },
+      ]);
+
+      expect(refundDialog(el)).not.toBeNull();
+      expect(refundDialog(el)).not.toBe(first);
+      expect(parts(el)).toEqual([]);
+      expect(text(inRefund(el, "[data-refund-payment]"))).toContain("Tip €2.00");
+      expect(inRefund(el, '[name="amount"]')).toMatchObject({ value: "2.00" });
+      vi.mocked(api.getPartyBills).mockResolvedValue([
+        billOf({ status, hasPayments: true }),
+        billOf({ workingOrderId: "wo-5", billNumber: 2, total: "0.00", outstanding: "0.00" }),
+      ]);
+      await giveBack(el);
+      await flush(el, 5);
+      expect(refundsSent(api).slice(1)).toMatchObject([
+        { appliedAmount: "0.00", tipAmount: "2.00", manualConfirmed: true },
+      ]);
+      expect(refundDialog(el)).toBeNull();
+      await expect.poll(() => tableOrder(el).orderId).toBe(showing);
+      await expect.poll(() => tableOrder(el).billBalance?.status).toBe(status);
+    },
+  );
 
   it.each([false, true])(
     "says its credit did not print behind and after the refund window (completed %s)",
@@ -1101,17 +1169,19 @@ describe("a bill cancelled while it holds money", () => {
       const line = "No receipt printer is assigned to this device.";
       expect(said(el)).toEqual([line]);
       if (complete) {
-        vi.mocked(api.refundBillPayment).mockResolvedValueOnce({
-          replayed: false,
-          refund: { ...appliedBack, tipAmount: "2.00" },
-          balance: waiting(
-            { ...tipped, left: "0.00" },
-            { status: "settled", overpaid: "0.00", received: "0.00", tips: "0.00" },
-          ),
+        takesRefund(api, appliedBack, onlyTipLeft);
+        takesRefund(api, tipBack, {
+          ...onlyTipLeft,
+          status: "settled",
+          tips: "0.00",
+          payments: [allBack],
         });
+        await giveBack(el, "bill");
+        await flush(el, 5);
+        expect(said(el)).toEqual([line]);
         await giveBack(el);
         await expect.poll(() => refundDialog(el)).toBeNull();
-        expect(refundsSent(api)).toHaveLength(1);
+        expect(refundsSent(api)).toHaveLength(2);
       } else await closeRefund(el);
       expect(said(el)).toEqual([line]);
     },
@@ -1121,19 +1191,20 @@ describe("a bill cancelled while it holds money", () => {
   const cashRefund = { ...appliedBack, appliedAmount: "8.00" };
 
   describe("refunds after cancellation", () => {
-    const second = { ...tipped, id: "pay-2", submissionId: "sub-2", applied: "10.00", tip: "0.00" };
+    const first = { ...tipped, tip: "0.00" };
+    const second = { ...first, id: "pay-2", submissionId: "sub-2", applied: "10.00" };
     const secondBack = { ...appliedBack, id: "r-2", paymentId: "pay-2", appliedAmount: "10.00" };
-    const firstBack = { ...appliedBack, tipAmount: "2.00" };
-    const both = waiting(tipped, {
+    const both = waiting(first, {
       received: "30.00",
       overpaid: "30.00",
-      payments: [tipped, second],
+      tips: "0.00",
+      payments: [first, second],
     });
-    const oneLeft = waiting(tipped, {
+    const oneLeft = waiting(first, {
       received: "10.00",
       overpaid: "10.00",
       tips: "0.00",
-      payments: [{ ...tipped, refunds: [firstBack] }, second],
+      payments: [{ ...first, refunds: [appliedBack] }, second],
     });
     const noneLeft = balanceOf({
       status: "settled",
@@ -1142,7 +1213,7 @@ describe("a bill cancelled while it holds money", () => {
       received: "0.00",
       tips: "0.00",
       payments: [
-        { ...tipped, refunds: [firstBack] },
+        { ...first, refunds: [appliedBack] },
         { ...second, refunds: [secondBack] },
       ],
     });
@@ -1178,7 +1249,7 @@ describe("a bill cancelled while it holds money", () => {
 
         vi.mocked(api.refundBillPayment).mockResolvedValueOnce({
           replayed: false,
-          refund: firstBack,
+          refund: appliedBack,
           balance: left,
         });
         inDialog(el, '[data-payment-refund="pay-1"]')!.click();
@@ -1251,7 +1322,7 @@ describe("a bill cancelled while it holds money", () => {
     async function cancelBoth(last: BillBalance = noneLeft) {
       const api = cancelApi({ ...heldView, paid: "30.00" }, balanceOf({ status: "placed" }), both);
       vi.mocked(api.refundBillPayment)
-        .mockResolvedValueOnce({ replayed: false, refund: firstBack, balance: oneLeft })
+        .mockResolvedValueOnce({ replayed: false, refund: appliedBack, balance: oneLeft })
         .mockResolvedValueOnce({ replayed: false, refund: secondBack, balance: last });
       const { el } = await openClose(api);
       await press(el);
@@ -1277,22 +1348,30 @@ describe("a bill cancelled while it holds money", () => {
       expect(refundDialog(el)).toBeNull();
     });
 
-    it("gives back both payments of a bill with no receipt, the first one's tip with it, until the bill ends", async () => {
-      const api = cancelApi(
-        { ...heldView, receipt: null, paid: "30.00" },
-        balanceOf(),
-        unprinted(both),
-      );
-      const ended = { ...unprinted(noneLeft), status: "abandoned" as const };
-      vi.mocked(api.refundBillPayment)
-        .mockResolvedValueOnce({ replayed: false, refund: firstBack, balance: unprinted(oneLeft) })
-        .mockResolvedValueOnce({ replayed: false, refund: secondBack, balance: ended });
+    it("gives back both payments of a bill with no receipt, the first one's tip by itself, until the bill ends", async () => {
+      const whole = unprinted({ ...both, tips: "2.00", payments: [tipped, second] });
+      const tipAndSecond = unprinted({ ...oneLeft, tips: "2.00", payments: [tipLeft, second] });
+      const secondLeft = unprinted({ ...oneLeft, payments: [allBack, second] });
+      const ended = {
+        ...unprinted({ ...noneLeft, payments: [allBack, { ...second, refunds: [secondBack] }] }),
+        status: "abandoned" as const,
+      };
+      const api = cancelApi({ ...heldView, receipt: null, paid: "30.00" }, balanceOf(), whole);
+      takesRefund(api, appliedBack, tipAndSecond);
+      takesRefund(api, tipBack, secondLeft);
+      takesRefund(api, secondBack, ended);
       const { el } = await openClose(api);
       await press(el);
       expect(sentBodies(api)).toMatchObject([{ ending: "cancel" }]);
       inDialog(el, '[data-payment-refund="pay-1"]')!.click();
       await flush(el, 5);
-      expect(inRefund(el, '[name="amount"]')).toMatchObject({ value: "22.00" });
+      expect(parts(el)).toEqual(["Bill €20.00", "Tip €2.00"]);
+      await giveBack(el, "bill");
+      await flush(el, 5);
+      expect(refundDialog(el)).toBeNull();
+      inDialog(el, '[data-payment-refund="pay-1"]')!.click();
+      await flush(el, 5);
+      expect(inRefund(el, '[name="amount"]')).toMatchObject({ value: "2.00" });
       await giveBack(el);
       await flush(el, 5);
       expect(refundDialog(el)?.payment?.id).toBe("pay-2");
@@ -1300,7 +1379,8 @@ describe("a bill cancelled while it holds money", () => {
       await flush(el, 5);
 
       expect(refundsSent(api)).toMatchObject([
-        { appliedAmount: "20.00", tipAmount: "2.00" },
+        { appliedAmount: "20.00", tipAmount: "0.00" },
+        { appliedAmount: "0.00", tipAmount: "2.00" },
         { appliedAmount: "10.00", tipAmount: "0.00" },
       ]);
       expect(refundDialog(el)).toBeNull();
@@ -1326,7 +1406,7 @@ describe("a bill cancelled while it holds money", () => {
       const api = cancelApi({ ...heldView, paid: "30.00" }, balanceOf({ status: "placed" }), both);
       vi.mocked(api.refundBillPayment).mockResolvedValueOnce({
         replayed: false,
-        refund: firstBack,
+        refund: appliedBack,
         balance: oneLeft,
       });
       const { el } = await openClose(api);
@@ -1366,7 +1446,7 @@ describe("a bill cancelled while it holds money", () => {
         vi.mocked(api.getPartyBills).mockClear().mockReturnValue(held);
         vi.mocked(api.getBillBalance).mockResolvedValue(oneLeft);
         vi.mocked(api.refundBillPayment)
-          .mockResolvedValueOnce({ replayed: false, refund: firstBack, balance: oneLeft })
+          .mockResolvedValueOnce({ replayed: false, refund: appliedBack, balance: oneLeft })
           .mockResolvedValueOnce({ replayed: false, refund: secondBack, balance: noneLeft });
         await giveBack(el);
         await expect.poll(() => refundDialog(el)).toBeNull();
@@ -1436,29 +1516,26 @@ describe("a bill cancelled while it holds money", () => {
       waiting(tipped),
     );
     const partly = { ...appliedBack, appliedAmount: "5.00" };
-    vi.mocked(api.refundBillPayment).mockResolvedValueOnce({
-      replayed: false,
-      refund: partly,
-      balance: waiting({ ...tipped, refunds: [partly] }, { received: "15.00", overpaid: "15.00" }),
-    });
+    takesRefund(
+      api,
+      partly,
+      waiting({ ...tipped, refunds: [partly] }, { received: "15.00", overpaid: "15.00" }),
+    );
     const { el } = await openClose(api);
     await press(el);
-    await giveBack(el);
+    await giveBack(el, "bill");
     await flush(el, 5);
 
     expect(refundsSent(api)).toHaveLength(1);
     expect(refundDialog(el)?.payment.id).toBe("pay-1");
+    expect(parts(el)).toEqual(["Bill €15.00", "Tip €2.00"]);
   });
 
   it("cancels a printed bill holding only a tip, then opens its payment's window, which gives the tip back", async () => {
-    const left = waiting(
-      { ...tipped, refunds: [appliedBack] },
-      { received: "0.00", overpaid: "0.00" },
-    );
     const api = cancelApi(
       { ...heldView, paid: "0.00" },
       balanceOf({ status: "placed", saleId: "sale-7" }),
-      left,
+      onlyTipLeft,
     );
     const { el } = await openClose(api);
     await press(el);
@@ -1473,18 +1550,27 @@ describe("a bill cancelled while it holds money", () => {
     ["printed", waiting(tipped)],
     ["unprinted", unprinted(waiting(tipped))],
   ])(
-    "gives back money and tip together from the order screen's Give back while the cancelled %s bill waits",
+    "gives back money, then the tip, from the order screen's Give back while the cancelled %s bill waits",
     async (_, balance) => {
       const api = cancelApi(heldView, balance, balance);
+      const left = { ...onlyTipLeft, status: balance.status, saleId: balance.saleId };
+      takesRefund(api, appliedBack, left);
       const { el } = await mountWidget<TillApp>("till-app", { api });
       await openTable(el);
       emit(tableOrder(el), "table-give-back", { excess: "20.00" });
       await flush(el, 5);
 
-      expect(inRefund(el, '[name="amount"]')).toMatchObject({ value: "22.00" });
+      expect(parts(el)).toEqual(["Bill €20.00", "Tip €2.00"]);
+      await giveBack(el, "bill");
+      await flush(el, 5);
+      expect(refundDialog(el)).toBeNull();
+      emit(tableOrder(el), "table-give-back", { excess: "0.00" });
+      await flush(el, 5);
+      expect(inRefund(el, '[name="amount"]')).toMatchObject({ value: "2.00" });
       await giveBack(el);
       expect(refundsSent(api)).toMatchObject([
-        { appliedAmount: "20.00", tipAmount: "2.00", manualConfirmed: true },
+        { appliedAmount: "20.00", tipAmount: "0.00", manualConfirmed: true },
+        { appliedAmount: "0.00", tipAmount: "2.00", manualConfirmed: true },
       ]);
     },
   );
@@ -1502,9 +1588,10 @@ describe("a bill cancelled while it holds money", () => {
     expect(text(button)).toBe("Refund €7.00");
     button.click();
     await flush(el, 5);
-    await giveBack(el);
+    expect(parts(el)).toEqual(["Bill €6.00", "Tip €1.00"]);
+    await giveBack(el, "bill");
     expect(requested.mock.calls[0]![0].detail).toEqual({ excess: "6.00" });
-    expect(refundsSent(api)).toMatchObject([{ appliedAmount: "6.00", tipAmount: "1.00" }]);
+    expect(refundsSent(api)).toMatchObject([{ appliedAmount: "6.00", tipAmount: "0.00" }]);
   });
 
   it("an ordinary bill's payments list does not repeat the cash instruction", async () => {
@@ -1541,12 +1628,8 @@ describe("a bill cancelled while it holds money", () => {
   });
 
   it("offers a payment whose tip alone is left from Pay's payments, and gives the tip back", async () => {
-    const left = waiting(
-      { ...tipped, refunds: [appliedBack] },
-      { received: "0.00", overpaid: "0.00" },
-    );
-    const api = cancelApi(heldView, left, left);
-    const { status, cancelled, total, outstanding } = left;
+    const api = cancelApi(heldView, onlyTipLeft, onlyTipLeft);
+    const { status, cancelled, total, outstanding } = onlyTipLeft;
     vi.mocked(api.getPartyBills).mockResolvedValue([
       billOf({ status, cancelled, total, outstanding, hasPayments: true }),
     ]);
@@ -1575,11 +1658,12 @@ describe("a bill cancelled while it holds money", () => {
 
     /** Tables 4 and 5 each hold one printed bill paid by card; a cancel makes that bill wait. */
     function twoTablesApi(state: "completed" | "pending" = "completed") {
-      const wholeBack = { ...appliedBack, tipAmount: "2.00", state };
-      const givenBack = waiting(
-        { ...tipped, refunds: [wholeBack] },
-        { received: "0.00", overpaid: "0.00", tips: "0.00" },
-      );
+      const lastBack = { ...tipBack, state };
+      const givenBack: BillBalance = {
+        ...onlyTipLeft,
+        tips: "0.00",
+        payments: [{ ...tipped, refunds: [appliedBack, lastBack] }],
+      };
       const api = cancelApi(heldView, balanceOf(), balanceOf());
       const cancelled = new Set<string>();
       vi.mocked(api.getTablesState).mockResolvedValue([heldTable(), table5]);
@@ -1599,14 +1683,21 @@ describe("a bill cancelled while it holds money", () => {
             ? { ...waiting(paid5), workingOrderId: "wo-5" }
             : balanceOf({ workingOrderId: "wo-5", status: "placed", saleId: "sale-5" });
         if (!cancelled.has(billId)) return balanceOf({ status: "placed", saleId: "sale-7" });
-        return vi.mocked(api.refundBillPayment).mock.calls.length > 0 ? givenBack : waiting(tipped);
+        const sent = vi.mocked(api.refundBillPayment).mock.calls.length;
+        return [waiting(tipped), onlyTipLeft][sent] ?? givenBack;
       });
-      vi.mocked(api.refundBillPayment).mockResolvedValueOnce({
-        replayed: false,
-        refund: wholeBack,
-        balance: givenBack,
-      });
+      vi.mocked(api.refundBillPayment)
+        .mockResolvedValueOnce({ replayed: false, refund: appliedBack, balance: onlyTipLeft })
+        .mockResolvedValueOnce({ replayed: false, refund: lastBack, balance: givenBack });
       return api;
+    }
+
+    /** Gives table 4's payment back whole: its part of the bill, then the tip. */
+    async function giveBackWhole(el: TillApp): Promise<void> {
+      await giveBack(el, "bill");
+      await flush(el, 5);
+      await giveBack(el);
+      await flush(el, 5);
     }
 
     /** Cancels table 4's bill, gives its payment back whole, then goes to the floor and opens table
@@ -1615,9 +1706,8 @@ describe("a bill cancelled while it holds money", () => {
       const api = twoTablesApi();
       const { el } = await openClose(api);
       await press(el);
-      await giveBack(el);
-      await flush(el, 5);
-      expect(refundsSent(api)).toHaveLength(1);
+      await giveBackWhole(el);
+      expect(refundsSent(api)).toHaveLength(2);
       emit(tableOrder(el), "back-to-floor");
       await waitForTableExit(el);
       emit(floor(el), "open-table", { tableId: "t5", seated: true });
@@ -1634,8 +1724,7 @@ describe("a bill cancelled while it holds money", () => {
       const api = twoTablesApi();
       const { el } = await openClose(api);
       await press(el);
-      await giveBack(el);
-      await flush(el, 5);
+      await giveBackWhole(el);
 
       expect(refundDialog(el)).toBeNull();
       expect(location.pathname).not.toContain("/payment");
@@ -1643,17 +1732,20 @@ describe("a bill cancelled while it holds money", () => {
       tableOrder(el).shadowRoot!.querySelector<HTMLElement>("[data-view-payments]")!.click();
       await flush(el, 5);
       expect(dialog(el)?.balance?.payments.map(({ id }) => id)).toEqual(["pay-1"]);
-      expect(inDialog(el, '[data-payment-refunded="pay-1"] wt-menu-row')).toMatchObject({
-        value: "−" + money("22.00"),
-      });
+      const refunded = dialog(el)!.shadowRoot!.querySelectorAll<
+        HTMLElementTagNameMap["wt-menu-row"]
+      >('[data-payment-refunded="pay-1"] wt-menu-row');
+      expect([...refunded].map(({ label, value }) => [label, value])).toEqual([
+        ["Refunded to the card", "−" + money("20.00")],
+        ["Tip refunded to the card", "−" + money("2.00")],
+      ]);
     });
 
     it("drops its waiting refund's notice once the till's box connection is replaced", async () => {
       const api = twoTablesApi("pending");
       const { el } = await openClose(api);
       await press(el);
-      await giveBack(el);
-      await flush(el, 5);
+      await giveBackWhole(el);
       const outcome = () => tableOrder(el).shadowRoot!.querySelector("[data-refund-outcome]");
       expect(outcome()).not.toBeNull();
 
@@ -1763,9 +1855,8 @@ describe("a bill cancelled while it holds money", () => {
     });
 
     it("takes a dish on the bill that replaces a cancelled one once its money is back", async () => {
-      const refund = { ...appliedBack, tipAmount: "2.00" };
       const ended = {
-        ...unprinted(waiting({ ...tipped, refunds: [refund] }, { received: "0.00", tips: "0.00" })),
+        ...unprinted(waiting(allBack, { received: "0.00", tips: "0.00" })),
         status: "abandoned" as const,
       };
       delete ended.cancelled;
@@ -1778,11 +1869,11 @@ describe("a bill cancelled while it holds money", () => {
       vi.mocked(api.getPartyBills).mockRejectedValueOnce(new TypeError("Failed to fetch"));
       await press(el);
       expect(tableOrder(el).draftStore!.editsLocked).toBe(true);
-      vi.mocked(api.refundBillPayment).mockResolvedValueOnce({
-        replayed: false,
-        refund,
-        balance: ended,
-      });
+      takesRefund(api, appliedBack, unprinted(onlyTipLeft));
+      takesRefund(api, tipBack, ended);
+      await giveBack(el, "bill");
+      await flush(el, 5);
+      expect(tableOrder(el).draftStore!.editsLocked).toBe(true);
       vi.mocked(api.getPartyBills).mockResolvedValue([
         billOf({ ...money, overpaid: "0.00", status: "abandoned" }),
         billOf({ workingOrderId: "wo-5", billNumber: 2, total: "0.00", outstanding: "0.00" }),
