@@ -73,6 +73,8 @@ type DeviceState = {
   device: {
     id: string;
     profileId: string;
+    cardReaderId: string | null;
+    cardReaders: typeof deviceProfiles.$inferSelect.cardReaders;
     receiptPrinterId: string | null;
     paymentSlipPrinterId: string | null;
     cashDrawerPrinterId: string | null;
@@ -107,7 +109,7 @@ export type ListedPrinter = {
 
 /** What {@link readPrinterEquipment} reads; `listed`, empty without `lists`, is in list order. */
 export type PrinterEquipment = {
-  devices: { id: string; profileId: string }[];
+  devices: Pick<DeviceState["device"], "id" | "profileId" | "cardReaderId" | "cardReaders">[];
   roles: Map<string, PrinterRoleState[]>;
   printers: Map<string, PrinterInfo>;
   listed: ListedPrinter[];
@@ -134,6 +136,8 @@ async function readStatesWith(
       id: devices.id,
       profileId: devices.deviceProfileId,
       formFactor: deviceProfiles.formFactor,
+      cardReaderId: devices.cardReaderId,
+      cardReaders: deviceProfiles.cardReaders,
       printerLists: deviceProfiles.printerLists,
       receiptPrinterId: devices.receiptPrinterId,
       paymentSlipPrinterId: devices.paymentSlipPrinterId,
@@ -272,6 +276,8 @@ export async function readPrinterEquipment(
     devices: states.map(({ device }) => ({
       id: device.id,
       profileId: device.profileId,
+      cardReaderId: device.cardReaderId,
+      cardReaders: device.cardReaders,
     })),
     roles: new Map(
       states.map((state) => [state.device.id, ROLES.map((role) => roleState(state, role))]),

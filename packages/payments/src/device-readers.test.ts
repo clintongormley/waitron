@@ -867,22 +867,27 @@ describe("selecting a reader another device holds", () => {
   });
 });
 
+const readerEquipmentFor = async (tx: Transaction, ids: string[]) => {
+  const rows = await tx
+    .select({
+      id: devices.id,
+      profileId: devices.deviceProfileId,
+      cardReaderId: devices.cardReaderId,
+      cardReaders: deviceProfiles.cardReaders,
+    })
+    .from(devices)
+    .innerJoin(deviceProfiles, eq(deviceProfiles.id, devices.deviceProfileId))
+    .where(inArray(devices.id, ids));
+  return readReaderEquipment(tx, rows, { lists: true });
+};
+
 describe("the card readers that profiles list", () => {
   it("lists none for a profile whose list was never saved", async () => {
     const s = await seed();
     await inTx((tx) =>
       setProfileReaderList(tx, s.profileId, { readerIds: [s.r1], defaultReaderId: null }),
     );
-    const { listed } = await inTx((tx) =>
-      readReaderEquipment(
-        tx,
-        [
-          { id: s.deviceA, profileId: s.profileId },
-          { id: s.deviceC, profileId: s.otherProfileId },
-        ],
-        { lists: true },
-      ),
-    );
+    const { listed } = await inTx((tx) => readerEquipmentFor(tx, [s.deviceA, s.deviceC]));
     expect(listed).toEqual([{ profileId: s.profileId, id: s.r1, isDefault: false }]);
   });
 });
@@ -893,9 +898,7 @@ describe("reader automatic-slip equipment projection", () => {
     await inTx((tx) =>
       setProfileReaderList(tx, s.profileId, { readerIds: [s.r1], defaultReaderId: s.r1 }),
     );
-    const equipment = await inTx((tx) =>
-      readReaderEquipment(tx, [{ id: s.deviceA, profileId: s.profileId }], { lists: true }),
-    );
+    const equipment = await inTx((tx) => readerEquipmentFor(tx, [s.deviceA]));
     expect(equipment.readers.get(s.r1)).toHaveProperty("printsOwnSlipAutomatically", false);
   });
 });

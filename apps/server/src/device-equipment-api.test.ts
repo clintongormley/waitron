@@ -1,3 +1,4 @@
+import { DatabaseSync } from "node:sqlite";
 import { TORTE } from "./testing/venue-dessert.js";
 import {
   readPrinterHoldsForTest,
@@ -1735,6 +1736,34 @@ describe("GET /api/device/equipment's notices", () => {
     disk.noteRefused();
     return disk;
   };
+
+  it("reads the equipment with holders, drawer and notices", async () => {
+    expect((await choose(venue.cookie2, "receipt", { id: pp }, "list")).status).toBe(200);
+    expect((await choose(venue.cookie, "cash_drawer", { id: dr }, "list")).status).toBe(200);
+    const warning = notice("paper", "error");
+    const app = noticeApp([answering("paper", warning)]);
+    const prepare = vi.spyOn(DatabaseSync.prototype, "prepare");
+    const exec = vi.spyOn(DatabaseSync.prototype, "exec");
+    try {
+      const body = await read(app);
+      expect(body).toMatchObject({
+        opensDrawer: true,
+        drawerPrinterId: dr,
+        notices: [{ ...warning, owner: "paper" }],
+      });
+      expect(roleOf(body.roles, "receipt").choices).toContainEqual(
+        expect.objectContaining({
+          id: pp,
+          heldBy: { deviceId: b, deviceName: "Terrace", personName: "Anna" },
+        }),
+      );
+      expect(roleOf(body.roles, "card_terminal").resolved?.id).toBe(r1);
+      expect(prepare.mock.calls.length + exec.mock.calls.length).toBeLessThan(19);
+    } finally {
+      prepare.mockRestore();
+      exec.mockRestore();
+    }
+  });
 
   it("with no notice dependencies, answers none", async () => {
     const roles = await equipmentOf(venue.cookie);

@@ -140,10 +140,16 @@ export async function readReaderRole(
   deviceId: string,
 ): Promise<ReaderRoleState | null> {
   const rows = await tx
-    .select({ id: devices.id, profileId: devices.deviceProfileId })
+    .select({
+      id: devices.id,
+      profileId: devices.deviceProfileId,
+      cardReaderId: devices.cardReaderId,
+      cardReaders: deviceProfiles.cardReaders,
+    })
     .from(devices)
+    .innerJoin(deviceProfiles, eq(deviceProfiles.id, devices.deviceProfileId))
     .where(eq(devices.id, deviceId));
-  return (await readReaderStates(tx, rows, false)).roles.get(deviceId) ?? null;
+  return (await readReaderEquipment(tx, rows, { lists: false })).roles.get(deviceId) ?? null;
 }
 
 export type ReaderInfo = {
@@ -164,32 +170,16 @@ export type ReaderEquipment = {
 
 export async function readReaderEquipment(
   tx: Transaction,
-  deviceRows: readonly { id: string; profileId: string }[],
-  options: { lists: boolean },
+  deviceRows: readonly {
+    id: string;
+    profileId: string;
+    cardReaderId: string | null;
+    cardReaders: typeof deviceProfiles.$inferSelect.cardReaders;
+  }[],
+  { lists: withLists }: { lists: boolean },
 ): Promise<ReaderEquipment> {
-  return readReaderStates(tx, deviceRows, options.lists);
-}
-
-async function readReaderStates(
-  tx: Transaction,
-  deviceRows: readonly { id: string; profileId: string }[],
-  withLists: boolean,
-): Promise<ReaderEquipment> {
-  if (deviceRows.length === 0) return { roles: new Map(), readers: new Map(), listed: [] };
-  const choices = await tx
-    .select({ deviceId: devices.id, readerId: devices.cardReaderId })
-    .from(devices)
-    .where(
-      inArray(
-        devices.id,
-        deviceRows.map((d) => d.id),
-      ),
-    );
-  const profiles = await tx
-    .select({ profileId: deviceProfiles.id, list: deviceProfiles.cardReaders })
-    .from(deviceProfiles)
-    .where(inArray(deviceProfiles.id, [...new Set(deviceRows.map((d) => d.profileId))]));
-  const listed = profiles.flatMap(({ profileId, list }) =>
+  const profiles = new Map(deviceRows.map((d) => [d.profileId, d.cardReaders]));
+  const listed = [...profiles].flatMap(([profileId, list]) =>
     (withLists ? (list.ids ?? []) : list.defaultId ? [list.defaultId] : []).map((id) => ({
       profileId,
       id,
@@ -198,7 +188,7 @@ async function readReaderStates(
   );
   const readerIds = [
     ...new Set([
-      ...choices.flatMap((c) => (c.readerId === null ? [] : [c.readerId])),
+      ...deviceRows.flatMap((d) => (d.cardReaderId === null ? [] : [d.cardReaderId])),
       ...listed.map((r) => r.id),
     ]),
   ];
@@ -218,8 +208,6 @@ async function readReaderStates(
           .from(cardReaders)
           .where(inArray(cardReaders.id, readerIds));
   const readers = new Map(rows.map((r) => [r.id, r]));
-  const choiceOf = new Map(choices.map((c) => [c.deviceId, c.readerId]));
-  const defaultOf = new Map(profiles.map((p) => [p.profileId, p.list.defaultId ?? null]));
   const roles = new Map(
     deviceRows.map(
       (d) =>
@@ -227,8 +215,8 @@ async function readReaderStates(
           d.id,
           equipmentRole(
             d.id,
-            choiceOf.get(d.id) ?? null,
-            defaultOf.get(d.profileId) ?? null,
+            d.cardReaderId,
+            d.cardReaders.defaultId ?? null,
             (id) => readers.get(id)?.holderDeviceId ?? null,
             () => true,
           ),

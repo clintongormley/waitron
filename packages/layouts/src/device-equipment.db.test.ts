@@ -253,7 +253,9 @@ describe("which printer each of a device's roles resolves to", () => {
     ).toMatchObject(lists({}));
     expect(await inTx((tx) => readPrinterRoles(tx, a))).toEqual(emptyRoles);
     const equipment = await inTx((tx) => readPrinterEquipment(tx, [a], { lists: true }));
-    expect(equipment.devices).toEqual([{ id: a, profileId: profile }]);
+    expect(equipment.devices).toEqual([
+      { id: a, profileId: profile, cardReaderId: null, cardReaders: {} },
+    ]);
     expect(equipment.roles.get(a)).toEqual(emptyRoles);
     expect(equipment.listed).toEqual([]);
     expect([...equipment.printers]).toEqual([]);
@@ -525,6 +527,8 @@ describe("which printer each of a device's roles resolves to", () => {
     expect(read.devices.find((device) => device.id === a)).toEqual({
       id: a,
       profileId: profile,
+      cardReaderId: null,
+      cardReaders: {},
     });
     expect(read.roles.get(a)).toEqual(await inTx((tx) => readPrinterRoles(tx, a)));
     expect(read.roles.get(b)).toEqual(await inTx((tx) => readPrinterRoles(tx, b)));
