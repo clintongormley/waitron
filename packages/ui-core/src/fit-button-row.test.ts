@@ -54,7 +54,7 @@ it("remeasures tools after a label or loading state changes, leaving a plain lin
   const style = row.parentNode!.appendChild(document.createElement("style"));
   style.textContent = "button[loading] { padding-inline: 90px }";
   button.setAttribute("loading", "");
-  await vi.waitFor(() => expect(button.offsetWidth).toBe(220));
+  await vi.waitFor(() => expect(link.offsetWidth).toBe(220));
   button.removeAttribute("loading");
   await vi.waitFor(() => expect(button.offsetWidth).toBeLessThan(220));
 });
