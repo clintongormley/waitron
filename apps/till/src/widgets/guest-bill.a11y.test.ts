@@ -98,6 +98,15 @@ describe.each(["light", "dark"] as const)("till-guest-bill a11y (%s theme)", (th
         .poll(() => body.getAttribute("aria-label"))
         .toBe(guestBillLabelsFor("es-ES").heading);
       await expectNoA11yViolations(host);
+      el.view = { ...long, total: "433.55" };
+      el.tipOffered = true;
+      await el.updateComplete;
+      inner(el, "[data-guest-leave-tip]").click();
+      await el.updateComplete;
+      await expect
+        .poll(() => el.shadowRoot!.querySelector<HTMLElement>(".dishes")?.tabIndex)
+        .toBe(0);
+      await expectNoA11yViolations(host);
     } finally {
       await page.viewport(1280, 900);
     }

@@ -11,6 +11,7 @@ import {
 import { customElement, property, state } from "lit/decorators.js";
 import type { GuestBillLabels } from "@waitron/country";
 import { ref } from "lit/directives/ref.js";
+import { syncScrollTabStop } from "@waitron/ui/src/scroll-tab-stop.js";
 import { cutThroughRow, scrollingBox } from "@waitron/ui/src/popup-helpers.js";
 import { repeat } from "lit/directives/repeat.js";
 import {
@@ -168,6 +169,9 @@ export class TillGuestBill extends LitElement {
         overflow: auto;
         overscroll-behavior: contain;
       }
+      .dishes:focus-visible {
+        outline-offset: calc(-1 * var(--wt-space-1));
+      }
       .inline-bill .share-tip {
         padding-block-start: var(--wt-space-1);
       }
@@ -175,10 +179,35 @@ export class TillGuestBill extends LitElement {
         grid-auto-flow: column;
         grid-auto-columns: minmax(0, 1fr);
       }
-      @media (orientation: landscape) {
+      :where([data-guest-wide]) {
         .inline-bill {
           grid-template-rows: 1fr;
           grid-template-columns: minmax(0, 1fr) var(--wt-tip-column);
+        }
+        .dishes {
+          border-inline-end: var(--wt-field-line-width) solid var(--wt-color-border);
+        }
+        .inline-bill .share-tips {
+          align-self: stretch;
+          display: flex;
+          flex-direction: column;
+        }
+        .inline-bill .share-tip {
+          margin-block-start: auto;
+        }
+        wt-foot-button-bar:has([data-guest-leave-tip]) wt-button {
+          flex: 1 1 0;
+        }
+        &[data-crowded]:has(.inline-bill) wt-foot-button-bar {
+          --wt-foot-padding-bottom: var(--wt-space-2);
+        }
+        &[data-crowded] .inline-bill .total:not([hidden]) {
+          padding-block: 0;
+          line-height: 1.05;
+        }
+        &[data-crowded] .inline-bill [data-guest-tip]::part(label),
+        &[data-crowded] .inline-bill [data-guest-tip]::part(hint) {
+          line-height: 1.05;
         }
         .inline-bill .total:not([hidden]) {
           padding-block: var(--wt-space-1);
@@ -231,6 +260,7 @@ export class TillGuestBill extends LitElement {
   /** The guest's language pick, held by the host so that its own words can follow it. */
   @property({ attribute: false }) picked: string | null = null;
   /** Whether this payment can take the guest's tip. */
+  @property({ type: Boolean }) docked = false;
   @property({ type: Boolean }) tipOffered = false;
   @property({ attribute: false }) tipRates: readonly string[] = DEFAULT_TIP_RATES;
   @state() private expanded = false;
@@ -335,6 +365,8 @@ export class TillGuestBill extends LitElement {
     this.#headingFocus = false;
     if (
       changed.has("expanded") &&
+      !this.share?.opens &&
+      !this.share?.changes &&
       this.expanded &&
       this.#step !== "custom" &&
       this.#tippedOn !== null
@@ -345,7 +377,8 @@ export class TillGuestBill extends LitElement {
       void first.updateComplete.then(() => first.focus());
       return;
     }
-    this.renderRoot.querySelector<HTMLElement>("#guest-bill-heading")!.focus();
+    const heading = this.renderRoot.querySelector<HTMLElement>("#guest-bill-heading")!;
+    queueMicrotask(() => heading.focus());
   }
 
   /**
@@ -455,17 +488,27 @@ export class TillGuestBill extends LitElement {
     if (!(list instanceof HTMLElement)) return;
     this.#dishFrame = requestAnimationFrame(() => {
       const body = scrollingBox(list)!;
-      const total = list.nextElementSibling as HTMLElement;
+      const dishes = body.classList.contains("dishes");
+      const rows = "[data-guest-name], .discount > :first-child";
       const fit = () => {
         // Measure the full space before sharing any spare pixels above and below Total.
-        total.removeAttribute("data-pinned");
+        const total = list.nextElementSibling as HTMLElement | null;
+        if (dishes) {
+          syncScrollTabStop(body, "overflow", guestBillLabelsFor(body.parentElement!.lang).heading);
+          body.style.removeProperty("padding-block-start");
+        }
+        total?.removeAttribute("data-pinned");
         const room =
           body.getBoundingClientRect().bottom -
           body.scrollTop -
           list.getBoundingClientRect().top -
-          total.getBoundingClientRect().height;
+          (total?.getBoundingClientRect().height ?? 0);
+        if (!total) {
+          body.style.paddingBlockStart = `${Math.ceil(room - cutThroughRow(list, room, rows))}px`;
+          return;
+        }
         if (total.hidden || list.getBoundingClientRect().height <= room) return;
-        const cut = cutThroughRow(list, room, "[data-guest-name], .discount > :first-child");
+        const cut = cutThroughRow(list, room, rows);
         total.style.setProperty("--guest-total-extra", `${room - cut}px`);
         total.toggleAttribute("data-pinned", true);
       };
@@ -484,7 +527,7 @@ export class TillGuestBill extends LitElement {
     // The server words every line in the venue's first receipt language, the first one offered.
     const namesLanguage = view.languages[0] ?? view.language;
     return html`<div lang=${language}>
-      <div ${ref(beside ? undefined : this.#watchDishes)}>
+      <div ${ref(this.#watchDishes)}>
         ${repeat(
           view.rows,
           (row) => row.id,
@@ -623,11 +666,9 @@ export class TillGuestBill extends LitElement {
         this.expanded ? this.#tips(labels, language) : nothing,
       );
     if (!this.expanded) return html`${heading}${this.#bill(language)}`;
-    const beside = this.#wide.matches;
+    const beside = this.#wide.matches && !this.docked;
     return html`<div class="share inline-bill" lang=${language}>
-      <div class="dishes" role="region" aria-label=${labels.heading}>
-        ${heading}${this.#bill(language, beside)}
-      </div>
+      <div class="dishes">${heading}${this.#bill(language, beside)}</div>
       <div class="share-tips">
         ${beside ? this.#total(language) : nothing}
         ${guestTipTiles(labels, this.#tips(labels, language))}
@@ -644,7 +685,9 @@ export class TillGuestBill extends LitElement {
     const words = guestBillLabelsFor(language);
     const labels = share === null ? words : shareLabels(words);
     const shareLayout = step !== "custom" && this.expanded;
-    const sideways = this.#landscape.matches || (shareLayout && this.#wide.matches);
+    const wide = this.#wide.matches && !this.docked;
+    const sideways =
+      this.#landscape.matches || (step !== "custom" && (share !== null || this.#tipShown) && wide);
     // Sideways, the heading scrolls away with the bill so the Total and the tiles keep the height.
     const heading = this.#heading(step, language, labels);
     const bodyLabel = {
@@ -655,6 +698,7 @@ export class TillGuestBill extends LitElement {
     return html`<wt-full-screen-panel
       .bodyLabel=${bodyLabel[step]}
       ?data-guest-custom-step=${step === "custom"}
+      ?data-guest-wide=${wide}
       ?data-guest-share-step=${shareLayout}
       ?data-compact=${shareLayout && this.#shareFit.compactKeys}
       ?data-crowded=${(step === "custom" && this.#fit.crowded) || (shareLayout && this.#shareFit.crowded)}

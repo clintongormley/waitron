@@ -54,6 +54,7 @@ import * as party from "../test/party-app-fixture.js";
 import {
   cancelReason,
   cleanupWidgets,
+  linesOf,
   loadPhoneFont,
   mountWidget,
   pageAt,
@@ -997,8 +998,8 @@ describe("the guest's tip, charged once with the card", () => {
   });
 
   describe("tip steps in Pay's docked pane", () => {
-    async function openDockedTip(height: number) {
-      await pageAt(1024, height);
+    async function openDockedTip(height: number, scale = 100) {
+      await pageAt(1024, height, scale);
       onTestFinished(resetPage);
       const face = await loadPhoneFont();
       onTestFinished(() => void document.fonts.delete(face));
@@ -1051,11 +1052,31 @@ describe("the guest's tip, charged once with the card", () => {
       return { shadow, languages, pickLanguage, headingSize, footTop, tap, settle };
     }
 
+    it("keeps each docked rate and amount whole in every guest language at 130% text", async () => {
+      const { shadow, languages, pickLanguage, footTop } = await openDockedTip(768, 130);
+      for (const language of languages) {
+        await pickLanguage(language);
+        for (const tile of shadow.querySelectorAll("[data-guest-tip], [data-guest-custom]")) {
+          expect(tile.getBoundingClientRect().bottom, language).toBeLessThanOrEqual(footTop());
+          for (const part of tile.shadowRoot!.querySelectorAll('[part="label"], [part="hint"]')) {
+            const range = document.createRange();
+            range.selectNodeContents(part);
+            expect(linesOf(range), language + part.textContent).toBe(1);
+            expect(part.scrollWidth, language).toBeLessThanOrEqual(part.clientWidth);
+          }
+        }
+      }
+    });
+
     it.each([768, 820])(
       "on a 1024×%i till, keeps tip tiles above the foot in every guest language",
       async (height) => {
         const { shadow, languages, pickLanguage, headingSize, footTop } =
           await openDockedTip(height);
+        const dishes = shadow.querySelector(".dishes")!.getBoundingClientRect();
+        const choices = shadow.querySelector(".share-tips")!.getBoundingClientRect();
+        expect(dishes.width).toBeCloseTo(choices.width, 0);
+        expect(dishes.bottom).toBeLessThanOrEqual(choices.top);
         for (const language of languages) {
           await pickLanguage(language);
           expect(headingSize()).toBe("22px");

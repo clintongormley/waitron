@@ -168,12 +168,12 @@ export const guestShareStyles = css`
      the line under the heading keeps to two lines, aligned to its bottom: the table's name takes a
      line of its own, cut to one line, and where the guest and the bill need both lines the name is
      pushed out of sight above them. */
-  @media (orientation: portrait) {
+  :where(wt-full-screen-panel:not([data-guest-wide])) {
     /* A crowded upright screen needs the single-line tiles to keep every choice above the foot. */
-    [data-guest-share-step]:not([data-crowded]) {
+    &[data-guest-share-step]:not([data-crowded]) {
       ${stackedRateStyles}
     }
-    [data-guest-share-step][data-tight] .when {
+    &[data-guest-share-step][data-tight] .when {
       display: flex;
       flex-direction: column;
       justify-content: flex-end;
@@ -181,7 +181,7 @@ export const guestShareStyles = css`
       overflow: hidden;
       container-type: inline-size;
     }
-    [data-guest-share-step][data-tight] [data-guest-table] {
+    &[data-guest-share-step][data-tight] [data-guest-table] {
       display: block;
       inline-size: 100cqi;
       white-space: nowrap;
@@ -189,19 +189,20 @@ export const guestShareStyles = css`
       overflow: clip;
       text-overflow: ellipsis;
     }
-    [data-guest-share-step][data-tight] [data-guest-table] + .dot {
+    &[data-guest-share-step][data-tight] [data-guest-table] + .dot {
       display: none;
     }
     .share-tip {
+      padding-block-start: var(--wt-space-2);
       border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
     }
     .share-tips {
       background: var(--wt-color-surface);
     }
-    [data-guest-share-step] wt-foot-button-bar::part(footer) {
+    &[data-guest-share-step] wt-foot-button-bar::part(footer) {
       border-block-start: none;
     }
-    [data-guest-share-step]:not([data-compact]) wt-foot-button-bar::part(footer) {
+    &[data-guest-share-step]:not([data-compact]) wt-foot-button-bar::part(footer) {
       padding-block-start: 0;
     }
     .share:not(.inline-bill) {
@@ -220,14 +221,14 @@ export const guestShareStyles = css`
         grid-auto-columns: minmax(0, 1fr);
       }
     }
-    [data-guest-share-step]::part(body) {
+    &[data-guest-share-step]::part(body) {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
     }
-    [data-guest-share-step][data-crowded] .share > div {
+    &[data-guest-share-step][data-crowded] .share > div {
       margin-block-start: auto;
     }
-    [data-guest-share-step][data-crowded] .share::after {
+    &[data-guest-share-step][data-crowded] .share::after {
       content: "";
       background: var(--wt-color-surface);
       flex: 1;
@@ -236,14 +237,14 @@ export const guestShareStyles = css`
   }
   /* Sideways, the share sits beside its tips: the percentages across, each over its amount, and
      Other amount in a row of its own, so that its words keep room beside a typed tip. */
-  @media (orientation: landscape) {
+  :where([data-guest-wide]) {
     ${stackedRateStyles}
-    [data-guest-share-step] {
+    &[data-guest-share-step] {
       container-type: inline-size;
       /* Large text needs room for three currency amounts without splitting their words. */
       --wt-tip-column: clamp(50cqi, 21 * var(--wt-font-size-md), 60cqi);
     }
-    [data-guest-share-step]::part(body) {
+    &[data-guest-share-step]::part(body) {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
     }
@@ -258,11 +259,11 @@ export const guestShareStyles = css`
     .share .tips {
       padding-inline-start: var(--wt-space-1);
     }
-    [data-guest-share-step] wt-foot-button-bar [data-guest-done] {
+    &[data-guest-share-step] wt-foot-button-bar [data-guest-done] {
       flex: 0 0 calc(var(--wt-tip-column) - var(--wt-space-4) - var(--wt-space-1));
       margin-inline-start: auto;
     }
-    [data-guest-share-step] wt-foot-button-bar [data-guest-tip-back] {
+    &[data-guest-share-step] wt-foot-button-bar [data-guest-tip-back] {
       flex: 1 1 0;
     }
   }

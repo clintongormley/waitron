@@ -821,7 +821,8 @@ left edge on wide tills and let the dialog reach the bottom of the window above 
 Use `guestShareBody` and `guestShareHeading` from `apps/till/src/widgets/guest-share.ts`
 for **Your share**. Both the share and the whole bill use `guestTipTiles` for the question
 and choices. On the whole bill, keep the dishes and Total visible when the guest reveals
-the rates. In landscape, put Total above the choices beside the scrolling dishes.
+the rates. In landscape, put Total at the top of the column beside the scrolling dishes.
+When Pay is docked, pass `docked` to `guestBillPanel` to keep one column in the narrow panel.
 On an upright share, keep **Other amount** just above **No tip**. Show three rates
 side by side when they fit and stack them when the text needs more room. Show four
 rates in pairs. Use `PanelKeysFit` to fit the tiles above the foot.

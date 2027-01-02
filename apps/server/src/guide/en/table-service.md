@@ -2251,17 +2251,17 @@ To collect a bill, open **Pay** at the Counter or on the table's bill. In ordina
 send or remove any unsent items first. **To pay** shows the amount at the top of the Pay screen.
 **Pay** on a table's whole unpaid bill, printed or not, first shows the guest their bill. Turn the
 screen to the guest. The guest taps **Done** to go on to Pay, or **No tip** if offered a tip.
-With tips on and a card method available, **Leave a tip?** opens **Your bill**, with the total and the
-venue's [suggested tips](modules.md#payment-settings). The guest taps a rate to return to Pay,
+With tips on and a card method available, **Leave a tip?** shows the venue's
+[suggested tips](modules.md#payment-settings) above **No tip**. The guest taps a rate to return to Pay,
 which shows the bill and the tip. With **Other amount**, the guest enters the total, including the tip,
 and taps **Done**. **Back** from **Other amount** keeps
-the typed total. On **Your bill**, **Back** returns to the bill, where the guest can choose **No tip**.
+the typed total.
 The tip is charged with the card payment that follows. A cash payment takes the bill only, and
 **An amount** drops the tip. With **Split equally** or **Items**, the tip is shared out among the guests.
 On a wide screen, take the payment in the order column on the right.
 To leave **Pay**, use your browser’s Back button or back gesture until you return to the Counter
 order or the table’s bill. From a guest’s share, Back takes you to **Split equally**, or to the
-dishes picked in **Items**, first, and from the guest’s **Your bill**, back to their bill. If you have
+dishes picked in **Items**, first. If you have
 entered an amount, or the guest left a tip, choose **Keep editing** to stay on Pay or **Discard** to leave.
 To close the QR camera and stay in **Pay**, go Back once in your browser.
 With a window open over **Pay**, such as the receipt language or invoice details, Back closes the window and keeps you in **Pay**.

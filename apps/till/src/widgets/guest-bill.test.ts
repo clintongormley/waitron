@@ -1050,7 +1050,7 @@ describe("till-guest-bill at different screen sizes", () => {
   it.each([
     [390, 844, 100],
     [360, 640, 100],
-    [360, 640, 150],
+    [360, 640, 130],
     [844, 390, 100],
     [1024, 768, 100],
   ])(
@@ -1072,6 +1072,11 @@ describe("till-guest-bill at different screen sizes", () => {
         scale,
       );
       const total = root(el).querySelector("[data-guest-total]")!;
+      if (width > height) {
+        const [no, ask] = footButtons(el);
+        expect.soft(no!.top).toBe(ask!.top);
+        expect.soft(no!.right).toBeLessThan(ask!.left);
+      }
       const strip = total.getBoundingClientRect();
       expect(strip.bottom).toBeCloseTo(footBar(el).getBoundingClientRect().top, 0);
       const amount = total.lastElementChild!.getBoundingClientRect();
@@ -1098,6 +1103,22 @@ describe("till-guest-bill at different screen sizes", () => {
       if (width > height) expect(first.right).toBeLessThanOrEqual(box.left);
       else expect(first.bottom).toBeLessThanOrEqual(box.top);
       const scroll = root(el).querySelector<HTMLElement>(".dishes")!;
+      expect.soft(scroll.tabIndex).toBe(0);
+      expect.soft(scroll.getAttribute("aria-label")).toBe("Here is your bill");
+      if (width > height) {
+        const edge = scroll.getBoundingClientRect();
+        expect.soft(box.top).toBeCloseTo(edge.top, 0);
+        expect.soft(getComputedStyle(scroll).borderRightWidth).not.toBe("0px");
+        expect
+          .soft(
+            [...rows].some((row) => {
+              const name = row.querySelector("[data-guest-name]")!.getBoundingClientRect();
+              const fraction = (edge.bottom - name.top) / name.height;
+              return fraction >= 0.24 && fraction <= 0.76;
+            }),
+          )
+          .toBe(true);
+      }
       scroll.scrollTop = scroll.scrollHeight;
       expect(pinned.getBoundingClientRect().top).toBe(box.top);
       expect(rows[23]!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
@@ -1107,12 +1128,13 @@ describe("till-guest-bill at different screen sizes", () => {
   );
 
   it.each([
-    [360, 640],
-    [640, 360],
-    [390, 844],
-    [1024, 768],
-  ])("pairs four rates above Other at %i × %i", async (width, height) => {
-    const el = await mountAt(width, height);
+    [360, 640, 100],
+    [640, 360, 100],
+    [640, 360, 130],
+    [390, 844, 100],
+    [1024, 768, 100],
+  ])("pairs four rates above Other at %i × %i, text %i%%", async (width, height, scale) => {
+    const el = await mountAt(width, height, fiveDishes, scale);
     el.tipRates = ["5", "10", "15", "20"];
     await toTipStep(el);
     await measured();

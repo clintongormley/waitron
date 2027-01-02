@@ -469,6 +469,7 @@ describe("a custom amount on a guest's share", () => {
 
   it("goes Back to the share, keeping the agreed highlight and focusing the heading", async () => {
     const { el } = await mount({ opens: { percent: 10 } });
+    expect(root(el).activeElement?.textContent?.trim()).toBe("Your share");
     await press(el, "[data-guest-custom]");
     expect(root(el).activeElement?.textContent?.trim()).toBe("How much would you like to pay?");
     await type(el, "30");
@@ -1060,6 +1061,7 @@ describe("a guest's share on a phone", () => {
     expect(rates).toHaveLength(3);
     expect.soft(new Set(rates.map((rate) => rate.getBoundingClientRect().top)).size).toBe(1);
     const choices = root(el).querySelector(".share-tips")!;
+    expect(window.innerHeight - choices.getBoundingClientRect().top).toBeLessThanOrEqual(260);
     const footer = root(el)
       .querySelector("wt-foot-button-bar")!
       .shadowRoot!.querySelector("footer")!;
