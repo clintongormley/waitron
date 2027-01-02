@@ -138,7 +138,7 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   - **While the box is not connected,** Automatic error reports stands above Connect to Cloud, the one filled button, and there is no More.
   - **When Cloud's details are old,** Emergency start keeps its last value and its window says "These details may have changed." first.
   - **When the box itself cannot be reached,** the Emergency start row has no value, and its open window holds one "Can't reach the box." panel, whose Try again repeats every failed read in it, then the Cloud address and Last checked when they were already known, and the link to print the recovery pack.
-  - **Dashboard outside the restaurant** is the switch under Remote access, on the main box only, with its address as a link under it while it is on. Only an administrator changes it.
+  - **Dashboard outside the venue** is the switch under Remote access, on the main box only, with its address as a link under it while it is on. Only an administrator changes it.
     - **While Remote access is off** it is greyed, with "Remote access is off." under it. Turning off Remote access turns it off too, and it stays off when Remote access comes back.
     - **While there is no address,** the row has no switch and says "The address for logging in from outside is not available."; if it is already on, the switch stays and the line stands in the address's place.
     - **Turning it on** asks first: "People with a Dashboard password can then log in from anywhere, with that password and a code from an authenticator app or an email." On a box that cannot send email: "People with a Dashboard password and an authenticator app can then log in from anywhere. This box cannot send a code by email." It names nobody.

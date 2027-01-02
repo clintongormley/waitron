@@ -95,7 +95,7 @@ owner's words and the pull request beside the pointer, so the entry stands witho
 ## Business and venue names in Waitron Cloud
 
 - No "organisation": owner, 29 Dec 2026 15:52, "Yes, and land it (Recommended)". No shared name, because one account can hold several businesses: owner, 31 Dec 2026 00:50, "Yes, remove it (Recommended)" (D816, Cloud #1898). The labels, the numbering, "Unnamed business" and the joined names: lanes F, J and P and the watcher, not owner decisions.
-- **Owner decision, "venue" («local») in place of "restaurant":** 1 Jan 2027, "Yes, "venue" everywhere (Recommended)". Setup, recovery and the box's own pages have it (A2790 part 3, #8366).
+- **Owner decision, "venue" («local») in place of "restaurant":** 1 Jan 2027, "Yes, "venue" everywhere (Recommended)". Setup, recovery and the box's own pages have it (A2790 part 3, #8366), and so do the till, the Dashboard and the login code email (A2804, #8372). Not owner decisions: "business" for a booking's kept payment (lane I, cleared by the watcher), and "we" on a guest's page (the watcher, 2 Jan 2027 07:33, on lane P's words).
 
 ## Addresses
 
