@@ -122,7 +122,7 @@ Para ver quen aplicou un desconto, abre **Rexistro de actividade** en **Sistema*
 Busca o número de pedido e escolle **Pedidos e caixón de efectivo** en **Que ocorreu**. O rexistro abrangue os últimos 30 días.
 Abre unha fila con frecha para ver o pedido.
 
-Tamén podes ver quen abriu o caixón de efectivo sen pagamento nin devolución, por exemplo para unha entrada ou saída de efectivo ou para o cambio dun camareiro, e quen o probou. Escolle **Produtos e cartas** para ver quen cambiou un prezo e comparar o importe anterior co novo.
+Tamén podes ver quen abriu o caixón de efectivo sen pagamento nin devolución, por exemplo para unha entrada ou saída de efectivo ou para o fondo de cambio dun camareiro, e quen o probou. Escolle **Produtos e cartas** para ver quen cambiou un prezo e comparar o importe anterior co novo.
 
 ## A túa conta {#own-account}
 

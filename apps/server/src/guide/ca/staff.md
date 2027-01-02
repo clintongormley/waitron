@@ -179,7 +179,7 @@ Per veure qui ha aplicat un descompte, obre **Registre d’activitat** a **Siste
 Cerca el número de comanda i tria **Comandes i calaix de caixa** a **Què ha passat**. El registre inclou els últims 30 dies.
 Obre una fila amb fletxa per veure la comanda.
 
-També pots veure qui ha obert el calaix de caixa sense cap pagament ni devolució, per exemple per una entrada o sortida d’efectiu o per al canvi d’un cambrer, i qui l’ha provat. Tria **Productes i cartes** per veure qui ha canviat un preu i comparar l’import anterior amb el nou.
+També pots veure qui ha obert el calaix de caixa sense cap pagament ni devolució, per exemple per una entrada o sortida d’efectiu o per al fons de canvi d’un cambrer, i qui l’ha provat. Tria **Productes i cartes** per veure qui ha canviat un preu i comparar l’import anterior amb el nou.
 
 ## El teu compte {#own-account}
 

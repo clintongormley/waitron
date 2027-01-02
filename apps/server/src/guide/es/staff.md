@@ -179,7 +179,7 @@ Para ver quién aplicó un descuento, abre **Registro de actividad** en **Sistem
 Busca el número de pedido y elige **Pedidos y cajón de efectivo** en **Qué ha pasado**. El registro abarca los últimos 30 días.
 Abre una fila con flecha para ver el pedido.
 
-También puedes ver quién abrió el cajón de efectivo sin un pago ni una devolución, por ejemplo para una entrada o salida de efectivo o para el cambio de un camarero, y quién lo probó. Elige **Productos y cartas** para ver quién cambió un precio y comparar el importe anterior con el nuevo.
+También puedes ver quién abrió el cajón de efectivo sin un pago ni una devolución, por ejemplo para una entrada o salida de efectivo o para el fondo de cambio de un camarero, y quién lo probó. Elige **Productos y cartas** para ver quién cambió un precio y comparar el importe anterior con el nuevo.
 
 ## Tu propia cuenta {#own-account}
 

@@ -342,10 +342,20 @@ it("returns saved variant choices and refuses an unrecognised variant", async ()
       data: expect.objectContaining({ from: "1.50", to: "2.50" }),
     }),
   );
+  expect(
+    (await f.send("PATCH", `${menus}/${f.set.id}/items/${item}`, { grossPrice: "3.00" })).status,
+  ).toBe(204);
+  expect(await suite.db.select().from(activityLog)).toContainEqual(
+    expect.objectContaining({
+      subjectId: f.soup.id,
+      data: expect.objectContaining({ from: "2.50", to: "3.00", supplement: true }),
+    }),
+  );
+  expect(await changes()).toHaveLength(2);
   await saveBowl(true, "1.75");
   expect.soft(await changes()).toContainEqual(
     expect.objectContaining({
-      data: expect.objectContaining({ from: "2.50", to: "1.75" }),
+      data: expect.objectContaining({ from: "3.00", to: "1.75" }),
     }),
   );
   await saveBowl(false, null);
