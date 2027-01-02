@@ -1,3 +1,4 @@
+import { listScheduleSwaps } from "./schedule-api.js";
 import { isPermittedLeafIpv4 } from "./self-signed-cert.js";
 import type { KeyRing } from "@waitron/credentials";
 import { admitsInspector } from "./inspector-admission.js";
@@ -10,8 +11,9 @@ import {
   createAbsence,
   listAbsencesForPerson,
   listOwnShifts,
-  listSwapsForPerson,
   requestSwap,
+  offerSwap,
+  withdrawSwap,
   absenceKind,
 } from "@waitron/workforce";
 import {
@@ -101,7 +103,6 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "management.request_invalid": 400,
   "shared.invalid_id": 400,
   "absence.invalid": 400,
-  // Raised here only by requestSwap, for a shift id the request body names.
   "shift.not_found": 400,
   "swap.not_found": 404,
   "swap.not_permitted": 403,
@@ -481,7 +482,7 @@ export function mountMeApi(app: Hono, deps: MeApiDeps, log: Logger): void {
       const sessionId = requireManagementSession(c);
       const rows = await asStaff(async (tx) => {
         const { personId } = await resolveManagementSession(tx, sessionId);
-        return listSwapsForPerson(tx, { personId });
+        return listScheduleSwaps(tx, personId, deps.describeShifts);
       });
       return c.json(rows);
     }),
@@ -493,7 +494,7 @@ export function mountMeApi(app: Hono, deps: MeApiDeps, log: Logger): void {
       const sessionId = requireManagementSession(c);
       const body = await readJsonBody<Record<string, unknown>>(c);
       const fromShiftId = requireBodyUuid(body.fromShiftId, "fromShiftId");
-      const toPersonId = requireBodyUuid(body.toPersonId, "toPersonId");
+      const toPersonId = requireNullableBodyUuid(body.toPersonId, "toPersonId");
       const toShiftId = requireNullableBodyUuid(body.toShiftId, "toShiftId");
       const swapId = await asStaff(async (tx) => {
         const { personId } = await resolveManagementSession(tx, sessionId);
@@ -505,6 +506,32 @@ export function mountMeApi(app: Hono, deps: MeApiDeps, log: Logger): void {
         });
       });
       return c.json({ swapId }, 201);
+    }),
+  );
+
+  app.post("/management-api/me/schedule/swaps/:swapId/offer", (c) =>
+    run(c, log, async () => {
+      const sessionId = requireManagementSession(c);
+      const requestId = requireUuidParam(c.req.param("swapId"), "SwapId");
+      const body = await readJsonBody<Record<string, unknown>>(c);
+      const toShiftId = requireNullableBodyUuid(body.toShiftId, "toShiftId");
+      const swapId = await asStaff(async (tx) => {
+        const { personId } = await resolveManagementSession(tx, sessionId);
+        return offerSwap(tx, { requestId, personId, toShiftId });
+      });
+      return c.json({ swapId }, 201);
+    }),
+  );
+
+  app.post("/management-api/me/schedule/swaps/:swapId/withdraw", (c) =>
+    run(c, log, async () => {
+      const sessionId = requireManagementSession(c);
+      const swapId = requireUuidParam(c.req.param("swapId"), "SwapId");
+      await asStaff(async (tx) => {
+        const { personId } = await resolveManagementSession(tx, sessionId);
+        return withdrawSwap(tx, { swapId, personId });
+      });
+      return c.body(null, 204);
     }),
   );
 

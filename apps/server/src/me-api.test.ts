@@ -776,6 +776,45 @@ describe("mountMeApi — swaps", () => {
     };
   });
 
+  it("shows both areas on a colleague's offer and lets the asker accept and withdraw it", async () => {
+    const fromShiftId = await insertShift(me, "2026-05-10T09:00:00Z", "2026-05-10T17:00:00Z");
+    const toShiftId = await insertShift(colleague, "2026-05-11T09:00:00Z", "2026-05-11T17:00:00Z");
+    const app = mountApp({
+      describeShifts: async (_, ids) =>
+        new Map(ids.map((id) => [id, id === fromShiftId ? "Bar" : "Kitchen"])),
+    });
+    const url = "/management-api/me/schedule/swaps";
+    const cookie = await cookieFor(me);
+    const ask = await send(app, "POST", url, {
+      cookie,
+      body: { fromShiftId, toPersonId: null, toShiftId: null },
+    });
+    expect(ask.status).toBe(201);
+    const { swapId } = (await ask.json()) as { swapId: string };
+    const offer = await send(app, "POST", `${url}/${swapId}/offer`, {
+      cookie: await cookieFor(colleague),
+      body: { personId: me, toShiftId },
+    });
+    expect(offer.status).toBe(201);
+    const { swapId: reply } = (await offer.json()) as { swapId: string };
+    const list = await send(app, "GET", url, { cookie });
+    expect(await list.json()).toContainEqual(
+      expect.objectContaining({
+        id: swapId,
+        fromShift: expect.objectContaining({ description: "Bar" }),
+        offers: [
+          expect.objectContaining({
+            id: reply,
+            toPersonId: colleague,
+            toShift: expect.objectContaining({ description: "Kitchen" }),
+          }),
+        ],
+      }),
+    );
+    expect((await send(app, "POST", `${url}/${reply}/accept`, { cookie })).status).toBe(204);
+    expect((await send(app, "POST", `${url}/${reply}/withdraw`, { cookie })).status).toBe(204);
+  });
+
   it("refuses a swap at the offered shift's start", async () => {
     const start = "2026-05-07T09:00:00Z";
     vi.setSystemTime(new Date(start));

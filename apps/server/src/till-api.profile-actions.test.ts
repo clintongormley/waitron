@@ -1068,6 +1068,8 @@ const ACTIONLESS_ROUTES: readonly RouteGroup[] = [
       "POST /api/schedule/absences",
       "POST /api/schedule/swaps",
       "POST /api/schedule/swaps/:swapId/accept",
+      "POST /api/schedule/swaps/:swapId/offer",
+      "POST /api/schedule/swaps/:swapId/withdraw",
     ],
   },
   {

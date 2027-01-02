@@ -31,6 +31,8 @@ const CASES = [
   ["POST", "/api/schedule/absences", 400, "management.request_invalid"],
   ["POST", "/api/schedule/swaps", 400, "management.request_invalid"],
   ["POST", `/api/schedule/swaps/${id}/accept`, 404, "swap.not_found"],
+  ["POST", `/api/schedule/swaps/${id}/offer`, 400, "management.request_invalid"],
+  ["POST", `/api/schedule/swaps/${id}/withdraw`, 404, "swap.not_found"],
   ["POST", `/api/working-orders/${id}/use-tip`, 400, "management.request_invalid"],
   ["PUT", "/api/session/locale", 400, "locale.unsupported"],
 ] as const;

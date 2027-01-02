@@ -312,6 +312,44 @@ describe("mountScheduleApi — swaps", () => {
     };
   });
 
+  it("takes an explicit Anybody request and lets only the signed-in colleague withdraw their offer", async () => {
+    const app = mountApp(async (_, ids) => new Map(ids.map((id) => [id, "Terrace"])));
+    const url = "/api/schedule/swaps";
+    const fromShiftId = await insertShift(me, "2026-05-10T09:00:00Z", "2026-05-10T17:00:00Z");
+    const cookie = await cookieFor(me, "1111");
+    const body = { fromShiftId, toShiftId: null };
+    expect((await send(app, "POST", url, { cookie, body })).status).toBe(400);
+    const ask = await send(app, "POST", url, { cookie, body: { ...body, toPersonId: null } });
+    expect(ask.status).toBe(201);
+    const { swapId } = (await ask.json()) as { swapId: string };
+    const other = await cookieFor(colleague, "2222");
+    const offer = await send(app, "POST", `${url}/${swapId}/offer`, {
+      cookie: other,
+      body: { personId: me, toShiftId: null },
+    });
+    expect(offer.status).toBe(201);
+    const { swapId: reply } = (await offer.json()) as { swapId: string };
+    const mine = await send(app, "GET", url, { cookie: other });
+    expect(await mine.json()).toContainEqual(
+      expect.objectContaining({
+        id: swapId,
+        myOffer: expect.objectContaining({
+          id: reply,
+          fromShift: expect.objectContaining({ description: "Terrace" }),
+        }),
+      }),
+    );
+    const withdraw = `${url}/${reply}/withdraw`;
+    expect(
+      (await send(app, "POST", withdraw, { cookie: await cookieFor(me, "1111") })).status,
+    ).toBe(403);
+    expect(
+      (await send(app, "POST", withdraw, { cookie: await cookieFor(colleague, "2222") })).status,
+    ).toBe(204);
+    const list = await send(app, "GET", url, { cookie: await cookieFor(me, "1111") });
+    expect(await list.json()).toContainEqual(expect.objectContaining({ id: swapId, offers: [] }));
+  });
+
   it("refuses a swap at the offered shift's start", async () => {
     const start = "2026-05-07T09:00:00Z";
     vi.setSystemTime(new Date(start));
