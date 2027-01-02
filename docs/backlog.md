@@ -399,7 +399,7 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 - **The picker collapses on `focusout` alone** (`#finishEditing`). If the editor is reported
   snapping shut mid-selection, make the collapse depend on `relatedTarget`.
 
-- **A2788. Simpler product saving, and four faults (owner, 2027-01-01).** Remove the older diet answers.
+- **A2788. Simpler product saving, and four faults (owner, 2027-01-01).**
   Remove the three unused reads when saving.
   [Design](superpowers/specs/2027-01-01-a2788-simpler-product-saving-design.md)
 
