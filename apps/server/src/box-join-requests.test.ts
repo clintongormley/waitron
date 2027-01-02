@@ -57,7 +57,6 @@ function setup() {
     clock.wall += ms;
   };
   const hello = (address: string) =>
-    store.admitHello(address) ??
     store.openHello({ address, hello: helloFrom(address), main: MAIN, at: iso(0) });
   const signAnswer = vi.fn((mainNonce: Buffer) => `signed ${mainNonce.toString("hex", 0, 4)}`);
   const reveal = (id: string, address: string, nonce: Buffer = newNonceOf(address), seq = 1) =>
@@ -65,7 +64,6 @@ function setup() {
   /** Hello and reveal; returns the request id. */
   const revealFrom = (address: string) => {
     const answer = hello(address);
-    if ("refused" in answer) throw new Error(`hello refused: ${answer.refused}`);
     const revealed = reveal(answer.requestId, address);
     return { id: answer.requestId, revealed };
   };
@@ -447,7 +445,6 @@ describe("changes to the list", () => {
   it("tells its listener when a request is listed, confirmed, approved or ends, and not for a hello or another poll", () => {
     const { store, hello, reveal, revealFrom, confirm, changed } = setup();
     const opened = hello("10.0.0.1");
-    if ("refused" in opened) throw new Error("hello refused");
     expect(changed).not.toHaveBeenCalled();
     reveal(opened.requestId, "10.0.0.1");
     expect(changed).toHaveBeenCalledTimes(1);
@@ -541,7 +538,6 @@ describe("refusals for a request it cannot act on", () => {
     expect(reveal(id, "10.0.0.1")).toEqual({ refused: "ended", reason: "cancelled" });
 
     const second = hello("10.0.0.2");
-    if ("refused" in second) throw new Error("hello refused");
     expect(reveal(second.requestId, "10.0.0.2", newNonceOf("10.0.0.2"), 0)).toEqual({
       refused: "invalid",
     });

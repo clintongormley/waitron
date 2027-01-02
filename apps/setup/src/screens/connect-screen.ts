@@ -1,7 +1,7 @@
 import { insideCardStyles, readStyles, loadingRead } from "../widgets/read-state.js";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { groupedJoinCode } from "@waitron/shared";
+import { formatClockTime, groupedJoinCode } from "@waitron/shared";
 import {
   EMPTY_REQUIRED,
   FormFeedback,
@@ -69,7 +69,6 @@ const REFUSAL_WORDS: Record<string, StringKey> = {
   "mirror.join_address_mismatch": "connect.refusal.join_address_mismatch",
   "mirror.join_code_taken": "connect.refusal.join_code_taken",
   "mirror.join_waiting": "connect.refusal.join_waiting",
-  "mirror.join_in_use": "connect.refusal.join_in_use",
   "mirror.join_approving": "connect.refusal.join_approving",
   "mirror.join_handle_invalid": "connect.refusal.join_handle_invalid",
   "mirror.bundle_fetch_failed": "connect.refusal.unreachable",
@@ -90,34 +89,15 @@ const CONFIRM_WORDS: Record<string, StringKey> = {
   "mirror.bundle_fetch_failed": "connect.confirm.bundle_fetch_failed",
 };
 
-type FullDetail = "retryAt" | "max" | "minutes";
-
-const FULL_WORDS: Record<string, { key: StringKey; needs: FullDetail[] }> = {
-  address: { key: "connect.refusal.join_full_address", needs: [] },
-  network: { key: "connect.refusal.join_full_network", needs: [] },
-  listed: { key: "connect.refusal.join_full_listed", needs: ["max"] },
-  recent: { key: "connect.refusal.join_full_recent", needs: ["max", "minutes", "retryAt"] },
-};
-
-/** A full join's words, or undefined when a detail its sentence needs is missing or of the wrong type. */
-function fullWords(
-  { key, needs }: { key: StringKey; needs: FullDetail[] },
-  { retryAt, max, minutes }: Record<string, unknown>,
-) {
-  const details: Partial<Record<FullDetail, string | number>> = {};
-  if (typeof retryAt === "string" && retryAt !== "")
-    details.retryAt = localTime(retryAt, "absolute") ?? retryAt;
-  if (typeof max === "number") details.max = max;
-  if (typeof minutes === "number") details.minutes = minutes;
-  return needs.every((name) => details[name] !== undefined) ? format(key, details) : undefined;
-}
-
 /** The words for a refusal this screen knows, or undefined. */
 function refusalWords({ code, params }: Refusal): string | undefined {
   const details = params ?? {};
   const { limit, primaryAt, standbyAt } = details;
-  if (code === "mirror.join_full" && typeof limit === "string" && FULL_WORDS[limit] !== undefined)
-    return fullWords(FULL_WORDS[limit], details);
+  if (code === "mirror.join_full" && (limit === "listed" || limit === "recent")) {
+    const { retryAt } = details;
+    if (typeof retryAt !== "string" || !Number.isFinite(Date.parse(retryAt))) return undefined;
+    return format("connect.refusal.join_full", { retryAt: formatClockTime(retryAt) });
+  }
   if (
     code === "mirror.clocks_apart" &&
     typeof primaryAt === "string" &&
@@ -130,12 +110,6 @@ function refusalWords({ code, params }: Refusal): string | undefined {
   const key = typeof code === "string" ? REFUSAL_WORDS[code] : undefined;
   return key === undefined ? undefined : t(key);
 }
-
-/** Refusals of Join whose way on is to end the join already held, which Start again does. */
-const HELD_JOIN_CODES: ReadonlySet<unknown> = new Set([
-  "mirror.join_waiting",
-  "mirror.join_in_use",
-]);
 
 /** Only a non-empty string is a handle: session storage answers `null` for none. */
 const handleOf = (value: unknown): string | undefined =>
@@ -343,8 +317,7 @@ export class SetupConnectScreen extends LitElement {
       handle === undefined && (answer.state === "waiting" || answer.state === "approved")
         ? { state: "elsewhere" }
         : answer;
-    const primaryUrl =
-      shown.state === "waiting" || shown.state === "ended" ? shown.primaryUrl : undefined;
+    const primaryUrl = "primaryUrl" in shown ? shown.primaryUrl : undefined;
     if (primaryUrl !== undefined) {
       this.primaryUrl = primaryUrl;
       this.#baseline = { primaryUrl };
@@ -425,7 +398,12 @@ export class SetupConnectScreen extends LitElement {
     if (!this.isConnected || handleOf(this.handle) !== handle) return;
     // A held join's words name Start again, which this view does not draw; the read finds the view
     // that does.
-    if (refusal === undefined || isJoinNotApproved(refusal) || HELD_JOIN_CODES.has(refusal.code))
+    if (
+      refusal === undefined ||
+      isJoinNotApproved(refusal) ||
+      refusal.code === "mirror.join_handle_invalid" ||
+      refusal.code === "mirror.join_waiting"
+    )
       void this.#read();
     else this.shownRefusal = { refusal, routedBack: false, words: CONFIRM_WORDS };
   }
@@ -444,7 +422,7 @@ export class SetupConnectScreen extends LitElement {
       this.busy = false;
       const refusal = (error ?? {}) as Refusal;
       // As on Join: the waiting view does not draw the Start again a held join's words name.
-      if (this.view.state === "waiting" && HELD_JOIN_CODES.has(refusal.code)) {
+      if (this.view.state === "waiting" && refusal.code === "mirror.join_waiting") {
         void this.#read();
         return;
       }
@@ -496,7 +474,9 @@ export class SetupConnectScreen extends LitElement {
         return html``;
       case "address":
         return html`${
-            HELD_JOIN_CODES.has(this.shownRefusal?.refusal.code) ? startAgain("secondary") : nothing
+            this.shownRefusal?.refusal.code === "mirror.join_waiting"
+              ? startAgain("secondary")
+              : nothing
           }<wt-button
             variant="primary"
             data-test="join"

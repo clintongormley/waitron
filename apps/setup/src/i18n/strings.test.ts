@@ -313,13 +313,16 @@ it.each([
 });
 
 it.each([
-  ["ca-ES", "a partir del {retryAt}", "posteriors al {time}"],
-  ["ca-ES-valencia", "a partir del {retryAt}", "posteriors al {time}"],
-  ["gl-ES", "despois do {retryAt}", "posteriores ao {time}"],
-])("introduces a full date for join limits and missing sales in %s", (locale, retry, loss) => {
-  expect(t("connect.refusal.join_full_recent", locale)).toContain(retry);
-  expect(t("restore.facts.missing", locale)).toContain(loss);
-});
+  ["ca-ES", "a partir de les {retryAt}", "posteriors al {time}"],
+  ["ca-ES-valencia", "a partir de les {retryAt}", "posteriors al {time}"],
+  ["gl-ES", "despois das {retryAt}", "posteriores ao {time}"],
+])(
+  "uses the time for join limits and the full date for missing sales in %s",
+  (locale, retry, loss) => {
+    expect(t("connect.refusal.join_full", locale)).toContain(retry);
+    expect(t("restore.facts.missing", locale)).toContain(loss);
+  },
+);
 
 it.each([
   ["ca-ES", "no es podria reiniciar", "i torna-ho a provar, o tria"],

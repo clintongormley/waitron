@@ -867,6 +867,8 @@ Slice 3.
 
 ## Decisions and deliberate limits
 
+- **Spare join retries (A2817, owner, 2 January 2027).** A new request replaces an unfinished first message from the same address. Keep the limits of six codes in 15 minutes and three waiting boxes. Only the page holding the code can confirm it. On another page, Start again cancels the request and asks the same main box for a new code. See [part 2](../superpowers/specs/2027-01-02-a2817-simpler-spare-box-design.md#2-join-again-and-the-limits).
+
 **Removal before a spare's first copy (A1731).** With the spare's store unreachable, the running main
 box accepted Remove without declarations, marked the spare removed and deleted the pending link.
 `boot.joining-spare-answers.test.ts` records a cash sale before and after the removal and checks that

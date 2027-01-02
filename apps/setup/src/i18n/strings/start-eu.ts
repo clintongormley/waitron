@@ -136,20 +136,12 @@ export const startEu: Record<keyof typeof startEn, string> = {
     "Zerbitzari nagusiak beste sare-helbide batetik jaso du zerbitzari honen eskaera. Baliteke beste gailu bat trafikoa birbidaltzen aritzea. Konektatu bi zerbitzariak zuzenean lokalaren sarera eta saiatu berriro.",
   "connect.refusal.join_code_taken":
     "Beste zerbitzari bat ari da bat egiteko kode hau erabiltzen. Saiatu berriro beste kode bat lortzeko.",
-  "connect.refusal.join_full_address":
-    "Zerbitzari nagusiak eskaera gehiegi jaso ditu zerbitzari honetatik azken minutuan. Itxaron minutu bat eta saiatu berriro.",
-  "connect.refusal.join_full_network":
-    "Zerbitzari nagusiak bat egiteko eskaera gehiegi jaso ditu sare honetatik azken minutuan. Itxaron minutu bat eta saiatu berriro.",
-  "connect.refusal.join_full_listed":
-    "Beste {max} zerbitzarik eskatu diote zerbitzari nagusiari bat egitea. Hori da muga. Erantzun eskaerei edo baztertu zerbitzari nagusiaren «Waitron zerbitzariak» orrian eta saiatu berriro.",
-  "connect.refusal.join_full_recent":
-    "Zerbitzari nagusiak bat egiteko {max} eskaera jaso ditu azken {minutes} minutuetan. Hori da muga. Amaitutako eskaerak ere zenbatzen dira. Saiatu berriro {retryAt} igaro ondoren.",
+  "connect.refusal.join_full":
+    "Zerbitzari nagusiak bat egiteko eskaera gehiegi jaso ditu. Beste bat onartuko du {retryAt} igaro ondoren.",
   "connect.refusal.join_waiting":
     "Zerbitzari honek dagoeneko eskatu du bat egitea, edo aurreko eskaera amaitzen ari da oraindik. Sakatu «Hasi berriro» eskaera amaitu eta beste bat egiteko.",
   "connect.refusal.join_approving":
     "Zerbitzari nagusia dagoeneko hasi da zerbitzari hau gehitzen eta ezin da eskaera hemendik bertan behera utzi. Itxaron orri honek emaitza erakutsi arte. Ondoren, zerbitzari hau zerbitzari nagusiaren «Waitron zerbitzariak» orrian agertzen bada, aukeratu «Kendu lokaletik» han.",
-  "connect.refusal.join_in_use":
-    "Zerbitzari hau beste orri edo gailu batetik ari da bat egiten. Jarraitu han edo sakatu «Hasi berriro» hemen hasteko.",
   "connect.refusal.join_handle_invalid":
     "Orri honek jada ez du bat egiteko eskaera hau eta ezin du amaitu. Beste orri edo gailu batean jarraitu baduzu, amaitu han. Bestela, hasi berriro bat egiteko prozesua.",
   "connect.refusal.unreachable":

@@ -188,8 +188,8 @@ export interface JoinStarted {
  */
 export type JoinState =
   | { state: "none" }
-  | { state: "elsewhere" }
-  | { state: "replaced" }
+  | { state: "elsewhere"; primaryUrl?: string }
+  | { state: "replaced"; primaryUrl?: string }
   | {
       state: "waiting";
       code: string;

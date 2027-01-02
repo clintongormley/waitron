@@ -97,7 +97,6 @@ describe("the main box's box-to-box join routes", () => {
     const response = await post("hello", helloBody(box), "192.168.1.66");
     expect(response.status).toBe(409);
     expect(await response.json()).toEqual(err("mirror.join_address_mismatch"));
-    // Not stored: a held hello from 192.168.1.66 would refuse the next one from it.
     box.hello = { ...box.hello, addresses: [...box.hello.addresses, "192.168.1.66"] };
     expect((await post("hello", helloBody(box), "192.168.1.66")).status).toBe(200);
   });
@@ -257,26 +256,18 @@ describe("the main box's box-to-box join routes", () => {
     expect(requests.listed()).toEqual([]);
   });
 
-  it.each([
-    ["address", "hello"],
-    ["network", "hello"],
-    ["listed", "reveal"],
-    ["recent", "reveal"],
-  ] as const)(
-    "answers the %s limit at %s with 429, the limit and when it frees",
-    async (limit, at) => {
+  it.each(["listed", "recent"] as const)(
+    "answers the %s limit at reveal with 429, the limit and when it frees",
+    async (limit) => {
       const retryAt = "2026-11-21T10:15:00.000Z";
-      const real = createBoxJoinRequests();
       const refusal = { refused: "full" as const, limit, retryAt, max: 4, minutes: 20 };
-      mount({
-        ...real,
-        ...(at === "hello" ? { admitHello: () => refusal } : { reveal: () => refusal }),
-      });
+      mount({ ...createBoxJoinRequests(), reveal: () => refusal });
       const box = newBox("192.168.1.20");
-      const response =
-        at === "hello"
-          ? await post("hello", helloBody(box), box.address)
-          : await post("reveal", revealBody(box, (await hello(box)).requestId), box.address);
+      const response = await post(
+        "reveal",
+        revealBody(box, (await hello(box)).requestId),
+        box.address,
+      );
       expect(response.status).toBe(429);
       expect(await response.json()).toEqual(
         err("mirror.join_full", { limit, retryAt, max: 4, minutes: 20 }),
