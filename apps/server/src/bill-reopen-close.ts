@@ -125,18 +125,18 @@ export interface SourceClosing {
 }
 
 /** Files every correction waiting on an advance of `billId`, once {@link correctWaitingLate}, given
- * `openedBy`, has added the refunds still waiting. */
+ * `named`, has added the refunds still waiting. */
 export async function correctAdvances(
   tx: Transaction,
   deps: TillSaleDeps,
   cfg: SaleOriginConfig,
   billId: string,
   personId: string | null,
-  openedBy?: string,
+  named?: string,
 ): Promise<void> {
   // A refund that does not fit an open correction needs one of its own once that is filed.
   while (true) {
-    await correctWaitingLate(tx, deps, cfg, billId, openedBy);
+    await correctWaitingLate(tx, deps, cfg, billId, named);
     const waiting = await waitingAdvanceCorrections(tx, billId);
     if (waiting.length === 0) break;
     const pressed =

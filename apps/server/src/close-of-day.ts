@@ -297,7 +297,7 @@ async function correctFoundAtClose(
 function lastTookDishOff(tx: Transaction, billId: string): string | null {
   const last = tx.get<{ by: string }>(sql`select actor_id as by from order_events
     where from_order_id = ${billId} and kind like 'dish.%' and actor_id is not null
-    order by at desc, rowid desc limit 1`);
+    order by rowid desc limit 1`);
   return last?.by ?? null;
 }
 

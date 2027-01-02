@@ -376,17 +376,21 @@ Limits of the day close's own correction (A2793):
   With nothing eaten and the whole 10.00 back, -10.00 stays filed, with no way out found; before A2793 such a bill
   kept 10.00 too much, also with none. With 5.00 eaten and 5.00 back, 0.00 is filed until staff press
   **Reopen bill**, take 5.00 and **Close**.
-- A bill no member of staff opened, took a payment on or took a dish off keeps only its alert, and its 10.00 stays
-  filed. A table guests opened and paid by phone is corrected once staff have cancelled or moved a dish (A2800).
-  With nothing eaten, **Reopen bill**, **Refund** and a correction of the receipt are all refused (run, 2 January
-  2027).
+- On a bill no member of staff opened or took a payment on, such as a table guests opened and paid by phone, the
+  correction needs a member of staff who cancelled a dish or moved one to another bill (A2800). Discarding a dish
+  not yet sent does not count. With nobody to name, only the alert comes: with a dish left on the bill, the day
+  close issues its final receipt and **Reopen bill** works; with none left, 10.00 stays filed, and **Reopen
+  bill**, **Refund** and a correction of the receipt are all refused (run, 2 January 2027).
 - The correction names whoever opened the bill's table, as a receipt the day close issues does: after a move to a
   free table, whoever moved it. With no opener, it names whoever last took a payment on the bill, or else
-  whoever last took a dish off it.
+  the member of staff who last cancelled a dish on it or moved one to another bill.
 - An order for a later day is corrected too, and stays open.
 - The box's first look after a restart does the same work, so it can file the correction before the next day close.
 - After a switch of boxes, a bill the old box gave its final receipt, whose refund is found once the old records are
   back, keeps 10.00 filed for 5.00 of food: **Reopen bill** and **Close** are both refused (run, 2 January 2027).
+- After an emergency switch, when the old box still gave back 5.00 of the deposit, 5.00 can stay filed with nothing
+  eaten, and staff can't correct it on the till. The new box says 3.00 is owed to the guest where it is 8.00, and
+  **Refund** pays only the 3.00 (run, 2 January 2027; watcher: it stays as a limit).
 
 A trial that counted the old box's refund on the new box (24 December 2026, not landed;
 `~/waitron-campaign-j/receipts/a1342-readback/report2`) made both boxes file a correction for the

@@ -1177,7 +1177,11 @@ it("corrects an app refund at the day close in the name of whoever last took a d
   const b = await reopenedBill("unpaid");
   const other = await on.advances.seated(PLATE);
   const { adminId, cookie, cookie2, device2Id } = at.venue;
+  // The box's clock steps back a minute between the two cancellations.
+  onTestFinished(() => void vi.useRealTimers());
+  vi.setSystemTime(Date.now() + 60_000);
   await b.press("cut 2");
+  vi.useRealTimers();
   const session = await inTx(at.venue, (tx) =>
     loginWithPin(tx, { deviceId: device2Id, personId: adminId, pin: "1234" }),
   );

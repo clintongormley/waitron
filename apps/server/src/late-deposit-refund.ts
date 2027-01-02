@@ -186,14 +186,14 @@ async function correctLate(
 
 /** {@link correctLate} for every refund still waiting on a deposit of `billId`. One found at the card
  * provider, which nobody here gave, is asked for by whoever reopened the bill and authorized by who
- * approved that, if anybody did. On a bill no person reopened, `openedBy` stands for both; without it,
+ * approved that, if anybody did. On a bill no person reopened, `named` stands for both; without it,
  * the refund waits. */
 export async function correctWaitingLate(
   tx: Transaction,
   deps: InvoiceCorrectionDeps,
   cfg: SaleOriginConfig,
   billId: string,
-  openedBy?: string,
+  named?: string,
 ): Promise<void> {
   const late = await tx
     .select({ row: refunds, by: billReopenings.reopenedBy, approver: billReopenings.authorizedBy })
@@ -210,7 +210,7 @@ export async function correctWaitingLate(
         uncorrected,
         or(
           isNotNull(refunds.lateRefundOf),
-          openedBy === undefined
+          named === undefined
             ? and(eq(refunds.source, "payment_check"), isNotNull(billReopenings.reopenedBy))
             : eq(refunds.source, "payment_check"),
         ),
@@ -222,8 +222,8 @@ export async function correctWaitingLate(
       ? correctLate(tx, deps, storedActingConfig(cfg, row), row)
       : correctLate(tx, deps, cfg, {
           ...row,
-          requestedBy: by ?? openedBy!,
-          authorizedBy: approver ?? by ?? openedBy!,
+          requestedBy: by ?? named!,
+          authorizedBy: approver ?? by ?? named!,
         }));
 }
 
