@@ -12,20 +12,6 @@ with A366 slice 4). Venue-made table statuses were retired by A757 slice 2 (2026
 statuses are partial — preparation mode is a fixed enum, and a user-definable kitchen-status list
 does not exist.
 
-## Task 6 (#761, HOLD tickets in advance)
-
-Left open:
-
-- A group's HOLD paper is recorded per station, not per printer
-  (`order_group_hold_stations`), so a correction after replacing the station's printer goes to
-  the new printer. Reproduced on 2026-11-16 from `8d65e53f22`: HOLD on Grill/pass, then replace
-  Grill's printer with Fryer and cancel the requested burger; cancellation went to Fryer, not
-  Grill. Existing `kitchen_print_job_lines` links identify the original recipient while an
-  original dish survives. An added-portion/removal/cancellation control found no such links for
-  the remaining correction-only dish. HOLD CHANGED/CANCELLED jobs carry no dish links.
-  The unchanged-printer control retained Grill/pass output; the [A1369 evidence](../superpowers/plans/2026-11-16-held-dish-reprint.md#evidence-and-scope)
-  records both reproductions. Recipient routing is kept as built (deferred by the watcher on 2026-11-16, kept by the watcher 2026-11-24, not asked).
-
 ## KDS corrections deferred from #191
 
 - **KDS corrections deferred from #191** (owner, 2026-09-01): hold-on-send without courses plus a
@@ -33,15 +19,9 @@ Left open:
   the low-priority KDS list under
   [KDS operations](../backlog/kitchen.md#kds-operations--low-priority-a9).
 
-## Bundle: Held paper followups
-
-1 entry, size M.
-
-- **Loose ends left by service Task 6 (#761, HOLD tickets in advance).**
-  [Detail](kitchen.md#task-6-761-hold-tickets-in-advance)
-
 ## Decisions and deliberate limits
 
+- After a station's printer is replaced, a correction to a HOLD ticket goes to the new printer, not the one that printed the ticket: `order_group_hold_stations` records the station only. The watcher kept this on 2026-11-24. See the [A1369 evidence](../superpowers/plans/2026-11-16-held-dish-reprint.md#evidence-and-scope).
 - Joined parties with matching group numbers can both name the joined tables. The watcher kept this on 2026-11-25. Moving and reseating guests made the proposed split labels wrong. See Lane F `receipts/till-kitchen-small/kitchen-finish-review.md`.
 - MOVED slips can use the joined label for a printed HOLD group when bills merge. The watcher kept this on 2026-11-25. See Lane F `receipts/till-kitchen-small/kitchen-finish-review-second.md`.
 
