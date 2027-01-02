@@ -1,4 +1,4 @@
-import { html, nothing, type TemplateResult } from "lit";
+import { css, html, nothing, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { formatMoney, formatPercent, guestTipOptions, type GuestTipOption } from "@waitron/shared";
 import "../components/wt-choice-tile.js";
@@ -55,3 +55,19 @@ export function guestTipChoices(
   return html`${options.length ? html`<div class="tips" lang=${language}>${percentages}</div>` : nothing}
     <div class="tips" lang=${language}>${other}</div>`;
 }
+
+// A second tap can land on a choice that replaced the question at the same spot.
+export const guestTipStyles = css`
+  @keyframes open-tip-choices {
+    from {
+      pointer-events: none;
+    }
+    to {
+      pointer-events: auto;
+    }
+  }
+  .tips wt-choice-tile,
+  wt-full-screen-panel:has(.tips) [data-guest-done] {
+    animation: open-tip-choices 0.4s step-end;
+  }
+`;
