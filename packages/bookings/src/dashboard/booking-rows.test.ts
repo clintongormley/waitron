@@ -45,6 +45,7 @@ const words = (node: Element) => node.textContent!.replace(/\s+/g, " ").trim();
 async function list(bookings: Booking[], width = 1280, venueTables: DashboardTable[] = []) {
   const { el, host } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
     api: {
+      listRequests: async () => [],
       listPauses: async () => [],
       listTables: async () => venueTables,
       listBookings: async () => bookings,
@@ -76,6 +77,7 @@ async function timeline(bookings: Booking[]) {
   const zones = [{ id: "z", name: "Garden", tables }];
   const { el, host } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
     api: {
+      listRequests: async () => [],
       listPauses: async () => [],
       listTables: async () => [],
       listBookings: async () => bookings,
@@ -303,4 +305,72 @@ it("keeps the same sitting of two departments apart, and a sitting outside every
     "Restaurant · 22:30 1 booking, 4 guests",
     "Restaurant · Other times 1 booking, 4 guests",
   ]);
+});
+
+it("opens the request's day without duplicating it, then accepts it into the diary", async () => {
+  const businessDay = "2028-08-20";
+  const request = booking({
+    businessDay,
+    bookingDate: businessDay,
+    status: "requested",
+    contactPhone: "+44123456789",
+    notes: "High chair",
+    allergens: ["fish"],
+  });
+  let waiting = true;
+  const { el, host } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
+    api: {
+      listTables: async () => [],
+      listPauses: async () => [],
+      listRequests: async () =>
+        waiting
+          ? [
+              {
+                id: request.id,
+                departmentId: "d-1",
+                businessDay,
+                asks: "notice",
+                createdAt: at(-3),
+              },
+            ]
+          : [],
+      listBookings: async (day: string) =>
+        day === businessDay
+          ? [
+              waiting ? request : { ...request, status: "booked" },
+              booking({ id: "other", contactName: "Sam" }),
+            ]
+          : [],
+      answerRequest: async (row: Booking, action: string) => {
+        if (row.id === request.id && action === "accept") waiting = false;
+      },
+    } as unknown as BookingApi,
+  });
+  host.style.inlineSize = "1280px";
+  const root = el.shadowRoot!;
+  const card = () => root.querySelector('[data-test="request-bk-1"]');
+  await expect.poll(card).toBeTruthy();
+  const text = words(card()!);
+  for (const detail of [
+    "Morgan",
+    "20:30",
+    "4 guests",
+    "Short notice",
+    "Table 4",
+    "High chair",
+    "Fish",
+  ])
+    expect(text).toContain(detail);
+  expect(card()!.querySelector("a")?.getAttribute("href")).toBe("tel:+44123456789");
+  const link = card()!.querySelector<HTMLElement>('[data-test="request-day"]')!;
+  expect(words(link)).toMatch(/Dinner on .*: 1 booking, 4 guests/);
+  link.click();
+  const names = () =>
+    [...root.querySelectorAll("wt-data-table")].flatMap((table) =>
+      [...table.shadowRoot!.querySelectorAll('[data-test="row-name"]')].map(words),
+    );
+  await expect.poll(names).toEqual(["Sam"]);
+  card()!.querySelector<HTMLElement>('[data-test="request-accept"]')!.click();
+  await expect.poll(names).toContain("Morgan");
+  expect(card()).toBeNull();
 });

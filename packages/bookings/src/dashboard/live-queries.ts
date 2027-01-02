@@ -28,6 +28,7 @@ const bookings = [
 
 export const QUERY_DEPENDENCIES = {
   bookings,
+  requests: bookings,
   bookingsByTable: [
     ...bookings,
     "dining_tables.today",

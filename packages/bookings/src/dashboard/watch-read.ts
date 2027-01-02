@@ -5,7 +5,7 @@ import { QUERY_DEPENDENCIES } from "./live-queries.js";
 /** Keeps `show` told of what `read` answers. `queries` keeps a failure. */
 export function watchRead<T>(
   queries: QueryController,
-  slot: "tables" | "pauses",
+  slot: "tables" | "pauses" | "requests",
   api: () => BookingApi,
   read: (api: BookingApi) => Promise<T>,
   show: (value: T) => void,

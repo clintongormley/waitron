@@ -162,6 +162,37 @@ export const bookingsScreenStyles = css`
     color: var(--wt-color-warning);
     font-weight: var(--wt-font-weight-bold);
   }
+  .waiting .pairing-request-details {
+    flex-basis: var(--wt-date-field-max-width);
+  }
+  .waiting {
+    margin-bottom: var(--wt-space-4);
+  }
+  .waiting h2 {
+    font-size: var(--wt-font-size-sm);
+    text-transform: uppercase;
+    color: var(--wt-color-text-muted);
+  }
+  .arrival {
+    font-size: var(--wt-font-size-md);
+    color: var(--wt-color-text);
+  }
+  .waiting button,
+  .waiting a {
+    display: flex;
+    align-items: center;
+    background: none;
+    border: none;
+    padding: 0;
+    text-align: start;
+    font: inherit;
+    font-size: var(--wt-font-size-md);
+    color: var(--wt-color-primary-text);
+    text-decoration: underline;
+    cursor: pointer;
+    min-height: var(--wt-tap-min);
+  }
+  .waiting [part="booking-allergies"],
   wt-data-table::part(booking-allergies) {
     display: block;
     color: var(--wt-color-danger);

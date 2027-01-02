@@ -629,6 +629,7 @@ async function openOnScreen(first: PaymentDeliveryWays) {
   });
   const { el: screen } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
     api: {
+      listRequests: async () => [],
       listPauses: async () => [],
       listTables: async () => [],
       listBookings: async () => [ANA],

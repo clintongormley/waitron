@@ -49,6 +49,7 @@ const BOOKINGS: Booking[] = [
 
 function stubApi(overrides: Partial<BookingApi> = {}): BookingApi {
   return {
+    listRequests: async () => [],
     listPauses: async () => [],
     listTables: vi.fn().mockResolvedValue(TABLES),
     listBookings: vi.fn().mockResolvedValue(BOOKINGS),

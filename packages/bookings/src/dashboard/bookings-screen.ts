@@ -1,3 +1,5 @@
+import { pairingRequestStyles } from "@waitron/ui/src/request-card.js";
+import { requestCards, requestList, type RequestCards } from "./request-list.js";
 import { ref } from "lit/directives/ref.js";
 import { live } from "lit/directives/live.js";
 import { serviceRooms } from "./booking-timeline.js";
@@ -59,7 +61,7 @@ import {
 import type { WtInvoiceRecipientFields } from "@waitron/ui/src/components/wt-invoice-recipient-fields.js";
 import { isCalendarDate } from "@waitron/shared";
 import { t, bookingStatusName, guestsText } from "./strings.js";
-import { codeMessage, currentLocale } from "@waitron/dashboard-kit";
+import { codeOf, codeMessage, currentLocale } from "@waitron/dashboard-kit";
 import { bookingHref, bookingsPath } from "./bookings-address.js";
 import { TickingClock } from "@waitron/ui/src/ticking-clock.js";
 import { paymentLineStyles, waitingForDrawer } from "@waitron/ui/src/booking-payment-line.js";
@@ -83,6 +85,7 @@ export class BookingsScreen extends LitElement {
     firstReadNoticeStyles,
     ListRefusalActions.styles,
     paymentLineStyles,
+    pairingRequestStyles,
     bookingsScreenStyles,
     css`
       .read-kept > [data-first-read-failed] {
@@ -180,8 +183,36 @@ export class BookingsScreen extends LitElement {
   }
 
   async #init(): Promise<void> {
+    void this.#watchRequests();
     await this.#load();
     await this.#watchTables();
+  }
+
+  @state() private waiting: RequestCards = [];
+  @state() private answering = false;
+  #watchRequests() {
+    return watchRead(
+      this.#queries,
+      "requests",
+      () => this.api,
+      requestCards,
+      (cards) => {
+        this.waiting = cards;
+      },
+    );
+  }
+  async #accept(b: RequestCards[number]["request"]) {
+    this.#listRefusal.clear();
+    this.answering = true;
+    try {
+      await this.api.answerRequest(b, "accept");
+      await Promise.all([this.#watchRequests(), this.#reload()]);
+      this.#focusHeading({ preventScroll: true });
+    } catch (error) {
+      this.#actions.errorKey = codeOf(error);
+    } finally {
+      this.answering = false;
+    }
   }
 
   #watchTables(): Promise<void> {
@@ -248,13 +279,17 @@ export class BookingsScreen extends LitElement {
 
   #onDateChange(event: CustomEvent<{ value: string }>): void {
     event.stopPropagation();
+    this.#selectDay(event.detail.value);
+  }
+
+  #selectDay(value: string) {
     this.#listRefusal.clear();
     this.#beforeAlert = null;
     if (this.#editAddress?.pending || this.#url.read("date") !== null) {
       this.#editAddress = null;
       void this.#url.write({ date: null, booking: null }, true);
     }
-    this.date = event.detail.value;
+    this.date = value;
     void this.#load();
   }
 
@@ -480,12 +515,13 @@ export class BookingsScreen extends LitElement {
     const day = this.#queries.failure("bookings");
     const tables = this.#queries.failure("tables");
     const pauses = this.#pause.failure;
-    const failure = day ?? tables ?? pauses;
+    const requests = this.#queries.failure("requests");
+    const failure = day ?? requests ?? tables ?? pauses;
     if (!failure) return nothing;
     const { message, unreachable } = readFailure(
       failure.error,
       t(
-        day
+        day || requests
           ? "booking.load_failed"
           : tables
             ? "booking.tables_load_failed"
@@ -499,6 +535,7 @@ export class BookingsScreen extends LitElement {
       () =>
         Promise.all([
           day && this.#reload(),
+          requests && this.#watchRequests(),
           tables && this.#watchTables(),
           pauses && this.#pause.load(),
         ]),
@@ -526,7 +563,10 @@ export class BookingsScreen extends LitElement {
           ? t("booking.edit_unavailable")
           : null;
     const answered = this.bookingsDate === this.date;
-    const ordered = answered ? this.#ordered() : [];
+    const waitingIds = new Set(this.waiting.map((c) => c.request.id));
+    const ordered = answered
+      ? this.#ordered().filter((b) => b.status !== "requested" || !waitingIds.has(b.id))
+      : [];
     const rooms =
       this.byTable && this.#layout.narrow === false && this.roomDay
         ? serviceRooms(this.roomDay)
@@ -567,7 +607,12 @@ export class BookingsScreen extends LitElement {
         >
       </div>
       ${this.#pause.strips()}
-
+      ${requestList(
+        this.waiting,
+        (date) => this.#selectDay(date),
+        (b) => void this.#accept(b),
+        this.answering,
+      )}
       <div class="toolbar">
         <wt-input
           class="picker"

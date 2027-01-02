@@ -1431,6 +1431,10 @@ What each element sends, and what its code does not show at a glance:
   `day-only`, check the time with `isDayOnlyTime` first. `now` (`() => Date`) is for a screen whose
   clock is replaced. Pass `recent-label` (`recentLabel` from the Dashboard wrapper) for a translated
   phrase in the first minute of a past time. From one minute, the usual elapsed time takes over.
+- For waiting requests, use `requestCard` from `@waitron/ui/src/request-card.js` in a
+  `pairing-requests` list with `pairingRequestStyles`. Supply `name`, `nameTestId`, optional
+  `rowTestId` and the `details` and `actions` templates. Bookings puts the service count and
+  phone link in the details.
 - `pairingRequestCard` sits in a `pairing-requests` list under the pairing heading. Add
   `pairingRequestStyles` to the screen and pass the name, request instant, any request details and
   the screen’s actions. Use `pairingRequestButtons` for the full-size Deny and Pair buttons in

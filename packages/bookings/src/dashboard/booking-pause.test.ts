@@ -52,6 +52,7 @@ async function open(answer: OnlineBookingPause[], over: Partial<BookingApi> = {}
         payments: [],
       },
     ],
+    listRequests: async () => [],
     listPauses,
     setPause,
     ...over,
