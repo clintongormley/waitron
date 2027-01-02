@@ -1,5 +1,5 @@
 import { afterEach, expect, it } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import type { WtButton } from "@waitron/ui";
 import type { DashboardApi } from "../api/client.js";
 import { setLocale, t } from "../i18n/t.js";
@@ -51,8 +51,13 @@ it.each(cases)("Payments box: $locale / $theme", async ({ theme, locale }) => {
         await tips.click();
         const save = root.querySelector<WtButton>("wt-form-actions wt-button")!;
         await expect.poll(() => save.disabled).toBe(false);
-        if (state !== "changed") save.click();
-        if (state === "saving") await expect.poll(() => save.loading).toBe(true);
+        if (state === "saving") {
+          save.focus();
+          await userEvent.keyboard("{Enter}");
+          await expect.poll(() => save.loading).toBe(true);
+          await save.updateComplete;
+          expect(root.activeElement).toBe(save);
+        } else if (state === "save-refused") save.click();
         if (state === "save-refused")
           await expect
             .poll(
