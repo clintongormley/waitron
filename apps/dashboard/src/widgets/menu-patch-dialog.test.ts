@@ -507,9 +507,11 @@ it("stages a translated name only for the edited language", async () => {
 });
 
 it("stages a live name and description together on Done", async () => {
-  const el = await mount();
+  const getContentSuggestions = vi.fn(async () => ({ service: "on" }));
+  const el = await mount(stubApi({ getContentSuggestions }));
   await pick(el, "Soup");
   await editSecondName(el, "Daily soup", "With bread");
+  expect(getContentSuggestions).not.toHaveBeenCalled();
   expect(el.changes).toEqual([
     { target: soup, field: "customerName", value: { es: "Daily soup" } },
     { target: soup, field: "description", value: { es: "With bread" } },

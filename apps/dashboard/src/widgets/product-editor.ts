@@ -1957,7 +1957,12 @@ export class ProductEditor extends LitElement {
               this.locales,
               this.draft,
               this.translationPage,
-              this.inherited,
+              {
+                api: this.api,
+                inherited: this.inherited,
+                category: this.#categoryNodes.get((this.inherited ?? this.draft).categoryId ?? "")
+                  ?.name,
+              },
               (value) => {
                 this.translationsStaged = true;
                 this.change("reviewedNames", value.reviewedNames);

@@ -251,16 +251,18 @@ export function translationAction(
 }
 
 export function productTranslations(
-  parent: {
-    api?: TranslationApi;
-    categories?: { id: string; name: string }[];
-    category?: string | null;
-  },
+  parent: object,
   kind: TranslationRef["kind"],
   languages: string[],
-  value: FormTranslationValue & { name: string; categoryId?: string | null },
+  value: FormTranslationValue & { name: string },
   read: TranslationRead,
-  inherited: { name: string; description?: Texts | null; categoryId?: string | null } | null | undefined,
+  draft:
+    | {
+        api?: TranslationApi;
+        category?: string | null;
+        inherited?: { name: string; description?: Texts | null } | null;
+      }
+    | undefined,
   done: (value: FormTranslationValue) => void,
   cancel: () => void,
   inheritedNames?: Texts,
@@ -307,17 +309,16 @@ export function productTranslations(
     .draftParent=${parent}
     .config=${page?.config ?? { languages, defaultLanguage: languages[0] }}
     .offers=${currentOffers(page, value)}
-    .api=${parent.api}
-    .category=${parent.category ?? parent.categories?.find((row) => row.id === (inherited ? inherited.categoryId : value.categoryId))?.name ?? null}
-    .parentName=${inherited?.name}
-    .parentDescriptions=${inherited?.description}
+    .api=${draft?.api}
+    .category=${draft?.category ?? null}
+    .parentName=${draft?.inherited?.name}
+    .parentDescriptions=${draft?.inherited?.description}
     .item=${item}
     .value=${value}
     .done=${done}
     .cancel=${cancel}
   ></dashboard-form-translations>`;
 }
-
 
 export class NameTranslations {
   read?: TranslationRead;

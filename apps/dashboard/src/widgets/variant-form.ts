@@ -407,7 +407,7 @@ export class VariantForm extends LitElement {
             this.locales,
             this.#currentValue(),
             this.page,
-            { name: this.productName },
+            { api: this.api, category: this.category, inherited: { name: this.productName } },
             (value) => {
               this.reviewedNames = value.reviewedNames;
               this.customerName = { ...value.customerName };
