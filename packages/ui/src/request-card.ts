@@ -39,27 +39,21 @@ export const pairingRequestStyles = css`
   }
 `;
 
-export function requestCard({
-  rowTestId,
-  name,
-  nameTestId,
-  details,
-  actions,
-}: {
+export function requestCard(card: {
   rowTestId?: string;
   name: string;
   nameTestId: string;
   details: TemplateResult;
   actions: TemplateResult;
 }): TemplateResult {
-  return html`<li data-test=${rowTestId ?? nothing}>
+  return html`<li data-test=${card.rowTestId ?? nothing}>
     <wt-card>
       <div class="pairing-request">
         <div class="pairing-request-details">
-          <span class="pairing-request-name" data-test=${nameTestId}>${name}</span>
-          ${details}
+          <span class="pairing-request-name" data-test=${card.nameTestId}>${card.name}</span>
+          ${card.details}
         </div>
-        <div class="pairing-request-actions">${actions}</div>
+        <div class="pairing-request-actions">${card.actions}</div>
       </div>
     </wt-card>
   </li>`;

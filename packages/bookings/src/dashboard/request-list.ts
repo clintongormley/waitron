@@ -31,13 +31,11 @@ export async function requestCards(api: BookingApi) {
               b.diary?.periodStart === periodStart &&
               (sitting === null || b.diary?.sitting === sitting),
           );
-    return [
-      {
-        request: { ...row, ...booking },
-        counts: bookingCounts(peers, t("booking.count_none")),
-        places: bookingPlaces(booking, day, true),
-      },
-    ];
+    return {
+      request: { ...row, ...booking },
+      counts: bookingCounts(peers, t("booking.count_none")),
+      places: bookingPlaces(booking, day, true),
+    };
   });
 }
 
