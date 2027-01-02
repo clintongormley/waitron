@@ -1,6 +1,9 @@
+import { testTradingAdmission } from "./testing/trading-admission.js";
+import type { TradingAdmission } from "./trading-admission.js";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
-import { staffRoles } from "@waitron/db";
-import { seedPersons } from "@waitron/identity/test/person-rows.js";
+import { cardReaders } from "@waitron/payments";
+import { roles, staffRoles } from "@waitron/db";
+import { removeBuiltInPermissionForTest, seedPersons } from "@waitron/identity/test/person-rows.js";
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import { eq, sql } from "drizzle-orm";
@@ -114,13 +117,14 @@ function setupVenueOnce(): Promise<void> {
   return (taxpayer ??= setupVenue());
 }
 
-function mountApp(): Hono {
+function mountApp(admission?: TradingAdmission): Hono {
   const app = new Hono();
   mountManagementApi(
     app,
     {
       db: suite.db,
-      cfg: { nodeId: "00000000-0000-0000-0000-000000000000" },
+      cfg: { nodeId: venueCfg.nodeId },
+      admission,
       venueCfg,
       secureCookies: false,
       rpId: "localhost",
@@ -2272,8 +2276,9 @@ describe("Management API — who and where a device profile serves (W97)", () =>
     method: "POST" | "PUT",
     body: Record<string, unknown>,
     id?: string,
+    admission: TradingAdmission | null = testTradingAdmission(),
   ): Promise<{ status: number; body: unknown }> {
-    const res = await mountApp().request(
+    const res = await mountApp(admission ?? undefined).request(
       id === undefined
         ? "/management-api/device-profiles"
         : `/management-api/device-profiles/${id}`,
@@ -2346,6 +2351,121 @@ describe("Management API — who and where a device profile serves (W97)", () =>
 
     capabilities: ["take-orders", "take-cash", "show-schedule"],
     ...extra,
+  });
+
+  describe("profile readers", () => {
+    const clear = { readerIds: [], defaultReaderId: null };
+
+    it("stores readers on create, rolls back a rename with a bad default and clears both together", async () => {
+      const [bar, patio] = await suite.db
+        .insert(cardReaders)
+        .values(
+          ["Bar", "Patio"].map((name) => ({
+            name: uniqueName(name),
+            provider: "stripe",
+            providerRef: randomUUID(),
+          })),
+        )
+        .returning({ id: cardReaders.id });
+      const name = uniqueName("Bar profile");
+      const ids = [patio!.id, bar!.id];
+      const created = await send(
+        "POST",
+        handheld(name, { ...ordering, readerIds: ids, defaultReaderId: bar!.id }),
+      );
+      expect(created.status).toBe(201);
+      const { id } = created.body as Detail;
+      const stored = async () =>
+        (
+          await suite.db
+            .select({ name: deviceProfiles.name, readers: deviceProfiles.cardReaders })
+            .from(deviceProfiles)
+            .where(eq(deviceProfiles.id, id))
+        )[0];
+      const original = { name, readers: { ids, defaultId: bar!.id } };
+      expect(await stored()).toEqual(original);
+      const rename = uniqueName("Garden");
+      expect(
+        await send("PUT", { name: rename, readerIds: [patio!.id], defaultReaderId: bar!.id }, id),
+      ).toEqual({
+        status: 400,
+        body: {
+          error: {
+            code: "device_profile.invalid",
+            params: { reason: "default_not_listed", field: "defaultReaderId" },
+          },
+        },
+      });
+      expect(await stored()).toEqual(original);
+      expect((await send("PUT", { name: rename }, id)).status).toBe(200);
+      expect(await stored()).toEqual({ ...original, name: rename });
+      expect((await send("PUT", clear, id)).status).toBe(200);
+      expect(await stored()).toEqual({ name: rename, readers: { ids: [], defaultId: null } });
+    });
+
+    const missing = randomUUID();
+    it.each([
+      [{ readerIds: [] }, "management.request_invalid", { field: "defaultReaderId" }],
+      [{ defaultReaderId: null }, "management.request_invalid", { field: "readerIds" }],
+      [
+        { ...clear, readerIds: [missing, missing] },
+        "management.request_invalid",
+        { field: "readerIds" },
+      ],
+      [{ ...clear, readerIds: [missing] }, "reader.not_found", { id: missing }],
+      [
+        { ...clear, defaultReaderId: missing },
+        "device_profile.invalid",
+        { field: "defaultReaderId", reason: "default_not_listed" },
+      ],
+    ] as const)("refuses %j without creating the profile", async (fields, code, params) => {
+      const name = uniqueName("Invalid reader");
+      expect(await send("POST", handheld(name, { ...ordering, ...fields }))).toMatchObject({
+        status: 400,
+        body: { error: { code, params } },
+      });
+      expect(
+        await suite.db.select().from(deviceProfiles).where(eq(deviceProfiles.name, name)),
+      ).toEqual([]);
+    });
+
+    it.each(["blocked trading", "missing permission"])(
+      "checks %s even on a clear, but allows a rename",
+      async (reason) => {
+        const name = uniqueName("Till");
+        const created = await send("POST", handheld(name, ordering));
+        expect(created.status).toBe(201);
+        const { id } = created.body as Detail;
+        const [role] = await suite.db.select().from(roles).where(eq(roles.builtInKey, "manager"));
+        const blocked = reason === "blocked trading";
+        const admission = blocked ? null : testTradingAdmission();
+        try {
+          if (!blocked)
+            await withTransaction(suite.db, (tx) =>
+              removeBuiltInPermissionForTest(tx, "manager", "hardware.manage"),
+            );
+          const rename = uniqueName("Side");
+          const refusal = blocked
+            ? { status: 409, body: { error: { code: "venue.time_zone_not_ready" } } }
+            : { status: 403, body: { error: { code: "authorization.not_permitted" } } };
+          expect(
+            await send("POST", handheld(rename, { ...ordering, ...clear }), undefined, admission),
+          ).toMatchObject(refusal);
+          expect(await send("PUT", { name: rename, ...clear }, id, admission)).toMatchObject(
+            refusal,
+          );
+          expect((await read(id)).name).toBe(name);
+          expect((await send("PUT", { name: rename }, id, admission)).status).toBe(200);
+          expect((await read(id)).name).toBe(rename);
+        } finally {
+          if (!blocked)
+            await suite.db
+              .update(roles)
+              .set({ permissions: role!.permissions })
+              .where(eq(roles.id, role!.id));
+        }
+      },
+    );
   });
 
   it("stores and reads back where an ordering profile serves, who signs in, its actions, screens and starting screen", async () => {

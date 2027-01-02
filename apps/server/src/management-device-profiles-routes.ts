@@ -1,3 +1,5 @@
+import { setProfileReaderList } from "@waitron/payments";
+import { requireEconomicWrite, TradingAdmission } from "./trading-admission.js";
 import { type Transaction, withTransaction } from "@waitron/db";
 import {
   type ProfileAdmission,
@@ -109,6 +111,8 @@ function parseProfileSettings(body: ProfileBody) {
   };
 }
 type ProfileBody = {
+  readerIds?: unknown;
+  defaultReaderId?: unknown;
   name?: unknown;
   formFactor?: unknown;
   capabilities?: unknown;
@@ -177,6 +181,31 @@ export function mountManagementDeviceProfileRoutes(
   deps: ManagementApiDeps,
   log: Logger,
 ): void {
+  async function saveReaders(
+    tx: Transaction,
+    sessionId: string,
+    profileId: string,
+    body: ProfileBody,
+  ) {
+    if (body.readerIds === undefined && body.defaultReaderId === undefined) return;
+    if (!Array.isArray(body.readerIds))
+      throw new AppError("management.request_invalid", { field: "readerIds" });
+    const readerIds = body.readerIds.map((id) => requireBodyUuid(id, "readerIds"));
+    const defaultReaderId = requireNullableBodyUuid(body.defaultReaderId, "defaultReaderId");
+    await authorizeManager(tx, { managementSessionId: sessionId, permission: "hardware.manage" });
+    await requireEconomicWrite(tx, deps.cfg, deps.admission ?? new TradingAdmission());
+    const saved = await setProfileReaderList(tx, profileId, { readerIds, defaultReaderId });
+    if (saved.ok) return;
+    if (saved.refusal === "duplicate")
+      throw new AppError("management.request_invalid", { field: "readerIds" });
+    if (saved.refusal === "unknown_reader")
+      throw new AppError("reader.not_found", { id: saved.readerId });
+    throw new AppError("device_profile.invalid", {
+      reason: "default_not_listed",
+      field: "defaultReaderId",
+    });
+  }
+
   // ── Device profiles ──
   // Each read route carries its own gate; the write functions authorize
   // themselves.
@@ -272,6 +301,7 @@ export function mountManagementDeviceProfileRoutes(
             await readProfileAdmissions(tx, [source.id])
           )[0]!.admittedStaffRoleIds;
         await setProfileAdmission(tx, created.id, admission);
+        await saveReaders(tx, sessionId, created.id, body);
         return (await withProfileAccess(tx, [created]))[0];
       });
       return c.json(result, 201);
@@ -319,6 +349,7 @@ export function mountManagementDeviceProfileRoutes(
         if (kitchenScreens !== undefined)
           await VENUE_SERVICE.setProfileKitchenScreens(tx, id, kitchenScreens);
         await setProfileAdmission(tx, id, admission);
+        await saveReaders(tx, sessionId, id, body);
         return (await withProfileAccess(tx, [updated]))[0]!;
       });
       return c.json(result);
