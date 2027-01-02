@@ -171,8 +171,12 @@ function localDecimal(value: string): string {
   return formatDecimalInput(value, currentLocale());
 }
 
+function nameTooLong(text = ""): boolean {
+  return text.trim().length > MAX_REASON_NAME_LENGTH;
+}
+
 function languageName(code: string): string {
-  return languageDisplayName(code, currentLocale(), false, installedContentLanguagePresentation());
+  return languageDisplayName(code, currentLocale(), true, installedContentLanguagePresentation());
 }
 
 @customElement("dashboard-adjustment-reasons-screen")
@@ -203,15 +207,6 @@ export class AdjustmentReasonsScreen extends LitElement {
         display: flex;
         flex-wrap: wrap;
         column-gap: var(--wt-space-4);
-      }
-      .hint {
-        margin: var(--wt-space-1) 0 0;
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-      }
-      .reason-limits {
-        display: grid;
-        gap: var(--wt-space-3);
       }
       .choice input {
         width: var(--wt-space-5);
@@ -694,7 +689,7 @@ export class AdjustmentReasonsScreen extends LitElement {
     const name = draft.name.trim();
     if (name === "") errors.name = EMPTY_REQUIRED;
     else if (name.length > MAX_REASON_NAME_LENGTH) errors.name = tooLong;
-    if (Object.values(draft.names).some((text) => text.trim().length > MAX_REASON_NAME_LENGTH)) {
+    if (Object.values(draft.names).some(nameTooLong)) {
       errors.names = tooLong;
     }
     if (draft.kind === "void") return errors;
@@ -1272,6 +1267,11 @@ export class AdjustmentReasonsScreen extends LitElement {
     const editor = this.editor!;
     const languages = this.#languages();
     const language = languages[0]!;
+    const translationError = (code: string) =>
+      nameTooLong(draft.names[code]) ? (errors.names ?? "") : "";
+    const showNamesError =
+      !!errors.names &&
+      (nameTooLong(draft.names[language]) || !languages.slice(1).some(translationError));
     const isVoid = draft.kind === "void";
     return html`<wt-segmented-control
         name="kind"
@@ -1304,12 +1304,12 @@ export class AdjustmentReasonsScreen extends LitElement {
           this.#edit({ name: event.detail.value }, editor);
         }}
       ></wt-input>
-      <fieldset aria-describedby=${errors.names ? "error-names" : nothing}>
+      <fieldset class="names" aria-describedby=${showNamesError ? "error-names" : nothing}>
         <legend>${t("adjustments.field.names")}</legend>
         <wt-input
           name=${`names-${language}`}
           label=${`${t("adjustments.field.name")} · ${languageName(language)}`}
-          .invalid=${errors.names !== undefined}
+          .invalid=${showNamesError}
           .value=${draft.names[language] ?? ""}
           .disabled=${this.busy}
           @wt-change=${(event: CustomEvent<{ value: string }>) => {
@@ -1328,9 +1328,9 @@ export class AdjustmentReasonsScreen extends LitElement {
               { names, reviewed: !!this.#translations?.review(names).reviewedNames },
               editor,
             ),
-          () => errors.names ?? "",
+          translationError,
         )}
-        ${this.#fieldError(errors, "names")}
+        ${showNamesError ? this.#fieldError(errors, "names") : nothing}
       </fieldset>
       ${isVoid ? nothing : this.#compFields(errors)}
       <div>

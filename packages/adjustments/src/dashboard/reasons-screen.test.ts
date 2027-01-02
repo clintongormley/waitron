@@ -3146,7 +3146,7 @@ for (const locale of ["en", "es"]) {
 
 it.each([
   ["en-GB", "Valencian"],
-  ["es-ES", "valenciano"],
+  ["es-ES", "Valenciano"],
 ])("names Valencian within the reason label in %s", async (locale, name) => {
   setContentLanguages({ defaultLanguage: "ca-ES-valencia", languages: ["ca-ES-valencia"] });
   const el = await mount(fakeApi());

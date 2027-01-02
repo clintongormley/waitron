@@ -3065,6 +3065,25 @@ describe("dashboard-app", () => {
       return { el, root, find, name, type, decide, save, update, getMe };
     }
 
+    it("marks only the overlong reason translation", async () => {
+      const { find, root, name, update } = await mountReasons();
+      setContentLanguages({ defaultLanguage: "en", languages: ["en", "es", "ca"] });
+      find("open-comp")!.click();
+      await expect.poll(() => name()?.value).toBe("Complaint");
+      const main = root()!.querySelector<HTMLElementTagNameMap["wt-input"]>('[name="names-en"]')!;
+      expect.soft(getComputedStyle(main.closest("fieldset")!).rowGap).toBe("12px");
+      const long = "x".repeat(501);
+      await editSecondName(root()!.host as HTMLElement, long);
+      find("save-editor")!.click();
+      await expect.poll(() => root()!.querySelector(".details .error")).toBeTruthy();
+      const errors = root()!.querySelectorAll(".details .error");
+      expect.soft(errors).toHaveLength(1);
+      expect(errors[0]!.parentElement!.textContent).toContain(long);
+      expect.soft(main.invalid).toBe(false);
+      expect(root()!.querySelector("#error-names")).toBeNull();
+      expect(update).not.toHaveBeenCalled();
+    });
+
     it("shows the staff reason as the fallback even with a different main translation", async () => {
       const { find, root, name } = await mountReasons();
       setContentLanguages({ defaultLanguage: "en", languages: ["en", "es"] });

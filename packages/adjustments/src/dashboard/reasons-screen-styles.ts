@@ -29,6 +29,9 @@ export const reasonsScreenBaseStyles = css`
     gap: var(--wt-space-2);
     min-width: 0;
   }
+  fieldset.names {
+    gap: var(--wt-space-3);
+  }
   legend {
     padding: 0;
     margin-bottom: var(--wt-space-2);
@@ -36,6 +39,15 @@ export const reasonsScreenBaseStyles = css`
   }
   .required {
     margin-inline-start: var(--wt-space-1);
+  }
+  .hint {
+    margin: var(--wt-space-1) 0 0;
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+  }
+  .reason-limits {
+    display: grid;
+    gap: var(--wt-space-3);
   }
   .limit {
     display: grid;
