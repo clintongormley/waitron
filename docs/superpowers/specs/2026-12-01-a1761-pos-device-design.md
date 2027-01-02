@@ -146,6 +146,11 @@ saved samples and passing them through the corrected report; placed that way, th
 exactly as the box report gave them. No publication fell after either sales window's end. Each connection received 121 change messages
 during its window's 15 sales.
 
+**2027-01-02, A2796 part 3d.** The box timing above describes the December check.
+Live connections and `apps/server/scripts/a1761/live-measure.ts` now use `assertDeviceStillProven`,
+which also reads the device profile. On an Apple M5 Pro, `LIVE_MEASURE_MODE=checks` with
+`apps/server/scripts/a1761/run.sh` took at most 15.572 ms per round of 20 devices over 200 rounds.
+
 **It runs first, and the merge waits for it** (Claude's call, from the reviewer's question). Once
 the stored types merge, the till can no longer tell which devices used to be tills. Without the
 result, the counter tills would either lose their live updates or every device would get one

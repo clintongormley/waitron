@@ -695,6 +695,11 @@ it("keeps a switched-off drawer assigned without opening it or rereading its pri
   } finally {
     selects.mockRestore();
   }
+  await suite.db
+    .update(printers)
+    .set({ deletedAt: new Date().toISOString() })
+    .where(eq(printers.id, printerId));
+  expect(await resolveDrawerAssignment(printerLookup(suite.db, cfg.origin))).toBeUndefined();
 });
 
 it("a prepaid cash sale reads the device's printers once for its collection ticket and drawer", async () => {

@@ -54,6 +54,7 @@ import {
   deviceClockNoticeSource,
   deviceNoticeSources,
   devicePrinterNoticeSources,
+  oneDeviceNoticeSources,
   documentPrintersOf,
 } from "./box-staff-notices.js";
 import { prepareCardReaderDelete } from "./card-reader-delete.js";
@@ -2126,7 +2127,13 @@ describe("GET /api/device/equipment's notices", () => {
       expect((await choose(venue.cookie2, "receipt", { id: pp }, "list")).status).toBe(200);
       expect(await inTx((tx) => documentPrintersOf(tx, b))).not.toContain(fp);
       await job(fp, ago(3 * MINUTE));
-      const app = printerApp();
+      const app = noticeApp([], {
+        deviceSources: oneDeviceNoticeSources({
+          printers: devicePrinterNoticeSources({ now: () => READING.instant, cacheMs: 0 }),
+          clock: { witness: () => undefined, status: () => Promise.reject(new Error("not asked")) },
+          cloudStatus: undefined,
+        }),
+      });
       const key = `printer.jobs_waiting:${fp}`;
       const selects = vi.spyOn(suite.db, "select");
       try {
