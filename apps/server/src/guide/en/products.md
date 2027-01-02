@@ -738,7 +738,7 @@ later does not rename them. Customer wording keeps the region's Catalan, Valenci
 or Galician text alongside Spanish and English. Catalonia uses Catalan receipts;
 the Balearic, Valencian and Galician demos default to Spanish receipts.
 
-During setup, the suggested restaurant name follows the postcode or province until you edit it.
+During setup, the suggested venue name follows the postcode or province until you edit it.
 Once you type a name, Waitron keeps it when you change the region, including after Review and Back.
 
 Casa Delgado and Lunch menus include a **Drinks** menu as a folder. Drinks prices **Beer** at

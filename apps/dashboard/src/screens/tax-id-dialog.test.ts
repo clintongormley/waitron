@@ -91,7 +91,7 @@ it.each([
   ["venue.detail_invalid", "unchanged", "This is already the tax ID."],
   ["venue.detail_changed", "", "The tax ID changed in another session."],
   [waiting, "busy", "finishing another change"],
-  [waiting, "live", "on a live restaurant"],
+  [waiting, "live", "on a live venue"],
   [waiting, "spare", "another box", "/servers"],
   [waiting, "second_clock_missing", "could not check its time", "/box-status"],
 ] as const)("explains %s %s", async (code, reason, words, href?: string) => {

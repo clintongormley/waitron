@@ -871,11 +871,11 @@ export const en = {
   "cloud.sales_continue": "You can keep selling.",
   "cloud.transfer_pending": "This business has a pending transfer offer.",
   "cloud.billing_business_change":
-    "This restaurant’s plan in Waitron Cloud still belongs to another business.",
+    "This venue’s plan in Waitron Cloud still belongs to another business.",
   "cloud.permission_denied": "This Waitron Cloud account has no active owner.",
-  "cloud.backup_settings_missing": "Waitron Cloud cannot store this restaurant’s backups.",
+  "cloud.backup_settings_missing": "Waitron Cloud cannot store this venue’s backups.",
   "cloud.try_again": "Try again",
-  "cloud.replacement_intro": "Reconnect this restored box to its restaurant in Cloud.",
+  "cloud.replacement_intro": "Reconnect this restored box to its venue in Cloud.",
   "cloud.replacement_request": "Request reconnection",
   "cloud.replacement_reissue": "Get a fresh reconnection request",
   "cloud.replacement_check": "Check reconnection",
@@ -921,8 +921,7 @@ export const en = {
   "cloud.skipped_menu": "The switch to live sales did not put {menu} online.",
   "cloud.demo_expired": "Cloud demo expired.",
   "cloud.demo_ended": "Cloud access for this demo has ended.",
-  "cloud.went_live":
-    "This restaurant now sells on another box. Cloud access for this box has ended.",
+  "cloud.went_live": "This venue now sells on another box. Cloud access for this box has ended.",
   "cloud.ended": "Cloud access for this box has ended. It was stopped here or in Waitron Cloud.",
   "cloud.replaced": "Another box has replaced this one in Waitron Cloud.",
   "cloud.connect_replaced": "Connect this box again?",
@@ -965,7 +964,7 @@ export const en = {
   "cloud.turn_on": "Turn on",
   "cloud.turn_off": "Turn off",
   "cloud.remote_off_question": "Turn off remote access?",
-  "cloud.outside_heading": "Dashboard outside the restaurant",
+  "cloud.outside_heading": "Dashboard outside the venue",
   "cloud.outside_enable": "Turn on Dashboard from outside?",
   "cloud.outside_who":
     "People with a Dashboard password can then log in from anywhere, with that password and a code from an authenticator app or an email.",
@@ -979,7 +978,7 @@ export const en = {
   "cloud.outside_close": "You are using this address now. The Dashboard will close here.",
   "cloud.remote_help": "This page will lose its connection.",
   "cloud.connection_closed": "The connection has closed.",
-  "cloud.dashboard_closes": "The Dashboard closes outside the restaurant too.",
+  "cloud.dashboard_closes": "The Dashboard closes outside the venue too.",
   "cloud.remote_menu_help":
     "Guests can no longer open the menu on their phones or place orders through it, and printed QR codes stop working.",
   "cloud.expires": "Code expires",
@@ -1785,8 +1784,8 @@ export const en = {
   "venue_details.tax_id_unchanged": "This is already the tax ID.",
   "venue_details.tax_id_changed": "The tax ID changed in another session.",
   "venue_details.tax_id_not_saved": "The tax ID change was not confirmed.",
-  "venue_details.tax_id_spare": "The tax ID has not been changed. This restaurant has another box.",
-  "venue_details.tax_id_live": "The tax ID cannot be changed on a live restaurant.",
+  "venue_details.tax_id_spare": "The tax ID has not been changed. This venue has another box.",
+  "venue_details.tax_id_live": "The tax ID cannot be changed on a live venue.",
   "venue_details.tax_id_busy":
     "The tax ID has not been changed. The box is finishing another change.",
   "venue_details.tax_id_clock":
@@ -6527,13 +6526,12 @@ export const es: Record<StringKey, string> = {
   "cloud.sales_continue": "Puedes seguir vendiendo.",
   "cloud.transfer_pending": "Este negocio tiene una oferta de traspaso pendiente.",
   "cloud.billing_business_change":
-    "El plan de este restaurante en Waitron Cloud todavía pertenece a otro negocio.",
+    "El plan de este local en Waitron Cloud todavía pertenece a otro negocio.",
   "cloud.permission_denied": "Esta cuenta de Waitron Cloud no tiene ningún propietario activo.",
   "cloud.backup_settings_missing":
-    "Waitron Cloud no puede guardar las copias de seguridad de este restaurante.",
+    "Waitron Cloud no puede guardar las copias de seguridad de este local.",
   "cloud.try_again": "Reintentar",
-  "cloud.replacement_intro":
-    "Vuelve a conectar este servidor restaurado con su restaurante en Cloud.",
+  "cloud.replacement_intro": "Vuelve a conectar este servidor restaurado con su local en Cloud.",
   "cloud.replacement_request": "Solicitar reconexión",
   "cloud.replacement_reissue": "Obtener una nueva solicitud de reconexión",
   "cloud.replacement_check": "Comprobar reconexión",
@@ -6582,7 +6580,7 @@ export const es: Record<StringKey, string> = {
   "cloud.demo_expired": "La demo de Cloud ha caducado.",
   "cloud.demo_ended": "El acceso a Cloud de esta demo ha terminado.",
   "cloud.went_live":
-    "Este restaurante ya vende en otro servidor. El acceso a Cloud de este servidor ha terminado.",
+    "Este local ya vende en otro servidor. El acceso a Cloud de este servidor ha terminado.",
   "cloud.ended":
     "El acceso a Cloud de este servidor ha terminado. Se detuvo aquí o en Waitron Cloud.",
   "cloud.replaced": "Otro servidor ha sustituido a este en Waitron Cloud.",
@@ -6628,7 +6626,7 @@ export const es: Record<StringKey, string> = {
   "cloud.turn_on": "Activar",
   "cloud.turn_off": "Desactivar",
   "cloud.remote_off_question": "¿Desactivar el acceso remoto?",
-  "cloud.outside_heading": "Panel fuera del restaurante",
+  "cloud.outside_heading": "Panel fuera del local",
   "cloud.outside_enable": "¿Activar el panel desde fuera?",
   "cloud.outside_who":
     "Las personas con contraseña del panel podrán iniciar sesión desde cualquier lugar, con esa contraseña y un código de una aplicación de autenticación o de un correo.",
@@ -6643,7 +6641,7 @@ export const es: Record<StringKey, string> = {
   "cloud.outside_close": "Estás usando esta dirección ahora. El panel se cerrará aquí.",
   "cloud.remote_help": "Esta página perderá la conexión.",
   "cloud.connection_closed": "Se ha cerrado la conexión.",
-  "cloud.dashboard_closes": "El panel también se cierra fuera del restaurante.",
+  "cloud.dashboard_closes": "El panel también se cierra fuera del local.",
   "cloud.remote_menu_help":
     "Los clientes ya no podrán abrir la carta desde el móvil ni hacer pedidos a través de ella, y los códigos QR impresos dejarán de funcionar.",
   "cloud.expires": "El código caduca",
@@ -7403,8 +7401,8 @@ export const es: Record<StringKey, string> = {
   "venue_details.tax_id_unchanged": "Ya es el NIF.",
   "venue_details.tax_id_changed": "El NIF ha cambiado en otra sesión.",
   "venue_details.tax_id_not_saved": "No se ha confirmado el cambio de NIF.",
-  "venue_details.tax_id_spare": "El NIF no se ha cambiado. Este restaurante tiene otro servidor.",
-  "venue_details.tax_id_live": "El NIF no se puede cambiar en un restaurante En vivo.",
+  "venue_details.tax_id_spare": "El NIF no se ha cambiado. Este local tiene otro servidor.",
+  "venue_details.tax_id_live": "El NIF no se puede cambiar en un local En vivo.",
   "venue_details.tax_id_busy": "El NIF no se ha cambiado. El servidor está terminando otro cambio.",
   "venue_details.tax_id_clock":
     "El NIF no se ha cambiado. El servidor no ha podido comprobar la hora.",
@@ -11299,7 +11297,7 @@ export const es: Record<StringKey, string> = {
   "box_status.upgrade_settings.end": "Hora de fin",
   "box_status.upgrade_settings.automatic": "Permitir la instalación automática",
   "box_status.upgrade_settings.hours_help":
-    "Usa la hora local del establecimiento en formato HH:MM. El servidor omite la instalación de actualizaciones ofrecidas si dejas ambas horas en blanco.",
+    "Usa la hora del local en formato HH:MM. El servidor omite la instalación de actualizaciones ofrecidas si dejas ambas horas en blanco.",
   "box_status.upgrade_settings.short_window":
     "Las horas deben estar separadas al menos 60 minutos.",
   "box_status.upgrade_settings.read_failed":

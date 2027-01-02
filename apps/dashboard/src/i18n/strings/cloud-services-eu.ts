@@ -6,13 +6,12 @@ export const basqueCloudServices = {
   "cloud.sales_continue": "Saltzen jarrai dezakezu.",
   "cloud.transfer_pending": "Negozio honek eskualdatze-eskaintza bat du zain.",
   "cloud.billing_business_change":
-    "Jatetxe honen Waitron Cloudeko plana beste negozio batena da oraindik.",
+    "Lokal honen Waitron Cloudeko plana beste negozio batena da oraindik.",
   "cloud.permission_denied": "Waitron Cloudeko kontu honek ez du jabe aktiborik.",
-  "cloud.backup_settings_missing":
-    "Waitron Cloudek ezin ditu gorde jatetxe honen segurtasun-kopiak.",
+  "cloud.backup_settings_missing": "Waitron Cloudek ezin ditu gorde lokal honen segurtasun-kopiak.",
   "cloud.try_again": "Saiatu berriro",
   "cloud.replacement_intro":
-    "Konektatu berriro leheneratutako Waitron zerbitzari hau Clouden duen jatetxera.",
+    "Konektatu berriro leheneratutako Waitron zerbitzari hau Clouden duen lokalera.",
   "cloud.replacement_request": "Eskatu berriz konektatzea",
   "cloud.replacement_reissue": "Lortu beste eskaera bat",
   "cloud.replacement_check": "Egiaztatu berriro konektatu den",
@@ -60,7 +59,7 @@ export const basqueCloudServices = {
   "cloud.demo_expired": "Clouden erakustaldia iraungi da.",
   "cloud.demo_ended": "Erakustaldi honen Clouderako sarbidea amaitu da.",
   "cloud.went_live":
-    "Jatetxe honek beste Waitron zerbitzari batean saltzen du dagoeneko. Zerbitzari honen Clouderako sarbidea amaitu da.",
+    "Lokal honek beste Waitron zerbitzari batean saltzen du dagoeneko. Zerbitzari honen Clouderako sarbidea amaitu da.",
   "cloud.ended":
     "Waitron zerbitzari honen Clouderako sarbidea amaitu da. Hemen edo Waitron Clouden eten da.",
   "cloud.replaced": "Beste Waitron zerbitzari batek hau ordeztu du Waitron Clouden.",
@@ -103,7 +102,7 @@ export const basqueCloudServices = {
   "cloud.turn_on": "Aktibatu",
   "cloud.turn_off": "Desaktibatu",
   "cloud.remote_off_question": "Urruneko sarbidea desaktibatu?",
-  "cloud.outside_heading": "Kontrol-panela jatetxetik kanpo",
+  "cloud.outside_heading": "Kontrol-panela lokaletik kanpo",
   "cloud.outside_enable": "Kontrol-panela kanpotik aktibatu?",
   "cloud.outside_who":
     "Kontrol-paneleko pasahitza dutenek edozein lekutatik hasi ahal izango dute saioa pasahitz horrekin eta autentifikazio-aplikazio bateko edo mezu elektroniko bateko kode batekin.",
@@ -117,7 +116,7 @@ export const basqueCloudServices = {
   "cloud.outside_close": "Helbide hau erabiltzen ari zara. Kontrol-panela hemen itxiko da.",
   "cloud.remote_help": "Orri honek konexioa galduko du.",
   "cloud.connection_closed": "Konexioa itxi da.",
-  "cloud.dashboard_closes": "Kontrol-panela jatetxetik kanpo ere itxiko da.",
+  "cloud.dashboard_closes": "Kontrol-panela lokaletik kanpo ere itxiko da.",
   "cloud.remote_menu_help":
     "Bezeroek ezingo dute mugikorretik karta ireki edo haren bidez eskaerarik egin, eta inprimatutako QR kodeek ez dute funtzionatuko.",
   "cloud.expires": "Kodea noiz iraungiko den",

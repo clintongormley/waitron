@@ -6,7 +6,7 @@ Abre **Copias de seguridade** no panel para escoller onde gardar as copias e pre
 
 Se ves un código na pantalla do servidor, escanéao cun teléfono conectado á mesma rede. Inicia sesión no teléfono. Escanear o código non crea ningún paquete nin unha chave mestra nova.
 
-Se ninguén gardou o paquete de recuperación, inicia sesión como administrador no panel do restaurante real. En **Resumo**, en **Pendente de facer**, escolle **Xera o paquete de recuperación**. Garda tamén o paquete anterior se o tes. Necesítalo para abrir as copias de seguridade anteriores.
+Se ninguén gardou o paquete de recuperación, inicia sesión como administrador no panel do local real. En **Resumo**, en **Pendente de facer**, escolle **Xera o paquete de recuperación**. Garda tamén o paquete anterior se o tes. Necesítalo para abrir as copias de seguridade anteriores.
 
 En **Copias de seguridade**, abre **Paquete de recuperación** e escolle **Imprime**. Escribe a túa chave mestra, volve escoller **Imprime o paquete de recuperación** e volve identificarte se se che pide. Usa **Descarga o PDF** ou **Abre para imprimir** e imprime o paquete dúas veces. Garda cada un baixo chave nun lugar distinto, fóra do servidor: se perdes o servidor e un dos paquetes, o outro segue abrindo as túas copias.
 
@@ -34,7 +34,7 @@ Ao importar a configuración, verás as estacións que quedan sen impresora nin 
 
 Se usas o modo Preparación cunha conexión activa con Cloud, só podes exportar cando cada carta publicada coincide co seu borrador. Abre **Revisa e publica** para ver os cambios. Podes publicalos ou editar o borrador para que coincida coa carta publicada.
 
-Para abrir o restaurante de verdade coa configuración coa que practicaches, segue [Pasa a vendas reais](going-live.md).
+Para abrir o local de verdade coa configuración coa que practicaches, segue [Pasa a vendas reais](going-live.md).
 
 ## Copias programadas {#archives}
 
@@ -56,7 +56,7 @@ Se Cloud deixa de estar dispoñible e non está desactivado en modo seguro, abre
 
 ## Descarga unha copia de seguridade {#download}
 
-Un administrador pode descargar unha copia completa do restaurante nun só ficheiro de ata 4 GB, aínda que as copias programadas estean desactivadas. Pode facelo no panel do servidor principal, tamén desde fóra do local se están activados [Acceso remoto e Panel fóra do restaurante](servers.md#remote-access).
+Un administrador pode descargar unha copia completa do local nun só ficheiro de ata 4 GB, aínda que as copias programadas estean desactivadas. Pode facelo no panel do servidor principal, tamén desde fóra do local se están activados [Acceso remoto e Panel fóra do local](servers.md#remote-access).
 
 En **Copias de seguridade**, escolle **Descarga** e volve iniciar sesión se se che pide. O ficheiro descargarase automaticamente cando estea listo. Mentres tanto podes usar outras páxinas do panel, pero déixao aberto. Se a descarga non comeza, un aviso ofrécecha.
 

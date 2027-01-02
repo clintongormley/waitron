@@ -742,7 +742,7 @@ cambia o nome. Os textos para a clientela conservan o catalán, valenciano ou ga
 co castelán e o inglés. En Cataluña os tíckets saen en catalán. Nas demostracións balear, valenciana
 e galega saen por defecto en castelán.
 
-Durante a configuración, o nome suxerido para o restaurante segue o código postal ou a provincia
+Durante a configuración, o nome suxerido para o local segue o código postal ou a provincia
 ata que o edites. Unha vez escrito, Waitron consérvao ao cambiar de rexión, mesmo se pasas á revisión
 e volves atrás.
 

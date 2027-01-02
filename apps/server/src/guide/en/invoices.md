@@ -44,7 +44,7 @@ An inspector can have their own sign-in when the box's email is set up
   nothing else.
 - In **Users**, add the inspector with their email and that role. Waitron emails them an
   invitation; see [Account access](staff.md#account-access).
-- They sign in at the venue or, with [Remote access and Dashboard outside the restaurant](servers.md#remote-access) on, from outside.
+- They sign in at the venue or, with [Remote access and Dashboard outside the venue](servers.md#remote-access) on, from outside.
 - They can choose **Download** above the list to prepare a month's invoices, each as a copy,
   with a spreadsheet of them. The file downloads by itself when ready.
 - When the visit ends, disable their account in **Users**.

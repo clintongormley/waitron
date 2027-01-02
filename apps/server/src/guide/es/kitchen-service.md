@@ -147,7 +147,7 @@ persona.
 
 La cabecera de una reimpresión indica cuándo se reimprimió (`*** REIMPRESIÓN 15:20 ***`). La hora
 de la derecha indica cuándo se envió el primer plato. Lee ambas
-horas en la zona horaria de tu establecimiento.
+horas en la zona horaria de tu local.
 
 ## Mantén la comida visible hasta terminar el servicio {#service-lifetime}
 

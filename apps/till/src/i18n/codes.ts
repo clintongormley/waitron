@@ -1608,7 +1608,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "eu-ES": "Lokal honek ez du eskupekorik onartzen.",
     en: "This venue does not take tips.",
     es: "Este local no acepta propinas.",
-    "ca-ES": "L’establiment no accepta propines.",
+    "ca-ES": "Aquest local no accepta propines.",
     "gl-ES": "Este local non acepta propinas.",
   },
   "bill.allocation_changed": {

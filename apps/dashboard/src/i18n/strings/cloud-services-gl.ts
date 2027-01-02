@@ -6,12 +6,12 @@ export const galicianCloudServices = {
   "cloud.sales_continue": "Podes seguir vendendo.",
   "cloud.transfer_pending": "Este negocio ten unha oferta de traspaso pendente.",
   "cloud.billing_business_change":
-    "O plan deste restaurante en Waitron Cloud aínda pertence a outro negocio.",
+    "O plan deste local en Waitron Cloud aínda pertence a outro negocio.",
   "cloud.permission_denied": "Esta conta de Waitron Cloud non ten ningún propietario activo.",
   "cloud.backup_settings_missing":
-    "Waitron Cloud non pode gardar as copias de seguridade deste restaurante.",
+    "Waitron Cloud non pode gardar as copias de seguridade deste local.",
   "cloud.try_again": "Téntao de novo",
-  "cloud.replacement_intro": "Volve conectar este servidor restaurado co seu restaurante en Cloud.",
+  "cloud.replacement_intro": "Volve conectar este servidor restaurado co seu local en Cloud.",
   "cloud.replacement_request": "Solicita a reconexión",
   "cloud.replacement_reissue": "Obtén unha nova solicitude",
   "cloud.replacement_check": "Comproba a reconexión",
@@ -60,7 +60,7 @@ export const galicianCloudServices = {
   "cloud.demo_expired": "Caducou a demostración de Cloud.",
   "cloud.demo_ended": "Rematou o acceso a Cloud desta demostración.",
   "cloud.went_live":
-    "Este restaurante xa vende noutro servidor. Rematou o acceso deste servidor a Cloud.",
+    "Este local xa vende noutro servidor. Rematou o acceso deste servidor a Cloud.",
   "cloud.ended": "Rematou o acceso deste servidor a Cloud. Detívose aquí ou en Waitron Cloud.",
   "cloud.replaced": "Outro servidor substituíu este en Waitron Cloud.",
   "cloud.connect_replaced": "Queres volver conectar este servidor?",
@@ -103,7 +103,7 @@ export const galicianCloudServices = {
   "cloud.turn_on": "Activa",
   "cloud.turn_off": "Desactiva",
   "cloud.remote_off_question": "Desactivar o acceso remoto?",
-  "cloud.outside_heading": "Panel fóra do restaurante",
+  "cloud.outside_heading": "Panel fóra do local",
   "cloud.outside_enable": "Activar o panel desde fóra?",
   "cloud.outside_who":
     "As persoas con contrasinal do panel poderán iniciar sesión desde calquera lugar con ese contrasinal e un código dunha aplicación de autenticación ou dun correo electrónico.",
@@ -118,7 +118,7 @@ export const galicianCloudServices = {
   "cloud.outside_close": "Estás usando este enderezo agora. O panel pecharase aquí.",
   "cloud.remote_help": "Esta páxina perderá a conexión.",
   "cloud.connection_closed": "Pechouse a conexión.",
-  "cloud.dashboard_closes": "O panel tamén se pecha fóra do restaurante.",
+  "cloud.dashboard_closes": "O panel tamén se pecha fóra do local.",
   "cloud.remote_menu_help":
     "Os clientes xa non poderán abrir a carta desde o móbil nin facer pedidos a través dela, e os códigos QR impresos deixarán de funcionar.",
   "cloud.expires": "O código caduca",

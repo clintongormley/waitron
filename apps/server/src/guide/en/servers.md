@@ -123,7 +123,7 @@ If your standalone box fails to start and the recovery page offers **Reset this 
 
 On a Preparation box, download a [configuration export](backups.md#configuration-export) first if you want to reuse your setup. Reset erases the venue’s data, local backups and the Waitron Cloud connection. Keep the export somewhere you can reach after the reset.
 
-To open the real restaurant with the setup you practised with, follow [Going live](going-live.md).
+To open the real venue with the setup you practised with, follow [Going live](going-live.md).
 
 Type the word shown, choose **Reset this box** and sign in again if asked. The box keeps its certificate. Wait for Setup to open, then choose how you want to set up the box.
 
@@ -425,7 +425,7 @@ If you see **Another main box is still live**, compare the time of the last sale
 
 ## Checking the main box {#waiting-for-bucket}
 
-After a power cut or crash, the main box can show **Checking the main box** for up to a minute. It asks your backup location whether another box has replaced it. In a real restaurant, the box also asks Waitron Cloud if it is connected. If either shows that it has been replaced, the box stays stopped and says so. If one of them gives no usable answer, the box starts after that minute and emails managers. If you have moved service, use the new box and leave the old one switched off.
+After a power cut or crash, the main box can show **Checking the main box** for up to a minute. It asks your backup location whether another box has replaced it. In a real venue, the box also asks Waitron Cloud if it is connected. If either shows that it has been replaced, the box stays stopped and says so. If one of them gives no usable answer, the box starts after that minute and emails managers. If you have moved service, use the new box and leave the old one switched off.
 
 ## Take over as the main box {#carry-on}
 
@@ -480,9 +480,9 @@ same Cloud account to finish registering the venue.
 
 ## Turn remote staff access on or off {#remote-access}
 
-To open the Dashboard from outside, sign in as an administrator on the main box. In **System → Cloud services**, turn on **Remote access**, then **Dashboard outside the restaurant**. Check whether the box can email sign-in codes and choose **Turn on**. Open the address under the switch to sign in.
+To open the Dashboard from outside, sign in as an administrator on the main box. In **System → Cloud services**, turn on **Remote access**, then **Dashboard outside the venue**. Check whether the box can email sign-in codes and choose **Turn on**. Open the address under the switch to sign in.
 
-Turning off **Dashboard outside the restaurant** ends outside sessions but leaves the online menu available. Turning off **Remote access** turns off both. When you turn remote access back on, turn the Dashboard on separately.
+Turning off **Dashboard outside the venue** ends outside sessions but leaves the online menu available. Turning off **Remote access** turns off both. When you turn remote access back on, turn the Dashboard on separately.
 
 On a Preparation box, open **System → Cloud services** and choose **Sign in to
 Waitron Cloud**. Sign in with your existing Cloud account. The same browser tab returns to the
@@ -509,7 +509,7 @@ choose **Check connection**.
 
 After you restore a backup, [connect the box to Cloud](backup-recovery.md#after-recovery), even if the backup was made while the venue was connected.
 
-If someone stops Cloud access on the box or removes the venue in Waitron Cloud, **Cloud services** says access has ended. If it says **This restaurant now sells on another box**, [switch off the Preparation box](going-live.md#switch-off). If another box has replaced this one, the page says so, and **Connect again** asks first, because the other box loses its Cloud access once this box is connected. When **Connect again** appears on the main box, it asks Waitron Cloud for the same venue. Choose **Open Cloud** and ask the Cloud owner to approve the request there. Back on the box, choose **Check connection**, then **Connect this venue**. If the page then says that the venue belongs to a different business from the one chosen, the Cloud owner can open the same request again and choose the right business. **Connect again** adds the venue to Waitron Cloud as a new venue instead, and QR codes already printed will not open its menu. If the code has expired, choose **Start again** first. If remote access is off, turn on **Remote access**. On a Demo or Preparation box, **Connect again** adds the venue to Waitron Cloud as a new venue instead. If **Sign in to Waitron Cloud** then appears, choose it to finish.
+If someone stops Cloud access on the box or removes the venue in Waitron Cloud, **Cloud services** says access has ended. If it says **This venue now sells on another box**, [switch off the Preparation box](going-live.md#switch-off). If another box has replaced this one, the page says so, and **Connect again** asks first, because the other box loses its Cloud access once this box is connected. When **Connect again** appears on the main box, it asks Waitron Cloud for the same venue. Choose **Open Cloud** and ask the Cloud owner to approve the request there. Back on the box, choose **Check connection**, then **Connect this venue**. If the page then says that the venue belongs to a different business from the one chosen, the Cloud owner can open the same request again and choose the right business. **Connect again** adds the venue to Waitron Cloud as a new venue instead, and QR codes already printed will not open its menu. If the code has expired, choose **Start again** first. If remote access is off, turn on **Remote access**. On a Demo or Preparation box, **Connect again** adds the venue to Waitron Cloud as a new venue instead. If **Sign in to Waitron Cloud** then appears, choose it to finish.
 
 If **Cloud services** says **Cloud demo expired**, you can still use the Demo on the box.
 

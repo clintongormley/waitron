@@ -739,7 +739,7 @@ no els canvia el nom. Els textos per als clients conserven el català, el valenc
 o el gallec de la regió juntament amb el castellà i l’anglès. A Catalunya els tiquets surten en català;
 les demostracions de les Balears, la Comunitat Valenciana i Galícia fan servir per defecte tiquets en castellà.
 
-Durant la configuració, el nom suggerit del restaurant segueix el codi postal o la província fins que l’edites.
+Durant la configuració, el nom suggerit del local segueix el codi postal o la província fins que l’edites.
 Quan escrius un nom, Waitron el conserva quan canvies de regió, també després de revisar i tornar enrere.
 
 Casa Delgado i Menús de mediodía inclouen una carta **Bebidas** com a carpeta. Bebidas posa la **Caña** a

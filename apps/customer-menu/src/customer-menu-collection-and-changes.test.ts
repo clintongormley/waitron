@@ -3944,7 +3944,7 @@ it("shows both parts of a collection refund", async () => {
       ["Refunded in cash", "−€10.00"],
     ]);
   expect(main.textContent).toContain("€13.00 refunded to your card");
-  expect(main.textContent).toContain("€10.00 returned by the restaurant");
+  expect(main.textContent).toContain("We returned €10.00");
   expect(collectionRows(main)?.querySelector("[data-pay-received] dd")?.textContent).toBe("€23.00");
   expect(collectionRows(main)?.querySelector("[data-pay-refund-total] dd")?.textContent).toBe(
     "−\u2060€23.00",
@@ -3968,7 +3968,7 @@ it("reports a collection cancellation refusal", async () => {
   expect(main.textContent).not.toContain("can no longer");
 });
 
-it("shows the restaurant phone only while a declined collection refund is owed", async () => {
+it("shows the venue phone only while a declined collection refund is owed", async () => {
   const { main, order } = collectionCancellation();
   Object.assign(order, { state: "cancelled", refundDeclined: { phone: "+34 123" } });
   document.dispatchEvent(new Event("visibilitychange"));
@@ -3977,14 +3977,14 @@ it("shows the restaurant phone only while a declined collection refund is owed",
       timeout: 1500,
     })
     .toMatch(/To be returned.*€23.00/s);
-  expect(main.textContent).toContain("The restaurant will return your money.");
+  expect(main.textContent).toContain("We will return your money.");
   const call = page.getByRole("link", { name: "Call +34 123" });
   await expect.element(call).toHaveAttribute("href", "tel:+34 123");
   order.refundDeclined = { phone: null };
   document.dispatchEvent(new Event("visibilitychange"));
   await expect.element(call).not.toBeInTheDocument();
   expect(collectionRows(main)?.querySelector("[data-pay-overpaid] dd")?.textContent).toBe("€23.00");
-  expect(main.textContent).toContain("The restaurant will return your money.");
+  expect(main.textContent).toContain("We will return your money.");
   order.refundDeclined = null;
   order.refunded = order.paid;
   document.dispatchEvent(new Event("visibilitychange"));
@@ -4108,7 +4108,7 @@ it.each(["pending", "declined", "partial", "returned"])(
       await page.getByRole("button", { name: "Your order", exact: true }).click();
       await expect.element(page.getByRole("heading", { name: "Order cancelled" })).toBeVisible();
       if (state === "partial")
-        expect(main.textContent).toContain("The restaurant will return the rest of your money.");
+        expect(main.textContent).toContain("We will return the rest of your money.");
       if (state === "partial")
         expect(collectionRows(main)?.querySelector("[data-pay-overpaid] dd")?.textContent).toBe(
           "€13.00",
@@ -4139,7 +4139,7 @@ it.each([false, true])(
   },
 );
 
-it("forgets a collection settled by the restaurant without claiming a card return", async () => {
+it("forgets a collection settled by the business without claiming a card return", async () => {
   const { main, order } = collectionCancellation();
   Object.assign(order, { state: "cancelled", refundedCash: "23.00" });
   document.dispatchEvent(new Event("visibilitychange"));
@@ -4147,7 +4147,7 @@ it("forgets a collection settled by the restaurant without claiming a card retur
   await expect.element(back).toBeVisible();
   expect(page.getByRole("heading", { level: 1 }).element().textContent).toBe("Cafe");
   expect(returnsOnOrder(main)).toEqual([["Refunded in cash", "−€23.00"]]);
-  expect(main.textContent).toContain("€23.00 returned by the restaurant");
+  expect(main.textContent).toContain("We returned €23.00");
   expect(main.textContent).not.toContain("card");
   await back.click();
   expect(sessionStorage.getItem("collection-menu-order")).toBeNull();

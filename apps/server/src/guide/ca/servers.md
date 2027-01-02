@@ -138,7 +138,7 @@ Si vols reutilitzar la configuració d’un servidor de preparació,
 [exporta-la](backups.md#configuration-export) abans i desa el fitxer on puguis accedir-hi després.
 El restabliment esborra les dades del local, les còpies locals i la connexió amb Waitron Cloud.
 
-Per obrir el restaurant de debò amb la configuració amb què has practicat, segueix [Passa a vendes reals](going-live.md).
+Per obrir el local de debò amb la configuració amb què has practicat, segueix [Passa a vendes reals](going-live.md).
 
 Escriu la paraula indicada, tria **Restableix aquest servidor** i torna a iniciar sessió si t’ho
 demana. Es conserva el certificat. Espera que s’obri la
@@ -458,7 +458,7 @@ Si veus **Un altre servidor principal continua actiu**, compara l’hora de l’
 
 ## Comprovació del servidor principal {#waiting-for-bucket}
 
-Després d’un tall de llum o una fallada, el servidor principal pot mostrar **Comprovació del servidor principal** durant un minut com a màxim. Consulta la ubicació de la còpia de seguretat i, si és un restaurant real connectat, també Waitron Cloud per saber si un altre servidor l’ha substituït. Si alguna resposta ho confirma, el servidor es manté aturat i ho indica. Si falta alguna resposta vàlida, s’engega passat el minut i avisa els responsables per correu. Si ja has traslladat el servei, fes servir el servidor nou i deixa apagat l’anterior.
+Després d’un tall de llum o una fallada, el servidor principal pot mostrar **Comprovació del servidor principal** durant un minut com a màxim. Consulta la ubicació de la còpia de seguretat i, si és un local real connectat, també Waitron Cloud per saber si un altre servidor l’ha substituït. Si alguna resposta ho confirma, el servidor es manté aturat i ho indica. Si falta alguna resposta vàlida, s’engega passat el minut i avisa els responsables per correu. Si ja has traslladat el servei, fes servir el servidor nou i deixa apagat l’anterior.
 
 ## Pren el relleu com a servidor principal {#carry-on}
 
@@ -519,9 +519,9 @@ compte per acabar el registre.
 
 ## Activa o desactiva l’accés remot del personal {#remote-access}
 
-Per obrir el tauler des de fora, inicia la sessió com a administrador al servidor principal. A **Sistema → Serveis al núvol**, activa **Accés remot** i després **Tauler fora del restaurant**. Comprova si el servidor pot enviar codis d’accés per correu i tria **Activa**. Obre l’adreça que apareix sota l’interruptor per iniciar la sessió.
+Per obrir el tauler des de fora, inicia la sessió com a administrador al servidor principal. A **Sistema → Serveis al núvol**, activa **Accés remot** i després **Tauler fora del local**. Comprova si el servidor pot enviar codis d’accés per correu i tria **Activa**. Obre l’adreça que apareix sota l’interruptor per iniciar la sessió.
 
-Si desactives **Tauler fora del restaurant**, es tanquen les sessions externes i la carta en línia continua disponible. Si desactives **Accés remot**, es desactiven tots dos. Quan tornis a activar l’accés remot, activa el tauler per separat.
+Si desactives **Tauler fora del local**, es tanquen les sessions externes i la carta en línia continua disponible. Si desactives **Accés remot**, es desactiven tots dos. Quan tornis a activar l’accés remot, activa el tauler per separat.
 
 En un servidor de preparació, obre **Sistema → Serveis al núvol**
 i inicia sessió a Waitron Cloud amb el compte que ja tens. La mateixa pestanya
@@ -552,7 +552,7 @@ Després de restaurar una còpia, [connecta el servidor a Cloud](backup-recovery
 encara que la còpia es fes amb el local connectat.
 
 Si algú atura l’accés a Cloud al servidor o elimina el local de Waitron Cloud, **Serveis al núvol**
-indica que l’accés ha acabat. Si indica **Aquest restaurant ja ven en un altre servidor**,
+indica que l’accés ha acabat. Si indica **Aquest local ja ven en un altre servidor**,
 [apaga el servidor de preparació](going-live.md#switch-off). Si un altre servidor ha substituït aquest,
 la pàgina ho indica, i **Torna a connectar** pregunta abans, perquè l’altre servidor perdrà l’accés a
 Cloud quan aquest servidor quedi connectat. Quan aparegui l’opció de tornar a connectar al principal, aquesta opció

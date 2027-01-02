@@ -87,7 +87,7 @@ above the simplified-invoice limit is refused, and nothing is recorded
 while the box waits for its time to be confirmed.
 
 The booking lists each **Advance payment** with its invoice number, amount, payment method and date and, once it is no
-longer waiting, what became of it: kept by the restaurant, refunded from a drawer or outside Waitron, or used on a bill, with
+longer waiting, what became of it: kept by the business, refunded from a drawer or outside Waitron, or used on a bill, with
 any part refunded from there, for example **€8.00 refunded in cash** or **€8.00 refunded
 outside Waitron**. If you have access to **Invoices**,
 open the number to see the document over the list for its issue date. You can open it in a new tab

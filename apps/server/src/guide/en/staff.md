@@ -96,7 +96,7 @@ access role also needs this confirmation. Names, phone numbers and PIN resets do
 this confirmation. You also confirm before you change backups or the backup key, download a backup or recovery files, or export
 configuration or another staff member's data. The same window
 covers connecting or disconnecting payment providers, changing the mail server or Cloud
-connection, turning on remote access or the Dashboard outside the restaurant, preparing a replacement box, installing a tax certificate,
+connection, turning on remote access or the Dashboard outside the venue, preparing a replacement box, installing a tax certificate,
 changing the tax ID in Preparation, the legal name, the registered address or the bank account
 and removing a box. Use your password or passkey, plus an
 authenticator or recovery code if your account uses one. The

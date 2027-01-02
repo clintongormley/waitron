@@ -56,7 +56,7 @@ go_live.refused {"reason":"time_not_synchronised"} | the box could not check its
 sif.allocation_invalid {"reason":"second_clock_missing"} | the box could not check its time. | el servidor no ha podido comprobar su hora. | check_time check_time
 sif.allocation_invalid {"reason":"clock_disagreement"} | the box could not check its time. | el servidor no ha podido comprobar su hora. | check_time check_time
 sif.allocation_invalid {"reason":"clock_unconfirmed"} | the box could not check its time. | el servidor no ha podido comprobar su hora. | check_time check_time
-go_live.refused {"reason":"another_box"} | this restaurant has another box. | este restaurante tiene otro servidor. | servers servers
+go_live.refused {"reason":"another_box"} | this venue has another box. | este local tiene otro servidor. | servers servers
 go_live.refused {"reason":"change_unfinished"} | the box is finishing another change. | el servidor está terminando otro cambio. | try_again start_again
 box_host.busy | the box is finishing another change. | el servidor está terminando otro cambio. | try_again start_again
 box.shutdown_in_progress | the box is finishing another change. | el servidor está terminando otro cambio. | try_again start_again
@@ -65,14 +65,14 @@ server.unreleased_build | this box runs a test version of Waitron. | este servid
 cloud.unavailable | the box could not reach Waitron Cloud. | el servidor no ha podido conectar con Waitron Cloud. | try_again start_again
 cloud.binding_conflict | Waitron Cloud refused the change. | Waitron Cloud ha rechazado el cambio. | cloud_services start_again
 cloud.registration_conflict | Waitron Cloud refused the change. | Waitron Cloud ha rechazado el cambio. | cloud_services start_again
-cloud.binding_conflict {"reason":"billing_business_change"} | this restaurant’s plan in Waitron Cloud still belongs to another business. | el plan de este restaurante en Waitron Cloud todavía pertenece a otro negocio. | cloud_services cloud_services
+cloud.binding_conflict {"reason":"billing_business_change"} | this venue’s plan in Waitron Cloud still belongs to another business. | el plan de este local en Waitron Cloud todavía pertenece a otro negocio. | cloud_services cloud_services
 cloud.binding_conflict {"reason":"transfer_pending"} | this business has a pending transfer offer. | este negocio tiene una oferta de traspaso pendiente. | cloud_services cloud_services
 cloud.binding_conflict {"reason":"permission_denied"} | this Waitron Cloud account has no active owner. | esta cuenta de Waitron Cloud no tiene ningún propietario activo. | cloud_services cloud_services
-cloud.binding_conflict {"reason":"billing_business_change","accountUrl":"https://cloud.test/account"} | this restaurant’s plan in Waitron Cloud still belongs to another business. | el plan de este restaurante en Waitron Cloud todavía pertenece a otro negocio. | cloud_services open_cloud
+cloud.binding_conflict {"reason":"billing_business_change","accountUrl":"https://cloud.test/account"} | this venue’s plan in Waitron Cloud still belongs to another business. | el plan de este local en Waitron Cloud todavía pertenece a otro negocio. | cloud_services open_cloud
 cloud.binding_conflict {"reason":"transfer_pending","accountUrl":"https://cloud.test/account"} | this business has a pending transfer offer. | este negocio tiene una oferta de traspaso pendiente. | cloud_services open_cloud
 cloud.binding_conflict {"reason":"permission_denied","accountUrl":"https://cloud.test/account"} | this Waitron Cloud account has no active owner. | esta cuenta de Waitron Cloud no tiene ningún propietario activo. | cloud_services open_cloud
-cloud.binding_conflict {"reason":"backup_settings_missing"} | Waitron Cloud cannot store this restaurant’s backups. | Waitron Cloud no puede guardar las copias de seguridad de este restaurante. | try_again start_again
-go_live.refused {"reason":"live_on_another_box"} | this restaurant now sells on another box. | este restaurante ya vende en otro servidor. | - -
+cloud.binding_conflict {"reason":"backup_settings_missing"} | Waitron Cloud cannot store this venue’s backups. | Waitron Cloud no puede guardar las copias de seguridad de este local. | try_again start_again
+go_live.refused {"reason":"live_on_another_box"} | this venue now sells on another box. | este local ya vende en otro servidor. | - -
 go_live.refused {"reason":"safe_mode"} | Waitron is in safe mode. | Waitron está en modo seguro. | - -
 go_live.refused {"reason":"cloud_unfinished"} | the connection to Waitron Cloud is not finished. | la conexión con Waitron Cloud no está terminada. | cloud_services cloud_services
 cloud.state_invalid | the saved Cloud connection cannot be read. | no se puede leer la conexión Cloud guardada. | cloud_services cloud_services
@@ -88,10 +88,10 @@ setup.certificate_refused {"field":"pfxBase64","reason":"expired"} | the certifi
 setup.certificate_refused {"field":"pfxBase64","reason":"other_taxpayer","certificateTaxId":"A87654321","taxId":"B12345678"} | the certificate is for tax ID A87654321, not B12345678. | el certificado es del NIF A87654321, no del B12345678. | - start_again
 setup.certificate_refused {"field":"body","reason":"setup_stopped"} | the box cannot use this certificate. | el servidor no puede usar este certificado. | - start_again
 go_live.refused {"reason":"cancelled"} | it was cancelled. | se ha cancelado. | * start_again
-go_live.refused {"reason":"details_changed","field":"address"} | somebody changed the restaurant’s address. | alguien ha cambiado la dirección del restaurante. | * start_again
+go_live.refused {"reason":"details_changed","field":"address"} | somebody changed the address. | alguien ha cambiado la dirección. | * start_again
 go_live.refused {"reason":"details_changed","field":"legal_name"} | somebody changed the legal name. | alguien ha cambiado la razón social. | * start_again
 go_live.refused {"reason":"details_changed","field":"tax_id"} | somebody changed the tax ID. | alguien ha cambiado el NIF. | * start_again
-go_live.refused {"reason":"details_changed","field":null} | somebody changed the restaurant’s details. | alguien ha cambiado los datos del restaurante. | * start_again
+go_live.refused {"reason":"details_changed","field":null} | somebody changed the venue’s details. | alguien ha cambiado los datos del local. | * start_again
 go_live.refused {"reason":"person_not_allowed","person":"Ana Ruiz"} | only an administrator can go live. | solo un administrador puede pasar a En vivo. | sign_in_administrator -
 authorization.not_permitted | only an administrator can go live. | solo un administrador puede pasar a En vivo. | sign_in_administrator -
 person.suspended | only an administrator can go live. | solo un administrador puede pasar a En vivo. | sign_in_administrator -
@@ -101,7 +101,7 @@ setup.fiscal_test_required {"module":"fiscal-verifactu"} | somebody replaced the
 
 const BEFORE_ONLY = `
 go_live.refused {"reason":"cancelled"} | Request unsuccessful, please try again. | No se pudo completar la solicitud. Inténtalo de nuevo. | try_again
-go_live.refused {"reason":"details_changed","field":"address"} | Going live did not start. The restaurant’s details changed in the meantime. | El paso a En vivo no ha empezado. Los datos del restaurante han cambiado entretanto. | -
+go_live.refused {"reason":"details_changed","field":"address"} | Going live did not start. The venue’s details changed in the meantime. | El paso a En vivo no ha empezado. Los datos del local han cambiado entretanto. | -
 `;
 
 const action = (name: string | undefined) => (name === "-" ? undefined : name);
@@ -128,36 +128,36 @@ it.each(rows(BEFORE_ONLY))("words $name before the start", ({ error, en, es, act
 
 // The language and the sentence before the start; in Basque, how a failure's sentence ends too.
 const CLOUD_WORDS = `
-go_live.refused {"reason":"live_on_another_box"} | ca-ES | Aquest restaurant ja ven en un altre servidor.
+go_live.refused {"reason":"live_on_another_box"} | ca-ES | Aquest local ja ven en un altre servidor.
 go_live.refused {"reason":"safe_mode"} | ca-ES | Waitron està en mode segur.
 go_live.refused {"reason":"cloud_unfinished"} | ca-ES | La connexió amb Waitron Cloud no està acabada.
 cloud.binding_conflict {"reason":"permission_denied"} | ca-ES | Aquest compte de Waitron Cloud no té cap propietari actiu.
-cloud.binding_conflict {"reason":"billing_business_change"} | ca-ES | El pla d’aquest restaurant a Waitron Cloud encara pertany a un altre negoci.
+cloud.binding_conflict {"reason":"billing_business_change"} | ca-ES | El pla d’aquest local a Waitron Cloud encara pertany a un altre negoci.
 cloud.binding_conflict {"reason":"transfer_pending"} | ca-ES | Aquest negoci té una oferta de traspàs pendent.
-cloud.binding_conflict {"reason":"backup_settings_missing"} | ca-ES | Waitron Cloud no pot desar les còpies de seguretat d’aquest restaurant.
+cloud.binding_conflict {"reason":"backup_settings_missing"} | ca-ES | Waitron Cloud no pot desar les còpies de seguretat d’aquest local.
 cloud.state_invalid | ca-ES | No es pot llegir la connexió desada amb Waitron Cloud.
-go_live.refused {"reason":"live_on_another_box"} | ca-ES-valencia | Este restaurant ja ven en un altre servidor.
+go_live.refused {"reason":"live_on_another_box"} | ca-ES-valencia | Este local ja ven en un altre servidor.
 go_live.refused {"reason":"safe_mode"} | ca-ES-valencia | Waitron està en mode segur.
 go_live.refused {"reason":"cloud_unfinished"} | ca-ES-valencia | La connexió amb Waitron Cloud no està acabada.
 cloud.binding_conflict {"reason":"permission_denied"} | ca-ES-valencia | Este compte de Waitron Cloud no té cap propietari actiu.
-cloud.binding_conflict {"reason":"billing_business_change"} | ca-ES-valencia | El pla d’este restaurant a Waitron Cloud encara pertany a un altre negoci.
+cloud.binding_conflict {"reason":"billing_business_change"} | ca-ES-valencia | El pla d’este local a Waitron Cloud encara pertany a un altre negoci.
 cloud.binding_conflict {"reason":"transfer_pending"} | ca-ES-valencia | Este negoci té una oferta de traspàs pendent.
-cloud.binding_conflict {"reason":"backup_settings_missing"} | ca-ES-valencia | Waitron Cloud no pot guardar les còpies de seguretat d’este restaurant.
+cloud.binding_conflict {"reason":"backup_settings_missing"} | ca-ES-valencia | Waitron Cloud no pot guardar les còpies de seguretat d’este local.
 cloud.state_invalid | ca-ES-valencia | No es pot llegir la connexió guardada amb Waitron Cloud.
-go_live.refused {"reason":"live_on_another_box"} | gl-ES | Este restaurante xa vende noutro servidor.
+go_live.refused {"reason":"live_on_another_box"} | gl-ES | Este local xa vende noutro servidor.
 go_live.refused {"reason":"safe_mode"} | gl-ES | Waitron está en modo seguro.
 go_live.refused {"reason":"cloud_unfinished"} | gl-ES | A conexión con Waitron Cloud non está rematada.
 cloud.binding_conflict {"reason":"permission_denied"} | gl-ES | Esta conta de Waitron Cloud non ten ningún propietario activo.
-cloud.binding_conflict {"reason":"billing_business_change"} | gl-ES | O plan deste restaurante en Waitron Cloud aínda pertence a outro negocio.
+cloud.binding_conflict {"reason":"billing_business_change"} | gl-ES | O plan deste local en Waitron Cloud aínda pertence a outro negocio.
 cloud.binding_conflict {"reason":"transfer_pending"} | gl-ES | Este negocio ten unha oferta de traspaso pendente.
-cloud.binding_conflict {"reason":"backup_settings_missing"} | gl-ES | Waitron Cloud non pode gardar as copias de seguridade deste restaurante.
-go_live.refused {"reason":"live_on_another_box"} | eu-ES | Jatetxe honek dagoeneko beste Waitron zerbitzari batean saltzen du. | saltzen duelako.
+cloud.binding_conflict {"reason":"backup_settings_missing"} | gl-ES | Waitron Cloud non pode gardar as copias de seguridade deste local.
+go_live.refused {"reason":"live_on_another_box"} | eu-ES | Lokal honek dagoeneko beste Waitron zerbitzari batean saltzen du. | saltzen duelako.
 go_live.refused {"reason":"safe_mode"} | eu-ES | Waitron modu seguruan dago. | modu seguruan dagoelako.
 go_live.refused {"reason":"cloud_unfinished"} | eu-ES | Waitron Cloudekiko konexioa ez dago amaituta. | dagoelako amaituta.
 cloud.binding_conflict {"reason":"permission_denied"} | eu-ES | Waitron Cloudeko kontu honek ez du jabe aktiborik. | duelako jabe aktiborik.
-cloud.binding_conflict {"reason":"billing_business_change"} | eu-ES | Jatetxe honen Waitron Cloudeko plana oraindik beste negozio batena da. | batena delako.
+cloud.binding_conflict {"reason":"billing_business_change"} | eu-ES | Lokal honen Waitron Cloudeko plana oraindik beste negozio batena da. | batena delako.
 cloud.binding_conflict {"reason":"transfer_pending"} | eu-ES | Negozio honek eskualdatze-eskaintza bat du zain. | duelako zain.
-cloud.binding_conflict {"reason":"backup_settings_missing"} | eu-ES | Waitron Cloudek ezin ditu gorde jatetxe honen segurtasun-kopiak. | ezin dituelako gorde jatetxe honen segurtasun-kopiak.
+cloud.binding_conflict {"reason":"backup_settings_missing"} | eu-ES | Waitron Cloudek ezin ditu gorde lokal honen segurtasun-kopiak. | ezin dituelako gorde lokal honen segurtasun-kopiak.
 `;
 
 it.each(rows(CLOUD_WORDS))(
@@ -202,10 +202,10 @@ it("knows no certificate or tax agency without the module that files", () => {
 // The page before the start, then after a failure; changed details; a place at a table, one with
 // another label, and an order's number.
 const REFUSED_BY_CLOUD = `
-ca-ES | No es pot passar a En servei. Waitron Cloud ha rebutjat el canvi. No ha canviat res. | El pas a En servei ha fallat perquè Waitron Cloud ha rebutjat el canvi. | El pas a En servei no ha començat. Les dades del restaurant han canviat mentrestant. | de la Mesa 4 | (Ana) | (Comanda 12)
-ca-ES-valencia | No es pot passar a En servei. Waitron Cloud ha rebutjat el canvi. No ha canviat res. | El pas a En servei ha fallat perquè Waitron Cloud ha rebutjat el canvi. | El pas a En servei no ha començat. Les dades del restaurant han canviat mentrestant. | de la Mesa 4 | (Ana) | (Comanda 12)
-gl-ES | Non se pode pasar a En servizo. Waitron Cloud rexeitou o cambio. Non cambiou nada. | O paso a En servizo fallou porque Waitron Cloud rexeitou o cambio. | O paso a En servizo non comezou. Os datos do restaurante cambiaron mentres tanto. | da Mesa 4 | (Ana) | (Pedido 12)
-eu-ES | Ezin da «Zerbitzuan» modura pasatu. Waitron Cloudek aldaketa baztertu du. Ez da ezer aldatu. | Ezin izan da «Zerbitzuan» modura pasatu, Waitron Cloudek aldaketa baztertu duelako. | «Zerbitzuan» modurako aldaketa ez da hasi. Jatetxearen datuak aldatu dira bitartean. | (Mesa 4) | (Ana) | (12. eskaera)
+ca-ES | No es pot passar a En servei. Waitron Cloud ha rebutjat el canvi. No ha canviat res. | El pas a En servei ha fallat perquè Waitron Cloud ha rebutjat el canvi. | El pas a En servei no ha començat. Les dades del local han canviat mentrestant. | de la Mesa 4 | (Ana) | (Comanda 12)
+ca-ES-valencia | No es pot passar a En servei. Waitron Cloud ha rebutjat el canvi. No ha canviat res. | El pas a En servei ha fallat perquè Waitron Cloud ha rebutjat el canvi. | El pas a En servei no ha començat. Les dades del local han canviat mentrestant. | de la Mesa 4 | (Ana) | (Comanda 12)
+gl-ES | Non se pode pasar a En servizo. Waitron Cloud rexeitou o cambio. Non cambiou nada. | O paso a En servizo fallou porque Waitron Cloud rexeitou o cambio. | O paso a En servizo non comezou. Os datos do local cambiaron mentres tanto. | da Mesa 4 | (Ana) | (Pedido 12)
+eu-ES | Ezin da «Zerbitzuan» modura pasatu. Waitron Cloudek aldaketa baztertu du. Ez da ezer aldatu. | Ezin izan da «Zerbitzuan» modura pasatu, Waitron Cloudek aldaketa baztertu duelako. | «Zerbitzuan» modurako aldaketa ez da hasi. Lokalaren datuak aldatu dira bitartean. | (Mesa 4) | (Ana) | (12. eskaera)
 `;
 
 it.each(REFUSED_BY_CLOUD.trim().split("\n"))("has every word in %s", (line) => {

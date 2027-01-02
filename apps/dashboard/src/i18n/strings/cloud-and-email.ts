@@ -7,13 +7,13 @@ export const catalanCloudAndEmail = {
   "cloud.sales_continue": "Pots continuar venent.",
   "cloud.transfer_pending": "Aquest negoci té una oferta de traspàs pendent.",
   "cloud.billing_business_change":
-    "El pla d’aquest restaurant a Waitron Cloud encara pertany a un altre negoci.",
+    "El pla d’aquest local a Waitron Cloud encara pertany a un altre negoci.",
   "cloud.permission_denied": "Aquest compte de Waitron Cloud no té cap propietari actiu.",
   "cloud.backup_settings_missing":
-    "Waitron Cloud no pot desar les còpies de seguretat d’aquest restaurant.",
+    "Waitron Cloud no pot desar les còpies de seguretat d’aquest local.",
   "cloud.try_again": "Torna-ho a provar",
   "cloud.replacement_intro":
-    "Torna a connectar aquest servidor restaurat amb el seu restaurant a Cloud.",
+    "Torna a connectar aquest servidor restaurat amb el seu local a Cloud.",
   "cloud.replacement_request": "Sol·licita la reconnexió",
   "cloud.replacement_reissue": "Obtén una nova sol·licitud de reconnexió",
   "cloud.replacement_check": "Comprova la reconnexió",
@@ -61,7 +61,7 @@ export const catalanCloudAndEmail = {
   "cloud.demo_expired": "La demostració de Cloud ha caducat.",
   "cloud.demo_ended": "S’ha acabat l’accés a Cloud d’aquesta demostració.",
   "cloud.went_live":
-    "Aquest restaurant ja ven en un altre servidor. S’ha acabat l’accés a Cloud d’aquest servidor.",
+    "Aquest local ja ven en un altre servidor. S’ha acabat l’accés a Cloud d’aquest servidor.",
   "cloud.ended":
     "S’ha acabat l’accés a Cloud d’aquest servidor. S’ha aturat aquí o a Waitron Cloud.",
   "cloud.replaced": "Un altre servidor ha substituït aquest a Waitron Cloud.",
@@ -104,7 +104,7 @@ export const catalanCloudAndEmail = {
   "cloud.turn_on": "Activa",
   "cloud.turn_off": "Desactiva",
   "cloud.remote_off_question": "Vols desactivar l’accés remot?",
-  "cloud.outside_heading": "Tauler fora del restaurant",
+  "cloud.outside_heading": "Tauler fora del local",
   "cloud.outside_enable": "Vols activar el tauler des de fora?",
   "cloud.outside_who":
     "Les persones amb contrasenya del tauler podran iniciar sessió des de qualsevol lloc amb aquesta contrasenya i un codi d’una aplicació d’autenticació o d’un correu electrònic.",
@@ -119,7 +119,7 @@ export const catalanCloudAndEmail = {
   "cloud.outside_close": "Ara estàs fent servir aquesta adreça. El tauler es tancarà aquí.",
   "cloud.remote_help": "Aquesta pàgina perdrà la connexió.",
   "cloud.connection_closed": "S’ha tancat la connexió.",
-  "cloud.dashboard_closes": "El tauler també es tanca fora del restaurant.",
+  "cloud.dashboard_closes": "El tauler també es tanca fora del local.",
   "cloud.remote_menu_help":
     "Els clients ja no podran obrir la carta des del mòbil ni fer-hi comandes, i els codis QR impresos deixaran de funcionar.",
   "cloud.expires": "El codi caduca",
@@ -319,15 +319,14 @@ export const valencianCloudAndEmail = {
   "cloud.sales_continue": "Pots continuar venent.",
   "cloud.transfer_pending": "Este negoci té una oferta de traspàs pendent.",
   "cloud.billing_business_change":
-    "El pla d’este restaurant a Waitron Cloud encara pertany a un altre negoci.",
+    "El pla d’este local a Waitron Cloud encara pertany a un altre negoci.",
   "cloud.permission_denied": "Este compte de Waitron Cloud no té cap propietari actiu.",
   "cloud.backup_settings_missing":
-    "Waitron Cloud no pot guardar les còpies de seguretat d’este restaurant.",
+    "Waitron Cloud no pot guardar les còpies de seguretat d’este local.",
   "cloud.try_again": "Torna-ho a provar",
   "cloud.open": "Obri Cloud",
   "cloud.replacement_reissue": "Obtín una nova sol·licitud de reconnexió",
-  "cloud.replacement_intro":
-    "Torna a connectar este servidor restaurat amb el seu restaurant en Cloud.",
+  "cloud.replacement_intro": "Torna a connectar este servidor restaurat amb el seu local en Cloud.",
   "cloud.replacement_warning":
     "Mantín fora de servei el servidor anterior. Després de l’aprovació, cal comprovar per separat l’accés a Cloud i les còpies de seguretat.",
   "cloud.replacement_waiting": "Esperant que el titular del compte de Cloud aprove la substitució.",
@@ -343,7 +342,7 @@ export const valencianCloudAndEmail = {
   "cloud.confirm_help": "Comprova el negoci abans de connectar este local.",
   "cloud.demo_ended": "S’ha acabat l’accés a Cloud d’esta demostració.",
   "cloud.went_live":
-    "Este restaurant ja ven en un altre servidor. S’ha acabat l’accés a Cloud d’este servidor.",
+    "Este local ja ven en un altre servidor. S’ha acabat l’accés a Cloud d’este servidor.",
   "cloud.ended": "S’ha acabat l’accés a Cloud d’este servidor. S’ha aturat ací o a Waitron Cloud.",
   "cloud.replaced": "Un altre servidor ha substituït este a Waitron Cloud.",
   "cloud.connect_replaced": "Vols tornar a connectar este servidor?",

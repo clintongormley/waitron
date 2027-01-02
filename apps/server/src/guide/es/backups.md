@@ -6,7 +6,7 @@ Usa **Copias de seguridad** en el panel para elegir dónde guardas las copias y 
 
 Si ves un código en la pantalla del servidor, escanéalo con un teléfono conectado a la misma red. Inicia sesión en el teléfono. Escanear el código no crea ningún paquete ni una clave maestra nueva.
 
-Si nadie guardó el paquete de recuperación, inicia sesión como administrador en el panel del restaurante real. En **Resumen**, en **Falta por hacer**, elige **Generar paquete de recuperación**. Guarda también el paquete anterior si lo tienes. Lo necesitas para abrir las copias de seguridad anteriores.
+Si nadie guardó el paquete de recuperación, inicia sesión como administrador en el panel del local real. En **Resumen**, en **Falta por hacer**, elige **Generar paquete de recuperación**. Guarda también el paquete anterior si lo tienes. Lo necesitas para abrir las copias de seguridad anteriores.
 
 En **Copias de seguridad**, abre **Paquete de recuperación** y elige **Imprimir**. Escribe tu clave maestra, elige **Imprimir el paquete de recuperación** y vuelve a identificarte si se te pide. Usa **Descargar PDF** o **Abrir para imprimir** e imprime el paquete dos veces. Guarda cada uno bajo llave en un lugar distinto, fuera del servidor: si pierdes el servidor y uno de los paquetes, el otro sigue abriendo tus copias.
 
@@ -34,7 +34,7 @@ Al importar la configuración, verás las estaciones que se quedan sin impresora
 
 Si usas el modo de preparación con una conexión activa a Cloud, solo puedes exportar si cada carta publicada coincide con su borrador. Abre **Revisar y publicar** para ver los cambios. Puedes publicarlos o editar el borrador para que coincida con la carta publicada.
 
-Para abrir el restaurante de verdad con la configuración con la que has practicado, sigue [Pasar a ventas reales](going-live.md).
+Para abrir el local de verdad con la configuración con la que has practicado, sigue [Pasar a ventas reales](going-live.md).
 
 ## Copias programadas {#archives}
 
@@ -56,7 +56,7 @@ Si Cloud deja de estar disponible y no está desactivado en modo seguro, abre la
 
 ## Descargar una copia de seguridad {#download}
 
-Un administrador puede descargar una copia completa del restaurante en un solo archivo de hasta 4 GB, aunque las copias programadas estén desactivadas. Puede hacerlo en el panel del servidor principal, también desde fuera del local si están activados [Acceso remoto y Panel fuera del restaurante](servers.md#remote-access).
+Un administrador puede descargar una copia completa del local en un solo archivo de hasta 4 GB, aunque las copias programadas estén desactivadas. Puede hacerlo en el panel del servidor principal, también desde fuera del local si están activados [Acceso remoto y Panel fuera del local](servers.md#remote-access).
 
 En **Copias de seguridad**, elige **Descargar** e inicia sesión de nuevo si se te pide. El archivo se descargará automáticamente cuando esté listo. Mientras tanto puedes usar otras páginas del panel, pero déjalo abierto. Si la descarga no empieza, un aviso te la ofrece.
 

@@ -329,7 +329,7 @@ On the box, Compose sets `WAITRON_STAFF_SOCKET` to a socket in the tunnel's shar
 For a standalone test server that uses TCP, set `WAITRON_STAFF_HOST` and `WAITRON_STAFF_PORT`.
 They default to loopback and 8443.
 
-In **System → Cloud services**, turn on **Remote access**, then **Dashboard outside the restaurant**.
+In **System → Cloud services**, turn on **Remote access**, then **Dashboard outside the venue**.
 Production uses only the private socket. A test box can still serve `/public/availability`
 with the Dashboard switch off. The Dashboard needs a valid certificate for the assigned name.
 After a rename, Dashboard access waits for the replacement certificate. A test box

@@ -186,7 +186,7 @@ offers **Start again** instead, which keeps the id.
 When Preparation goes live on another box, Cloud answers the old box's `renew`, `configuration`,
 `report` or `revoke` call with `403 {"error":"revoked","wentLive":true}`. A box whose saved
 environment is `test` keeps that with the ended access (`apps/server/src/cloud-installation.ts`).
-Its tills then show `venue.sells_elsewhere`, and Cloud services says that the restaurant sells on
+Its tills then show `venue.sells_elsewhere`, and Cloud services says that the venue sells on
 another box and does not offer **Connect again**. Other calls never carry the field. After a plain `revoked` from one, a `test` box
 asks again with a lifecycle call: the one already waiting to be sent, or else its ordinary renewal.
 The contract asks for a plain renewal; a waiting call gets the same answer, and a renewal that Cloud
@@ -585,9 +585,9 @@ replacement keeps the loaded context and logs `cloud.certificate_reload_failed`.
 
 Each staff request checks the local saved Cloud connection before reading its body or forwarding
 it. On a test installation, the listener can still answer `/public/availability` while
-**Dashboard outside the restaurant** is off. Dashboard requests then return 404.
+**Dashboard outside the venue** is off. Dashboard requests then return 404.
 On a production main box, the staff listener needs the private socket, **Remote access**
-and **Dashboard outside the restaurant**. A mirror opens no staff listener.
+and **Dashboard outside the venue**. A mirror opens no staff listener.
 No Cloud network request runs on this admission path.
 
 The worker reads the existing request from Cloud, so a lost reply or a box restart
@@ -636,12 +636,12 @@ shares `customer-menu.sock` with the tunnel companion, which forwards customer t
 independently of staff HTTPS on port `443`. [Box listener](../../apps/server/src/customer-menu-public.ts)
 · [Tunnel companion](../../deploy/tunnel/peer.sh)
 
-Send GET or HEAD. Print the link without a language code so the restaurant can change
+Send GET or HEAD. Print the link without a language code so the venue can change
 its default language later. With English as the default, `/menu/lunch` redirects to
 `/en/menu/lunch`. With Spanish, Catalan, Valencian or Galician as the default, use
 `/carta/lunch`. Both words work on printed links. The box redirects the other word to
 the current one. A guest who chooses a language gets its word, as in `/es/carta/lunch`.
-Languages without their own word use the restaurant's default word, or `menu` if
+Languages without their own word use the venue's default word, or `menu` if
 the default has none.
 
 Only enabled languages have pages. For example, `/en` opens the English front page,
@@ -690,7 +690,7 @@ after stopping Cloud access, the new pairing starts with Remote access off.
 
 The gateway connects to port `8443` using the assigned upstream hostname for TLS and Host.
 Check the public HTTPS address after the app starts serving the guest menu. You can leave
-**Dashboard outside the restaurant** off while serving the menu.
+**Dashboard outside the venue** off while serving the menu.
 
 ### Staff-certificate status discovery, 6 November 2026
 
@@ -741,7 +741,7 @@ the page sends no restore until you have. Review the snapshot capture time befor
 local restore; later changes are absent from that snapshot.
 
 Before restoring, choose **Set up this box as the main Waitron server** only if the other boxes are off for good. If another box
-still runs the restaurant, you can join it as a spare. If a check reports a write at a time
+still runs the venue, you can join it as a spare. If a check reports a write at a time
 you haven’t confirmed, the page asks again. A check without a write time can use your
 earlier Main choice. See `apps/setup/src/restore-refusal.ts` and the Cloud cases in
 `apps/setup/src/setup-app.test.ts`.
@@ -819,7 +819,7 @@ finishes.
 
 You have one hour from the Cloud owner’s approval of the restore to finish reconnection.
 If that hour has passed, choose **Connect to Cloud** (or **Sign in to Waitron Cloud**) and
-select the existing restaurant. You can also use this option while waiting for approval or
+select the existing venue. You can also use this option while waiting for approval or
 if the box cannot read the saved request. While `cloud/replacement.json` exists, **Connect
 to Cloud** also asks the tunnel program for a fresh WireGuard key when it starts a new pairing,
 because Cloud refuses it a key that a reconnection request has named. Keep the previous

@@ -952,8 +952,8 @@ describe("the copy when it goes to the spare box, not the owner's bucket", () =>
     [
       "backup.disabled",
       {},
-      "No up-to-date copy of your data is being kept: there are no scheduled backups, and the spare box is not receiving the restaurant's data.",
-      "No se está guardando ninguna copia al día de tus datos: no hay copias de seguridad programadas, y el servidor de reserva no está recibiendo los datos del restaurante.",
+      "No up-to-date copy of your data is being kept: there are no scheduled backups, and the spare box is not receiving the venue's data.",
+      "No se está guardando ninguna copia al día de tus datos: no hay copias de seguridad programadas, y el servidor de reserva no está recibiendo los datos del local.",
     ],
     [
       "backup.stream_stopped",

@@ -138,7 +138,7 @@ describe.each(["light", "dark"] as const)("Record a payment accessibility (%s)",
     const el = document.createElement("dashboard-bookings-screen") as BookingsScreen;
     el.api = api;
     box.append(el);
-    await expect.poll(() => bookingRows(el).textContent).toContain("Kept by the restaurant");
+    await expect.poll(() => bookingRows(el).textContent).toContain("Kept by the business");
     await expectNoA11yViolations(host);
   });
 });

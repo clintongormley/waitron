@@ -34,12 +34,12 @@ export const basqueGoLive = {
   "go_live.cannot_start": "Ezin da «Zerbitzuan» modura pasatu. {cause} Ez da ezer aldatu.",
   "go_live.failed": "Ezin izan da «Zerbitzuan» modura pasatu, {cause}",
   "go_live.details_changed":
-    "«Zerbitzuan» modurako aldaketa ez da hasi. Jatetxearen datuak aldatu dira bitartean.",
+    "«Zerbitzuan» modurako aldaketa ez da hasi. Lokalaren datuak aldatu dira bitartean.",
   "go_live.cancelled": "bertan behera utzi delako.",
-  "go_live.changed_address": "norbaitek jatetxearen helbidea aldatu duelako.",
+  "go_live.changed_address": "norbaitek helbidea aldatu duelako.",
   "go_live.changed_legal_name": "norbaitek legezko izena aldatu duelako.",
   "go_live.changed_tax_id": "norbaitek IFZ aldatu duelako.",
-  "go_live.changed_details": "norbaitek jatetxearen datuak aldatu dituelako.",
+  "go_live.changed_details": "norbaitek lokalaren datuak aldatu dituelako.",
   "go_live.payment_open":
     "{amount} balioko txartel bidezko ordainketa {place} ez [da|delako] amaitu.",
   "go_live.refund_open": "{amount} balioko itzulketa {place} ez [da|delako] amaitu.",
@@ -50,7 +50,7 @@ export const basqueGoLive = {
   "go_live.business_day_waiting": "negozio-egunaren hasiera berria ez [da|delako] oraindik iritsi.",
   "go_live.reader_test": "txartel-irakurgailu bat probatzen ari [dira|direlako].",
   "go_live.clock_unchecked": "Waitron zerbitzariak ezin izan [du|duelako] ordua egiaztatu.",
-  "go_live.another_box": "jatetxe honek beste Waitron zerbitzari bat [du|duelako].",
+  "go_live.another_box": "lokal honek beste Waitron zerbitzari bat [du|duelako].",
   "go_live.change_unfinished": "Waitron zerbitzaria beste aldaketa bat amaitzen ari [da|delako].",
   "go_live.admin_only":
     "administratzaileek bakarrik pasa [dezakete|dezaketelako] «Zerbitzuan» modura.",
@@ -63,14 +63,14 @@ export const basqueGoLive = {
   "go_live.cloud_unreadable": "gordetako Cloud konexioa ezin [da|delako] irakurri.",
   "go_live.safe_mode": "Waitron modu seguruan [dago|dagoelako].",
   "go_live.live_elsewhere":
-    "jatetxe honek dagoeneko beste Waitron zerbitzari batean saltzen [du|duelako].",
+    "lokal honek dagoeneko beste Waitron zerbitzari batean saltzen [du|duelako].",
   "go_live.cloud_unfinished": "Waitron Cloudekiko konexioa ez [dago|dagoelako] amaituta.",
   "go_live.cloud_no_owner": "Waitron Cloudeko kontu honek ez [du|duelako] jabe aktiborik.",
   "go_live.cloud_transfer_pending": "negozio honek eskualdatze-eskaintza bat [du|duelako] zain.",
   "go_live.cloud_other_plan":
-    "jatetxe honen Waitron Cloudeko plana oraindik beste negozio batena [da|delako].",
+    "lokal honen Waitron Cloudeko plana oraindik beste negozio batena [da|delako].",
   "go_live.cloud_no_backups":
-    "Waitron Cloudek ezin [ditu|dituelako] gorde jatetxe honen segurtasun-kopiak.",
+    "Waitron Cloudek ezin [ditu|dituelako] gorde lokal honen segurtasun-kopiak.",
   "go_live.free_space": "Egin lekua",
   "go_live.see_space": "Ikusi zerk hartzen duen lekua",
   "go_live.open_venue_settings": "Ireki Lokalaren ezarpenak",
@@ -78,8 +78,8 @@ export const basqueGoLive = {
   "go_live.running_title": "«Zerbitzuan» modura pasatzen",
   "go_live.checking": "Zure ziurtagiria Zerga Agentziarekin egiaztatzen",
   "go_live.checking_done": "Ziurtagiria egiaztatuta",
-  "go_live.saving": "«Zerbitzuan» moduko jatetxea konfiguratzen",
-  "go_live.saving_done": "«Zerbitzuan» moduko jatetxea konfiguratuta",
+  "go_live.saving": "«Zerbitzuan» moduko lokala konfiguratzen",
+  "go_live.saving_done": "«Zerbitzuan» moduko lokala konfiguratuta",
   "go_live.restarting": "Waitron zerbitzaria berrabiarazten",
   "go_live.restarting_done": "Waitron zerbitzaria berrabiarazita",
   "go_live.restart_long": "Berrabiaraztea uste baino gehiago luzatzen ari da.",

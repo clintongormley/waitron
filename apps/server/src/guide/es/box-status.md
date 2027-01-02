@@ -145,7 +145,7 @@ se han podido hacer, la página avisa de que puede no mostrar todos los problema
 ## Configura el horario nocturno de actualización {#automatic-upgrades}
 
 En **Sistema → Estado del servidor → Actualizaciones**, **Actualizaciones automáticas** indica si están activadas y en qué horario. Elige **Cambiar**. Introduce las horas
-de inicio y fin en la hora local del establecimiento, con al menos 60 minutos entre ambas. La
+de inicio y fin en la hora del local, con al menos 60 minutos entre ambas. La
 hora de fin puede ser después de medianoche.
 
 **Permitir la instalación automática** está activado de forma predeterminada. Mientras lo esté, el
@@ -160,8 +160,8 @@ Si hay un servidor de reserva, este instala primero la versión nueva. El princi
 la instala por la noche, cuando el de reserva ya la tiene. Si uno de los dos servidores
 muestra la página de recuperación, la versión reparada no se instala sola. Si el servidor de reserva falla en los pocos
 minutos en que el principal cambia de versión, puede que por la mañana el principal siga esperándolo y no
-venda. A los diez minutos, el servidor principal envía un correo a los encargados y administradores, si el restaurante tiene su propio servidor de correo.
-Si es un restaurante real conectado a Waitron Cloud, Cloud también envía un correo al propietario de la
+venda. A los diez minutos, el servidor principal envía un correo a los encargados y administradores, si el local tiene su propio servidor de correo.
+Si es un local real conectado a Waitron Cloud, Cloud también envía un correo al propietario de la
 cuenta de Cloud cuando han pasado al menos dos horas desde el último contacto con el servidor.
 El servidor principal vuelve a vender por sí solo cuando el de reserva responde que no ha tomado el relevo. Si el de reserva está apagado, la
 página del principal permite a un administrador elegir

@@ -284,7 +284,7 @@ describe("the press", () => {
       cannot("The box cannot use this certificate."),
       undefined,
     ],
-    [refused("another_box"), cannot("This restaurant has another box."), ["Servers", "/servers"]],
+    [refused("another_box"), cannot("This venue has another box."), ["Servers", "/servers"]],
   ])(
     "says above the buttons why a refusal came, and keeps the tick: %o",
     async (error, text, way) => {
@@ -323,7 +323,7 @@ describe("the press", () => {
       await vi.waitFor(() => expect(m.find(".business").textContent).toContain(name));
       await vi.waitFor(() => expect(button(m).loading).toBe(false));
       expect(redLine(m)).toBe(
-        "Going live did not start. The restaurant’s details changed in the meantime.",
+        "Going live did not start. The venue’s details changed in the meantime.",
       );
       expect(tick(m).getAttribute("aria-invalid")).not.toBe("true");
       await userEvent.click(tick(m));
@@ -340,7 +340,7 @@ describe("the press", () => {
   });
 
   it.each([
-    [async () => ({ refusal: refused("another_box") }), "This restaurant has another box."],
+    [async () => ({ refusal: refused("another_box") }), "This venue has another box."],
     [
       async () => Promise.reject({ code: "authorization.not_permitted" }),
       "Only an administrator can go live.",
@@ -373,9 +373,7 @@ describe("while it runs", () => {
     const m = await opened(undefined, async () => saving);
     await userEvent.click(tick(m));
     await userEvent.click(button(m));
-    await vi.waitFor(() =>
-      expect(drawn(m)?.textContent).toContain("Setting up the live restaurant"),
-    );
+    await vi.waitFor(() => expect(drawn(m)?.textContent).toContain("Setting up the live venue"));
     expect(button(m)).toBeNull();
     expect(m.find("h1").textContent).toBe("Going live");
     await vi.waitFor(() => expect(focused(m)).toBe(m.find("h1")));
@@ -534,7 +532,7 @@ describe("stopped when the page opens", () => {
     await vi.waitFor(() => expect(m.el.shadowRoot!.textContent).toContain(GENERAL));
     await userEvent.click(button(m));
     await vi.waitFor(() =>
-      expect(m.el.shadowRoot!.textContent).toContain("This restaurant has another box."),
+      expect(m.el.shadowRoot!.textContent).toContain("This venue has another box."),
     );
   });
 
@@ -801,7 +799,7 @@ describe("stopped when the page opens", () => {
 
   it("says only why, with Cancel and the choice, and sends nothing", async () => {
     const m = await stopped(refused("another_box"));
-    expect(redLine(m)).toBe(cannot("This restaurant has another box."));
+    expect(redLine(m)).toBe(cannot("This venue has another box."));
     expect([...m.find("wt-form-actions").children].map((b) => b.textContent!.trim())).toEqual([
       "Cancel",
       "Servers",

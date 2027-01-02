@@ -144,7 +144,7 @@ it.each([true, false])(
 it("explains both code options before enabling, links the address and turns off locally without a question", async () => {
   const { root, button, writes } = await outside(false, true);
   const input = button.shadowRoot!.querySelector<HTMLInputElement>('[role="switch"]')!;
-  expect(input?.ariaLabel).toBe("Dashboard outside the restaurant");
+  expect(input?.ariaLabel).toBe("Dashboard outside the venue");
   input.click();
   await expect.poll(() => root.querySelector("#outside-confirm")).not.toBeNull();
   const confirm = root.getElementById("outside-confirm")!;

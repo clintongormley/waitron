@@ -108,7 +108,7 @@ async function mount(run: Box["run"], props: Props = {}, page: object = goLivePa
 
 describe("a run that failed", () => {
   const address = refused("details_changed", { field: "address" });
-  const changed = "Going live failed because somebody changed the restaurant’s address.";
+  const changed = "Going live failed because somebody changed the address.";
   const noRoom = refused("space_low", { freeable: null });
   const counted = { refusal: refused("space_low", { freeable: 5e6 }) };
   const ADMIN = "Going live failed because only an administrator can go live.";
@@ -450,7 +450,7 @@ describe("a press whose answer is lost", () => {
   const dropped = (): Promise<GoLiveView> => Promise.reject(LOST);
   const cancelled = failed(refused("cancelled"));
   const another = failed(refused("another_box"));
-  const other = "Going live failed because this restaurant has another box.";
+  const other = "Going live failed because this venue has another box.";
   const validSince = {
     ...failed(agency),
     pressed: { ...pressed, certificateAccepted: true as const },
@@ -482,7 +482,7 @@ describe("a press whose answer is lost", () => {
     ["the run has failed already", goLiveIdle, another, dropped, other],
     ["it has failed, as had an earlier one", cancelled, another, dropped, other],
     ["it has failed, though a Valid came since", goLiveIdle, validSince, dropped, CERTIFICATE],
-    ["the restaurant is live by then", goLiveIdle, goLiveIdle, dropped, "live"],
+    ["the venue is live by then", goLiveIdle, goLiveIdle, dropped, "live"],
   ])("asks the box and says so when %s", async (_what, before, after, press, shown) => {
     const m = await lost(before, after, shown === "live" ? { live: true } : goLivePage, press);
     const drawn = () => (m.progress() ? "steps" : (m.pack()?.opened ?? m.line()));
@@ -535,7 +535,7 @@ describe("a press whose answer is lost", () => {
   });
 });
 
-describe("the restaurant is live", () => {
+describe("the venue is live", () => {
   it("shows a failed clock read after a failed run", async () => {
     const refusal = refused("time_not_synchronised");
     const m = await mount(failed(refusal), {}, { refusal });
@@ -735,7 +735,7 @@ describe("safe mode ends while the page is open", () => {
     expect(m.progress()).toBe(shown);
   });
 
-  it("keeps the live restaurant's time on the page", async () => {
+  it("keeps the live venue's time on the page", async () => {
     const api = goLiveApi({
       getGoLivePage: async () => ({ live: true }),
       getStillToDo: async () => ["pack"],
@@ -755,7 +755,7 @@ describe("safe mode ends while the page is open", () => {
       { safeMode: true },
       { refusal: refused("safe_mode") },
     );
-    const line = "Going live failed because somebody changed the restaurant’s address.";
+    const line = "Going live failed because somebody changed the address.";
     await vi.waitFor(() => expect(m.line()).toBe(line));
     m.box.run = goLiveIdle;
     m.box.page = goLivePage;
@@ -834,7 +834,7 @@ describe("safe mode ends while the page is open", () => {
 it.each([
   [{ ...goLivePage, legalName: pressed.legalName }, "Bar A uses this same tax ID."],
   [{ ...goLivePage, legalName: pressed.legalName, taxId: "11111111H" }, "11111111H"],
-  [{ refusal: refused("another_box") }, "This restaurant has another box."],
+  [{ refusal: refused("another_box") }, "This venue has another box."],
 ] as const)("reopens a refused switch with current details %s", async (page, line) => {
   const clash = refused("letters_taken", { displayName: "Bar A", letters: "" });
   const m = await mount(failed(clash), {}, page);

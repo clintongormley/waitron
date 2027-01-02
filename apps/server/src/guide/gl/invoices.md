@@ -46,7 +46,7 @@ propia a quen faga a inspección. O primeiro contrasinal chégalle por correo el
   Con ese único rol, a persoa só ve **Facturas** e a súa **Configuración da conta**.
 - En **Usuarios**, engade a persoa co seu enderezo de correo e ese rol. Waitron envíalle unha
   invitación por correo. Consulta [Acceso á conta](staff.md#account-access).
-- Pode iniciar sesión no local ou, se están activados [Acceso remoto e Panel fóra do restaurante](servers.md#remote-access), desde fóra.
+- Pode iniciar sesión no local ou, se están activados [Acceso remoto e Panel fóra do local](servers.md#remote-access), desde fóra.
 - Pode escoller **Descarga** enriba da lista para preparar unha copia de cada factura do mes
   e unha folla de cálculo con todas elas. O ficheiro descargarase
   automaticamente cando estea listo.

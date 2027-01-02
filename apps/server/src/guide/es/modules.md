@@ -89,7 +89,7 @@ límite de factura simplificada, y no se registra nada mientras el servidor espe
 su hora.
 
 La reserva muestra cada **Pago a cuenta** con su número de factura, su importe, su método de pago y su fecha y, cuando ya
-no está pendiente, qué pasó con él: se queda en el restaurante, se devolvió desde un cajón o fuera de Waitron, o se usó en
+no está pendiente, qué pasó con él: se lo queda el negocio, se devolvió desde un cajón o fuera de Waitron, o se usó en
 una cuenta, con la parte devuelta desde allí, por ejemplo **8,00 € devueltos en efectivo** o
 **8,00 € devueltos fuera de Waitron**. Si tienes acceso a
 **Facturas**, pulsa el número para ver el documento sobre la lista de su fecha de emisión. Puedes

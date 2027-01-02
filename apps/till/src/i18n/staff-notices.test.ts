@@ -19,12 +19,12 @@ const TICKET_FAILED = {
 } as const;
 
 it.each([
-  ["en-GB", "This restaurant now sells on another box"],
-  ["es-ES", "Este restaurante ya vende en otro servidor"],
-  ["ca-ES", "Aquest restaurant ja ven en un altre servidor"],
-  ["ca-ES-valencia", "Este restaurant ja ven en un altre servidor"],
-  ["gl-ES", "Este restaurante xa vende noutro servidor"],
-])("says in %s that the restaurant sells on another box, with no hint", (locale, main) => {
+  ["en-GB", "This venue now sells on another box"],
+  ["es-ES", "Este local ya vende en otro servidor"],
+  ["ca-ES", "Aquest local ja ven en un altre servidor"],
+  ["ca-ES-valencia", "Este local ja ven en un altre servidor"],
+  ["gl-ES", "Este local xa vende noutro servidor"],
+])("says in %s that the venue sells on another box, with no hint", (locale, main) => {
   setLocale(locale);
   expect(staffNoticeText({ code: "venue.sells_elsewhere", params: {} }, true)).toEqual({
     main,

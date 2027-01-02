@@ -6,7 +6,7 @@ A **Còpies de seguretat**, al tauler, tria on vols desar les còpies i prepara 
 
 Si veus un codi a la pantalla del servidor, escaneja’l amb un telèfon connectat a la mateixa xarxa. Inicia la sessió al telèfon. Escanejar el codi no crea cap paquet ni cap clau mestra nova.
 
-Si ningú no va desar el paquet de recuperació, inicia la sessió com a administrador al tauler del restaurant real. A **Visió general**, a **Pendent de fer**, tria **Genera el paquet de recuperació**. Desa també el paquet anterior si el tens. El necessites per obrir les còpies de seguretat anteriors.
+Si ningú no va desar el paquet de recuperació, inicia la sessió com a administrador al tauler del local real. A **Visió general**, a **Pendent de fer**, tria **Genera el paquet de recuperació**. Desa també el paquet anterior si el tens. El necessites per obrir les còpies de seguretat anteriors.
 
 A **Còpies de seguretat**, obre **Paquet de recuperació** i tria **Imprimeix**. Escriu la clau mestra, torna a triar **Imprimeix el paquet de recuperació** i torna a iniciar la sessió si se’t demana. Tria **Descarrega el PDF** o **Obre per imprimir** i imprimeix el paquet dues vegades. Guarda cada un sota clau en un lloc diferent, fora del servidor: si perds el servidor i un dels paquets, l’altre encara obre les teves còpies.
 
@@ -34,7 +34,7 @@ Quan importes la configuració, la vista prèvia mostra les estacions que queden
 
 Si fas servir el mode de preparació amb una connexió activa a Cloud, només pots exportar la configuració si cada carta publicada coincideix amb l’esborrany. Obre **Revisa i publica** per veure els canvis. Pots publicar-los o modificar l’esborrany perquè coincideixi amb la carta publicada.
 
-Per obrir el restaurant de debò amb la configuració amb què has practicat, segueix [Passa a vendes reals](going-live.md).
+Per obrir el local de debò amb la configuració amb què has practicat, segueix [Passa a vendes reals](going-live.md).
 
 ## Còpies de seguretat programades {#archives}
 
@@ -56,7 +56,7 @@ Si Cloud deixa d’estar disponible i no està desactivat en mode segur, obre la
 
 ## Descarrega una còpia de seguretat {#download}
 
-Un administrador pot descarregar una còpia completa del restaurant en un sol fitxer de fins a 4 GB, encara que les còpies programades estiguin desactivades. Ho pot fer al tauler del servidor principal, també des de fora del local si estan activats [Accés remot i Tauler fora del restaurant](servers.md#remote-access).
+Un administrador pot descarregar una còpia completa del local en un sol fitxer de fins a 4 GB, encara que les còpies programades estiguin desactivades. Ho pot fer al tauler del servidor principal, també des de fora del local si estan activats [Accés remot i Tauler fora del local](servers.md#remote-access).
 
 A **Còpies de seguretat**, tria **Descarrega** i torna a iniciar la sessió si se’t demana. El fitxer es descarregarà automàticament quan estigui a punt. Mentrestant pots fer servir altres pàgines del tauler, però deixa’l obert. Si la descàrrega no comença, un avís te l’ofereix.
 

@@ -92,7 +92,7 @@ la data que tenia quan vas registrar el pagament. Si l’import supera el límit
 simplificada, es rebutja el tiquet. Mentre el servidor espera que es confirme l’hora, no es registra res.
 
 La reserva mostra cada **Pagament a compte** amb el número de factura, l’import, el mètode de pagament i la data i, quan ja no
-està pendent, què se n’ha fet: es queda al restaurant, s’ha retornat des d’un calaix o fora de Waitron, o s’ha fet servir en
+està pendent, què se n’ha fet: se’l queda el negoci, s’ha retornat des d’un calaix o fora de Waitron, o s’ha fet servir en
 un compte, amb la part retornada des d’allí, per exemple **8,00 € retornats en efectiu** o
 **8,00 € retornats fora de Waitron**. Si tens accés a
 **Factures**, obri el número per veure el document sobre la llista del dia d’emissió. Pots obrir-lo

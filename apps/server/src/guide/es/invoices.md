@@ -45,7 +45,7 @@ Un inspector puede tener su propio acceso cuando el correo del servidor está co
   ese rol, el inspector ve **Facturas** y su propia **Configuración de la cuenta**, y nada más.
 - En **Usuarios**, añade al inspector con su correo y ese rol. Waitron le envía una invitación
   por correo; consulta [Acceso a la cuenta](staff.md#account-access).
-- Puede entrar en el local o, con [Acceso remoto y Panel fuera del restaurante](servers.md#remote-access) activados, desde fuera.
+- Puede entrar en el local o, con [Acceso remoto y Panel fuera del local](servers.md#remote-access) activados, desde fuera.
 - Puede elegir **Descargar** encima de la lista para preparar las facturas de un mes, cada una
   como copia, con una hoja de cálculo de ellas. El archivo se descargará automáticamente
   cuando esté listo.

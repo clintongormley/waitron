@@ -63,7 +63,7 @@ export const catalanPay = {
   "bill_pay.change": "Canvi per tornar",
   "bill_pay.charge_on_reader": "Cobra {amount}",
   "bill_pay.chargeable":
-    "L’import màxim per a aquesta targeta és {amount} perquè l’establiment no accepta propines.",
+    "L’import màxim per a aquesta targeta és {amount} perquè aquest local no accepta propines.",
   "bill_pay.charged": "Cobrat amb targeta",
   "bill_pay.charged_clock_unconfirmed":
     "S’ha cobrat la targeta, però el pagament no es registra fins que es confirmi l’hora del servidor.",
@@ -532,7 +532,7 @@ export const valencianPay = {
   "bill_pay.card_pending_items":
     "El pagament amb targeta continua en curs. Es reserven {amount} i els plats que cobrix en un compte separat fins que acabe.",
   "bill_pay.chargeable":
-    "L’import màxim per a esta targeta és {amount} perquè l’establiment no accepta propines.",
+    "L’import màxim per a esta targeta és {amount} perquè este local no accepta propines.",
   "bill_pay.charged_clock_unconfirmed":
     "S’ha cobrat la targeta, però el pagament no es registra fins que es confirme l’hora del servidor.",
   "bill_pay.charged_clock_unusable":

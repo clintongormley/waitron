@@ -1463,7 +1463,7 @@ describe("a till or handheld at the PIN screen", () => {
     expect(getDeviceEquipment).toHaveBeenCalledTimes(1);
   });
 
-  it("says at the PIN screen that the restaurant sells elsewhere, below the disk and clock lines", async () => {
+  it("says at the PIN screen that the venue sells elsewhere, below the disk and clock lines", async () => {
     const elsewhere: StaffNotice = {
       owner: "box-cloud",
       key: "venue.sells_elsewhere",
@@ -1486,7 +1486,7 @@ describe("a till or handheld at the PIN screen", () => {
     expect(lines()).toEqual([
       ["warning", en["staff_notice.storage.space_low"]],
       ["error", en["staff_notice.clock.unconfirmed"].replace("{agreed}", "1")],
-      ["warning", "This restaurant now sells on another box"],
+      ["warning", "This venue now sells on another box"],
     ]);
     getDeviceEquipment.mockResolvedValue(withNotices([]));
     await poll(el);

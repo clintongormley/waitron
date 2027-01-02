@@ -76,7 +76,7 @@ it("links the document's number where its page is given", () => {
 });
 
 it.each<[Partial<BookingPaymentFacts>, string]>([
-  [{ outcome: { kind: "kept", on: "2026-12-14" } }, "Kept by the restaurant"],
+  [{ outcome: { kind: "kept", on: "2026-12-14" } }, "Kept by the business"],
   [
     {
       outcome: {
