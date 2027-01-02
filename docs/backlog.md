@@ -118,7 +118,7 @@ stays in one area.
 **6. After the first venue.** The remaining bundles, which are nice to have. Take
 them only when a lane has nothing better.
 
-**Features the owner ranked on 2026-10-16 that are still open:** A803 bills and tables, and A664 archiving or deleting old data.
+**Features the owner ranked on 2026-10-16 that are still open:** A664 archiving or deleting old data.
 
 **Remote access unblocks the customer-facing features, so it comes first among them (owner,
 2026-10-22).** Online booking (A1013), the table's QR code (A508), online ordering for collection
@@ -365,16 +365,11 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 
 ### Menus and the menu
 
-- **Loose ends left by A322 (#1372, an included menu can show its sections directly).** Folder photos
-  and shortcut placement remain open.
+- **Loose ends left by A322 (#1372, an included menu can show its sections directly).** Shortcut
+  placement remains open.
   [Detail](backlog/menu.md#an-included-menu-can-show-its-sections-directly-a322-1372-left-open)
 
 - **A very long number is cut off in an extras list form.** [Detail](backlog/menu.md#what-1151-left-open-2026-10-03)
-
-- **A1517. Accepted allergen changes before go-live (owner, 2026-11-11): go-live.** The owner accepted
-  the recommendations.
-  The [cleared new-selection plan](https://github.com/clintongormley/waitron/blob/465e5915389b464a5d6f34937b02f777a0305ec0/docs/superpowers/plans/2026-11-12-a1517-2-allergen-choices.md) leaves option-list labels unfiltered because they carry no allergen data.
-  [Proposal](superpowers/specs/2026-11-11-a1517-allergen-proposal.md) · [Detail](backlog/menu.md#a1517-allergen-points-to-revisit-before-go-live)
 
 - **The customer menu, online and printed (owner, 2026-11-24).** Delivery 6 still needs Cloud's live test gateway pairing and messaging preview qualification.
   Production sharing needs the D112-S paired check of automatic certificate renewal and the public gateway and DNS check. [Detail](backlog/menu.md#the-customer-menu-online-and-printed-owner-2026-11-24)
@@ -453,8 +448,6 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   part waits for the bookings branches.
   [Design](superpowers/specs/2027-01-01-a2769-simpler-prep-stations-design.md)
 
-- **Held paper followups** (1 entry, size M). [Detail](backlog/kitchen.md#bundle-held-paper-followups)
-
 - **KDS corrections deferred from #191** — owner, 2026-09-01.
   [Detail](backlog/kitchen.md#kds-corrections-deferred-from-191)
 
@@ -505,13 +498,6 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   shows that holding it opens the window. On hold until the device screens are reviewed (owner, 2026-11-24).
   [Detail](backlog/till.md#a1569-dish-information-and-sold-out-wording-on-the-till)
 
-- **A803. Bills and tables: one portion per order line, one bill switcher, one picker (owner,
-  2026-10-18).** Owner-approved design; A773-1 has landed. Slice 4c, Split a table through the same
-  picker, has landed. Remaining: pre-bills through A446, not scheduled for
-  the foreseeable future (owner, 2026-11-17).
-  [Detail](backlog/till.md#a803-bills-and-tables-one-portion-per-order-line-one-bill-switcher-one-picker)
-
-
 - **A937. Measure the owner's real floor plan once it is drawn (left open by A757 slice 5).** Slice
   5's size check ran on Santet's invented grid, where Terrace's tables show names but no cue; re-run
   it on the owner's floor. [Detail](backlog/till.md#a937-measure-the-owners-real-floor-plan-once-it-is-drawn)
@@ -550,11 +536,8 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
   2026-12-29: "i can't see us adding an integration to them or open table"). Not started.
 
 - **Loose ends left by service Task 11 (#916, cancellations, comps and discounts; B11a–B11g).**
-  Cancelling a waiting dish on a paid bill moved to the counter remains part of unified refunds.
+  Two limits on extras, and a discount the Adjustments report keeps after every dish leaves its bill.
   [Detail](backlog/till.md#task-11-916-cancellations-comps-and-discounts-b11ab11g)
-
-- **Table actions** (Tasks 7 and 9). Decisions on moving bills and grouping dishes.
-  [Detail](backlog/till.md#tables-parties-and-bills--the-tills-table-actions)
 
 - **Later: optional seat/guest item assignment (owner, 2026-09-20).** Include shared items when this
   is designed. Start with the dish’s sheet only. This waits for A2084 and the table-screen work.
@@ -575,10 +558,6 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
 - **Loose ends left by W97 (#1311).**
   - A disabled device's profile approvals come back when a join enables it again (unchecked
     whether that is wanted).
-
-- **The till's home page (Task 9, #729).** — left open by the menus plan. Every menu read from an
-  enrolled device also reads the device and the till's setup.
-  [Detail](backlog/till.md#the-tills-home-page-task-9-729)
 
 ### Printers, the print agent and receipts
 
