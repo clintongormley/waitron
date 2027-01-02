@@ -43,6 +43,7 @@ bookOffline|We could not confirm your booking.|No hemos podido confirmar tu rese
 tableBooked|Your table is booked|Tu mesa está reservada|La teva taula està reservada|A túa mesa está reservada
 requestSent|Request sent|Solicitud enviada|Sol·licitud enviada|Solicitude enviada
 bookWhen|When|Cuándo|Quan|Cando
+bookWhere|Where|Dónde|On|Onde
 bookGuests|Guests|Comensales|Comensals|Comensais
 bookArea|Area|Zona|Zona|Zona
 waitStaff|We have received your request but it has not been confirmed yet. We will get back to you as soon as possible.|Hemos recibido tu solicitud, pero aún no está confirmada. Te responderemos lo antes posible.|Hem rebut la teva sol·licitud, però encara no està confirmada. Et respondrem tan aviat com puguem.|Recibimos a túa solicitude, pero aínda non está confirmada. Responderémosche canto antes.
@@ -56,4 +57,27 @@ booking.too_late|It’s too late to book this time.|Ya es tarde para reservar a 
 booking.not_open|This time is not open for booking.|No se puede reservar a esta hora.|No es pot reservar a aquesta hora.|Non se pode reservar a esta hora.
 bookBadPhone|Invalid phone number.|Número de teléfono no válido.|Número de telèfon no vàlid.|Número de teléfono non válido.
 limit.reached|Too many requests.|Demasiadas solicitudes.|Massa sol·licituds.|Demasiadas solicitudes.
+yourBooking|Your booking|Tu reserva|La teva reserva|A túa reserva
+askCancelBooking|Cancel this booking?|¿Cancelar esta reserva?|Vols cancel·lar aquesta reserva?|Cancelar esta reserva?
+askWithdraw|Withdraw this request?|¿Retirar esta solicitud?|Vols retirar aquesta sol·licitud?|Retirar esta solicitude?
+keepBooking|Keep booking|Mantener reserva|Mantén la reserva|Manter reserva
+keepRequest|Keep request|Mantener solicitud|Mantén la sol·licitud|Manter solicitude
+yesCancelBooking|Yes, cancel booking|Sí, cancelar reserva|Sí, cancel·la la reserva|Si, cancelar reserva
+yesWithdraw|Yes, withdraw request|Sí, retirar solicitud|Sí, retira la sol·licitud|Si, retirar solicitude
+paymentWarning|You may not get your advance payment back.|Es posible que no recuperes el pago a cuenta.|És possible que no recuperis el pagament a compte.|É posible que non recuperes o pagamento a conta.
+bookingCancelled|Booking cancelled|Reserva cancelada|Reserva cancel·lada|Reserva cancelada
+requestWithdrawn|Request withdrawn|Solicitud retirada|Sol·licitud retirada|Solicitude retirada
+newBooking|Make a new booking|Hacer otra reserva|Fes una altra reserva|Facer outra reserva
+bookingEmailNotice|You will receive confirmation by email.|Recibirás la confirmación por correo electrónico.|Rebràs la confirmació per correu electrònic.|Recibirás a confirmación por correo electrónico.
+bookingOffline|We can’t open your booking right now.|Ahora mismo no podemos abrir tu reserva.|Ara mateix no podem obrir la teva reserva.|Agora mesmo non podemos abrir a túa reserva.
+booking.payment_in_progress|A card payment is in progress.|Hay un pago con tarjeta en curso.|Hi ha un pagament amb targeta en curs.|Hai un pagamento con tarxeta en curso.
+booking.not_cancellable|This booking can no longer be cancelled online.|Ya no se puede cancelar esta reserva en línea.|Ja no es pot cancel·lar aquesta reserva en línia.|Xa non se pode cancelar esta reserva en liña.
+bookingChanged|Your booking has changed|Tu reserva ha cambiado|La teva reserva ha canviat|A túa reserva cambiou
+booking.asks_staff|Staff would have to confirm this change. Your booking has not changed.|El personal tendría que confirmar este cambio. Tu reserva sigue igual.|El personal hauria de confirmar aquest canvi. La teva reserva continua igual.|O persoal tería que confirmar este cambio. A túa reserva segue igual.
+currentBooking|Now:|Ahora:|Ara:|Agora:
+oldBooking|Old:|Antes:|Abans:|Antes:
+newTime|New:|Nueva:|Nova:|Nova:
+bookStands|Yours until you save the change.|La mesa sigue siendo tuya hasta que guardes el cambio.|La taula continua sent teva fins que desis el canvi.|A mesa segue a ser túa ata que gardes o cambio.
+saveBookingChange|Save change|Guardar cambio|Desa el canvi|Gardar cambio
+backBooking|Back to your booking|Volver a tu reserva|Torna a la reserva|Volver á túa reserva
 `;

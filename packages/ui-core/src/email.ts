@@ -492,7 +492,7 @@ export function bookingSummary(
     : holdMinutes === 1
       ? words.one
       : fillTemplate(words.hold, { minutes: count.format(holdMinutes) });
-  return { when, deadline, hold };
+  return { when, deadline, hold, declined: words.booking_declined, missed: words.booking_missed };
 }
 
 export function bookingEmail(defaults: WaitronDefaults, input: BookingEmail) {

@@ -2,10 +2,7 @@ import { readVenueClock } from "@waitron/db";
 import type { BookingGuests } from "@waitron/module";
 import { resolveEnabledContentText, businessDayAt } from "@waitron/shared";
 import { rangeDates } from "@waitron/venue-service";
-import { resolveBookingPaint } from "./paint.js";
-import { listProfiles } from "./profiles.js";
-import { zoneLimits } from "./size-check.js";
-import { zoneCapacities } from "./most-guests.js";
+import { onlineAreaSizes } from "./online-areas.js";
 import { openDates } from "./opens.js";
 import { nextForTwo, offerDay, offerDays } from "./read-offer.js";
 import { pausedDay } from "./pause.js";
@@ -51,33 +48,13 @@ export const bookingGuests: BookingGuests = async (tx, room, now, ask, content) 
         : null,
     });
   }
-  const paint = await resolveBookingPaint(tx, departmentId, rangeDates(today, dates.furthest));
-  const used = new Set(
-    [...paint.values()].flatMap((blocks) => blocks.map((block) => block.profileId)),
-  );
-  const profiles = (await listProfiles(tx, departmentId)).filter((p) => used.has(p.id));
-  const capacities = await zoneCapacities(tx, departmentId);
-  let largestParty = 0;
+  const size = await onlineAreaSizes(tx, departmentId, today, dates.furthest);
   const { zones } = await room.day(tx, { departmentId, businessDay: today });
+  let largestParty = 0;
   const allowed = zones.filter(({ id }) => {
-    for (let party = capacities.get(id) ?? 0; party > 0; party--) {
-      if (
-        profiles.some((profile) => {
-          const { arrivals } = profile;
-          if (
-            arrivals.kind === "any" &&
-            arrivals.guestsPerTime !== null &&
-            party > arrivals.guestsPerTime
-          )
-            return false;
-          return zoneLimits(profile, party)?.has(id) ?? true;
-        })
-      ) {
-        largestParty = Math.max(largestParty, party);
-        return true;
-      }
-    }
-    return false;
+    const party = size(id);
+    largestParty = Math.max(largestParty, party);
+    return party > 0;
   });
   const open = (await pausedDay(tx, departmentId, today)) ? "paused" : "on";
   return {

@@ -1,4 +1,4 @@
-import { BookingDetails } from "./booking-details.js";
+import { BookingDetails, bookingChoice, bookingRefusal } from "./booking-details.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
@@ -24,7 +24,18 @@ import { callRestaurant } from "../call-restaurant.js";
 import { bookingDays } from "./booking-month.js";
 import { bookingApi, type Time, type Place } from "./booking-api.js";
 
-export function bookingPage(main: HTMLElement, front: MenuFront, address: string) {
+type Change = {
+  key: string;
+  b: import("./booking-own.js").Own;
+  back: () => void;
+  save: (body: {
+    date: string;
+    time: string;
+    party: number;
+    zone?: string;
+  }) => Promise<string | void>;
+};
+export function bookingPage(main: HTMLElement, front: MenuFront, address: string, own?: Change) {
   const { defaultLanguage } = front;
   let { text: t, language } = guestMenuWords(front.language, defaultLanguage);
   const doc = main.ownerDocument;
@@ -35,7 +46,9 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
   function chooser() {
     if (front.languages.length < 2) return nothing;
     const menu = menuLanguages(doc, { ...front, language }, defaultLanguage, (l) =>
-      customerBookingPath(defaultLanguage, l, address),
+      own
+        ? "?lang=" + encodeURIComponent(l) + "#change"
+        : customerBookingPath(defaultLanguage, l, address),
     );
     menu.addEventListener("click", (event) => {
       const link = (event.target as Element).closest("a");
@@ -49,12 +62,12 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
     return menu;
   }
   let languages = chooser();
-  const api = bookingApi(address, front.language);
+  const api = bookingApi(address, front.language, own?.key);
   const date = (day: string) => formatBusinessDate(day, language);
   let place: Place,
-    party = 2,
-    day = "",
-    zone = "",
+    party = own?.b.party ?? 2,
+    day = own?.b.businessDay ?? "",
+    zone = own?.b.zone?.id ?? "",
     month: string | undefined,
     selected: Time | undefined;
   let days: string[] = [],
@@ -81,9 +94,10 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
     showDetails(false);
     void load();
   }
-  window.addEventListener("popstate", () => {
-    if (main.isConnected) change();
-  });
+  if (!own)
+    window.addEventListener("popstate", () => {
+      if (main.isConnected) change();
+    });
   function enterDetails() {
     if (!history.state?.bookingDetails) history.pushState({ bookingDetails: true }, "");
     details.draft(selected!, party, zone);
@@ -93,6 +107,28 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
     editing = value;
     draw();
     main.querySelector("h2")?.focus();
+  }
+  let saving = false;
+  let refusal = "";
+  async function save() {
+    if (!own || !selected || saving) return;
+    saving = true;
+    refusal = "";
+    draw();
+    const code = await own.save({
+      date: selected.date,
+      time: selected.time,
+      party,
+      ...(zone ? { zone } : {}),
+    });
+    saving = false;
+    if (!code) return;
+    refusal = code;
+    if (code === "booking.full") {
+      refusal = t.nowFull!.replace("{time}", selected.time);
+      selected = undefined;
+      await load();
+    } else draw();
   }
   let revision = 0;
   let running: Promise<void> | undefined;
@@ -138,10 +174,12 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
       if (refreshDays && !turn) {
         const current = await api.place();
         if (version !== revision) return;
-        const saved = place || current.state === "off" ? undefined : details.restore(current);
-        party = place
-          ? Math.min(party, current.largestParty + 1)
-          : Math.min(2, current.largestParty);
+        const saved =
+          own || place || current.state === "off" ? undefined : details.restore(current);
+        party =
+          place || own
+            ? Math.min(party, current.largestParty + 1)
+            : Math.min(2, current.largestParty);
         place = current;
         if (day < place.today || day > place.furthest) day = "";
         if (saved && (!details.canChange || bookable(saved.slot.businessDay))) {
@@ -263,6 +301,7 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
   }
   const matching = () => times.filter((time) => !zone || time.zoneIds.includes(zone));
   function pick(d: string, z: string) {
+    refusal = "";
     const areaOnly = day === d && !busy && !failed;
     day = d;
     zone = z;
@@ -305,23 +344,30 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
               <div class="book-loading">
                 <wt-placeholder style="height: var(--wt-space-5); width: 40%"></wt-placeholder>
                 <div class="book-times">
-                  ${Array.from({ length: wide.matches ? 6 : 4 }, () => html`<wt-placeholder style="height: calc(var(--wt-tap-min) + var(--wt-space-3))"></wt-placeholder>`)}
+                  ${Array.from({ length: !own && wide.matches ? 6 : 4 }, () => html`<wt-placeholder style="height: calc(var(--wt-tap-min) + var(--wt-space-3))"></wt-placeholder>`)}
                 </div>
                 ${pending === "waiting" ? firstReadNotice(pending, readStateCopy(language)) : nothing}
               </div>`
           : nothing;
   }
-  function choices() {
-    const call = place.venue.phone
-      ? html`<footer>
-          <wt-foot-button-bar
-            >${callRestaurant(place.venue.phone, t.callRestaurant!)}</wt-foot-button-bar
-          >
-        </footer>`
+  const back = () =>
+    own
+      ? html`<wt-button variant="secondary" ?disabled=${saving} @click=${own.back}
+          >${t.backBooking}</wt-button
+        >`
       : nothing;
+  function choices() {
+    const call =
+      place.venue.phone || own
+        ? html`<footer>
+            <wt-foot-button-bar
+              >${callRestaurant(place.venue.phone, t.callRestaurant!)}${back()}</wt-foot-button-bar
+            >
+          </footer>`
+        : nothing;
     if (place.state === "off") return html`${t.bookOff}${call}`;
     const chosenMonth = day.slice(0, 7);
-    const calendar = month ?? (wide.matches ? chosenMonth : undefined);
+    const calendar = month ?? (!own && wide.matches ? chosenMonth : undefined);
     const overLimit = party > place.largestParty;
     const guests = (overLimit ? t.guestOrMore : party === 1 ? t.guestOne : t.guestCount)!.replace(
       "{n}",
@@ -337,6 +383,38 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
       .replace("{date}", date(day))
       .replace(/\.\.$/, ".")
       .replace("{area}", area?.name ?? "");
+    const staff = own && (selected?.asks || refusal === "booking.asks_staff");
+    const same =
+      own &&
+      selected &&
+      selected.date === own.b.date &&
+      selected.time === own.b.time &&
+      party === own.b.party &&
+      zone === (own.b.zone?.id ?? "");
+    const currentGuests = own
+      ? html`${own.b.party === 1 ? t.guestOne : t.guestCount!.replace("{n}", String(own.b.party))}${own.b.zone ? " · " + own.b.zone.name : ""}`
+      : nothing;
+    const choice =
+      selected && !same
+        ? html`<div slot="message" class=${own ? "book-choice pair" : "book-choice"}>
+            ${
+              own
+                ? html`<div class="was">
+                      <span>${t.oldBooking}</span
+                      ><span>${date(own.b.date)} ${own.b.time} · ${currentGuests}</span>
+                    </div>
+                    <span>${t.newTime}</span>`
+                : nothing
+            }
+            ${bookingChoice(date(selected.date) + " " + selected.time, guests, area?.name)}
+          </div>`
+        : nothing;
+    const reason =
+      staff && !same
+        ? t["booking.asks_staff"]
+        : refusal
+          ? bookingRefusal(refusal, t, unavailable)
+          : "";
     const options = matching();
     function alternative(label: string, items: Time[], id: string) {
       return html`<wt-menu-row
@@ -361,14 +439,32 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
     const periods = new Map<string, Time[]>();
     for (const i of options) periods.set(i.period, [...(periods.get(i.period) ?? []), i]);
     const end = (i: Time) => (i.until ? t.tableUntil!.replace("{time}", i.until) : t[i.part]);
-    return html`<div>${place.message}</div>
+    return html`${
+        own
+          ? html`<div class="book-summary">
+              <strong>${t.currentBooking} ${date(own.b.date)} ${own.b.time}</strong><br />
+              <span style="color:var(--wt-color-text-muted)"
+                >${currentGuests}. ${t.bookStands}</span
+              >
+            </div>`
+          : nothing
+      }
+      ${
+        own
+          ? html`<style>
+              ${formMessageStyles.cssText}
+            </style>`
+          : nothing
+      }
+      <div>${place.message}</div>
       <div class="book-columns">
-        <section>
+        <section ?inert=${saving}>
           <h3 id="party-count">${t.partyCount}</h3>
           <div class="party-count" role="group" aria-labelledby="party-count">
             ${guestTiles(
               party,
               (n) => {
+                refusal = "";
                 party = n;
                 void load();
               },
@@ -403,7 +499,7 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
                 if (opening) focusMonth();
               },
               choose: (d) => {
-                const returning = month && !wide.matches;
+                const returning = month && (own || !wide.matches);
                 month = undefined;
                 pick(d, zone);
                 if (returning)
@@ -427,7 +523,7 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
             areas.length > 1
               ? html`<h3 id="book-areas">${t.whereBook}</h3>
                   <div class="book-areas" role="group" aria-labelledby="book-areas">
-                    ${[{ id: "", name: t.anywhere }, ...areas].map((a) => html`<wt-choice-tile centered check-position="hidden" label=${a.name} ?selected=${zone === a.id} @click=${() => pick(day, a.id)}></wt-choice-tile>`)}
+                    ${[{ id: "", name: t.anywhere }, ...areas].map((a) => html`<wt-choice-tile ?inert=${saving} centered check-position="hidden" label=${a.name} ?selected=${zone === a.id} @click=${() => pick(day, a.id)}></wt-choice-tile>`)}
                   </div>`
               : nothing
           }
@@ -448,6 +544,7 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
                             ${nearby.map((items) => alternative(date(items[0]!.businessDay) + " · " + area!.name, items, zone))}${call}`
                         : nothing
                     }
+                    ${!selected && refusal ? formMessage(refusal) : nothing}
                     ${Array.from(
                       periods,
                       ([name, items], index) =>
@@ -457,12 +554,14 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
                               (i) =>
                                 html`<wt-choice-tile
                                   check-position="hidden"
+                                  ?inert=${saving}
                                   ?centered=${!i.sitting}
                                   label=${i.time}
                                   hint=${i.sitting ? end(i) : ""}
                                   class=${i.sitting ? "sitting" : ""}
                                   ?selected=${selected === i}
                                   @click=${() => {
+                                    refusal = "";
                                     selected = i;
                                     draw();
                                   }}
@@ -476,14 +575,22 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
                       selected
                         ? html`${!selected.sitting && selected.until ? html`<p>${t.yoursUntil!.replace("{time}", selected.until)}</p>` : nothing}
                             <footer>
-                              <wt-foot-button-bar
-                                ><span slot="message">
-                                  ${date(selected.date)} ${selected.time} ·
-                                  ${guests}${area ? " · " + area.name : ""}</span
-                                ><wt-button variant="primary" @click=${enterDetails}
-                                  >${t.continue}</wt-button
-                                >
-                              </wt-foot-button-bar>
+                              <wt-foot-button-bar>
+                                ${choice} ${reason ? formMessage(reason, "message") : nothing}
+                                ${
+                                  same
+                                    ? nothing
+                                    : staff
+                                      ? callRestaurant(place.venue.phone, t.callRestaurant!)
+                                      : html`<wt-button
+                                          variant="primary"
+                                          ?loading=${saving}
+                                          @click=${() => (own ? void save() : enterDetails())}
+                                          >${own ? t.saveBookingChange : t.continue}</wt-button
+                                        >`
+                                }
+                                ${back()}</wt-foot-button-bar
+                              >
                             </footer>`
                         : nothing
                     }
@@ -493,10 +600,11 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
       </div>`;
   }
   function draw() {
+    if (languages instanceof HTMLElement) languages.inert = saving;
     render(
       html`<article
         lang=${language}
-        class="menu-front booking"
+        class=${own ? "menu-front booking booking-change" : "menu-front booking"}
         data-wt-theme-root
         data-theme=${appearance?.scheme ?? "light"}
         style=${styleMap(appearance?.tokens ?? {})}
@@ -505,7 +613,7 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
           <h1>${front.name}</h1>
           ${languages}
         </header>
-        ${editing ? nothing : html`<h2 tabindex="-1">${t.bookTable}</h2>`}
+        ${editing ? nothing : html`<h2 tabindex="-1">${own ? t.changeBooking : t.bookTable}</h2>`}
         ${
           editing && selected
             ? details.form(
@@ -528,6 +636,7 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
               ? choices()
               : notice()
         }
+        ${own && (!place || (!turning && (busy || failed)) || (place.state !== "off" && !tooMany && matching().length && (month || !selected))) ? html`<footer><wt-foot-button-bar>${back()}</wt-foot-button-bar></footer>` : nothing}
       </article>`,
       main,
     );

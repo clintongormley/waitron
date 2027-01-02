@@ -13,6 +13,7 @@ import {
 } from "@waitron/bookings";
 import {
   bookingSlot,
+  offerArea,
   paintDay,
   seedBooking,
   sittings,
@@ -82,6 +83,7 @@ beforeEach(async () => {
     .insert(departments)
     .values({ id: departmentId, name: "Dining", tradingName: "Dining", isDefault: true });
   zoneId = (await seedZone(suite.db, { name: "Terrace" }))!.id;
+  await scoped((tx) => offerArea(tx, departmentId, zoneId, "2027-01-12"));
   await scoped((tx) => writeDepartmentReceipt(tx, departmentId, { phone: "+34 910 000 000" }));
 });
 afterEach(() => void vi.useRealTimers());

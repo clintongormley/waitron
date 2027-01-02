@@ -299,6 +299,7 @@ body {
 .booking header .menu-languages {
   flex-shrink: 0;
 }
+.booking.booking-change,
 .booking:not(:has(.book-columns)) {
   padding-inline: max(var(--wt-space-4), (100% - 440px)/2);
 }
@@ -329,6 +330,11 @@ body {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
 }
 .booking .book-summary {
+  background: var(--wt-color-surface);
+  border: 1px solid var(--wt-color-border);
+  border-radius: var(--wt-radius-md);
+  padding: var(--wt-space-3);
+
   flex-wrap: wrap;
   gap: var(--wt-space-2);
 }
@@ -491,23 +497,35 @@ body {
   justify-content: flex-end;
   text-align: center;
 }
+.booking-change .book-summary {
+  margin-bottom: var(--wt-space-3);
+}
+.booking-change .month-open {
+  display: none;
+}
 @media (min-width: 840px) {
+  .booking-change wt-foot-button-bar {
+    width: 100%;
+  }
+  .booking-change wt-foot-button-bar::part(footer) {
+    padding-inline: 0;
+  }
   .booking .party-limit {
     display: block;
     margin-top: var(--wt-space-6);
   }
-  .booking .book-columns wt-foot-button-bar::part(footer) {
+  .booking:not(.booking-change) .book-columns wt-foot-button-bar::part(footer) {
     display: flex;
     align-items: center;
     padding-inline: 0;
     border: 0;
   }
-  .book-columns {
+  .booking:not(.booking-change) .book-columns {
     display: grid;
     grid-template-columns: 2fr 3fr;
     gap: clamp(var(--wt-space-5), 4vw, var(--wt-space-5) + var(--wt-space-6));
   }
-  .booking .book-columns .book-times {
+  .booking:not(.booking-change) .book-columns .book-times {
     grid-template-columns: repeat(
       auto-fill,
       minmax(max(var(--book-time-min), (100% - 5 * var(--wt-space-2)) / 6), 1fr)
@@ -551,5 +569,49 @@ body {
   .booking .booking-calendar {
     gap: 0;
     margin-inline: calc(-1 * var(--wt-space-3));
+  }
+}
+.book-choice {
+  display: grid;
+  gap: calc(var(--wt-space-1) / 2);
+  text-align: start;
+  font-size: var(--wt-text-control-font-size);
+  line-height: 1.35;
+}
+.book-choice strong {
+  font-size: var(--wt-font-size-xl);
+  font-weight: var(--wt-font-weight-bold);
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.book-summary > .book-choice {
+  flex: 1 0 min-content;
+}
+[slot="message"].book-choice {
+  margin-block-end: var(--wt-space-1);
+}
+/* With the bar's 8 px between rows: 16 px above a red line (DESIGN.md, Refusal line), 12 px above a button. */
+[slot="message"].book-choice:has(+ .form-message) {
+  margin-block-end: var(--wt-space-2);
+}
+.book-choice.pair {
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--wt-space-3);
+  align-items: baseline;
+}
+.book-choice.pair > :last-child {
+  grid-column: 2;
+}
+.book-choice .was {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  color: var(--wt-color-text-muted);
+  font-size: var(--wt-font-size-md);
+  margin-block-end: var(--wt-space-1);
+}
+@media (min-width: 840px) {
+  .booking:not(.booking-change) .book-columns [slot="message"].book-choice {
+    margin: 0 var(--wt-space-2) 0 0;
   }
 }

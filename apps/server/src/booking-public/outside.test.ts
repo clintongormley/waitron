@@ -28,8 +28,8 @@ let r: Restaurant;
 beforeAll(async () => {
   r = await bookingRestaurant(suite.db, { inside: [4, 4], terrace: [4] });
   await r.save({ address: "room" });
-  await r.paint(today);
-  await r.paint(tomorrow);
+  await r.paint(today, inside());
+  await r.paint(tomorrow, inside());
 });
 beforeEach(async () => {
   await suite.db.delete(bookingTables);
@@ -240,6 +240,29 @@ it.each(rows)("books by the profile's rule: $rule", async (row) => {
   expect(await send(BOOK, body)).toMatchObject({
     status: 201,
     answer: { booking: { status: "booked" } },
+  });
+});
+
+it("keeps cancellation but refuses a move when the booked area leaves online booking", async () => {
+  await r.paint(friday, { name: "Both areas" });
+  const send = await guest();
+  const made = await send(BOOK, asked({ zone: r.terrace }));
+  expect(made.status).toBe(201);
+  const { key } = made.answer as { key: string };
+  await r.paint(friday, { name: "Inside only", ...inside() });
+  const link = "/_book/api/booking";
+  expect.soft(await send(link, undefined, key)).toMatchObject({
+    status: 200,
+    answer: { changeUntil: null, canCancel: true, zone: { id: r.terrace } },
+  });
+  const move = { party: 2, date: friday, time: "21:30", zone: null };
+  expect(await send(link + "/change", move, key)).toMatchObject({
+    status: 409,
+    answer: { error: { code: "booking.not_changeable" } },
+  });
+  expect(await send(link + "/cancel", {}, key)).toMatchObject({
+    status: 200,
+    answer: { status: "cancelled", zone: { id: r.terrace }, time: "21:00" },
   });
 });
 

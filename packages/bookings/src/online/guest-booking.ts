@@ -80,7 +80,7 @@ export const BOOKINGS_GUEST_SAVES: BookingGuestSaves = {
   async read(tx, id, now, core) {
     const booking = await readListedBooking(tx, id, core);
     const { departmentId, businessDay, bookingDate } = booking;
-    const rules = await guestRules(tx, departmentId);
+    const rules = await guestRules(tx, booking, now);
     if (!rules) return null;
     const [department] = await tx
       .select({ name: departments.name })
@@ -173,7 +173,7 @@ export const BOOKINGS_GUEST_SAVES: BookingGuestSaves = {
     const booking = await getBooking(tx, id);
     if (!booking) throw new AppError("booking.not_found", { bookingId: id });
     const { departmentId } = booking;
-    const rules = await guestRules(tx, departmentId);
+    const rules = await guestRules(tx, booking, now);
     if (rules?.lastChangeMinutes == null) return "not_changeable";
     if (
       booking.status === "booked" &&
