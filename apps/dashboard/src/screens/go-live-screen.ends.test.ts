@@ -108,7 +108,7 @@ async function mount(run: Box["run"], props: Props = {}, page: object = goLivePa
 
 describe("a run that failed", () => {
   const address = refused("details_changed", { field: "address" });
-  const changed = "Going live failed because somebody changed the venue’s address.";
+  const changed = "Going live failed because somebody changed the address.";
   const noRoom = refused("space_low", { freeable: null });
   const counted = { refusal: refused("space_low", { freeable: 5e6 }) };
   const ADMIN = "Going live failed because only an administrator can go live.";
@@ -755,7 +755,7 @@ describe("safe mode ends while the page is open", () => {
       { safeMode: true },
       { refusal: refused("safe_mode") },
     );
-    const line = "Going live failed because somebody changed the venue’s address.";
+    const line = "Going live failed because somebody changed the address.";
     await vi.waitFor(() => expect(m.line()).toBe(line));
     m.box.run = goLiveIdle;
     m.box.page = goLivePage;

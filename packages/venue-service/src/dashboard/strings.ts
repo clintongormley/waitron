@@ -1206,9 +1206,9 @@ const es: Record<keyof typeof en, string> = {
   "special.zone_gone": "Esta zona ya no existe.",
   "special.season_error": "No se ha podido cargar el horario de la temporada.",
   "special.phone_explain":
-    "Las horas marcadas con ↳ vienen de la temporada. Si las cambias, solo cambia esta fecha. Cerrar todo el establecimiento cierra todos los departamentos.",
+    "Las horas marcadas con ↳ vienen de la temporada. Si las cambias, solo cambia esta fecha. Cerrar todo el local cierra todos los departamentos.",
   "special.explain":
-    "Las horas atenuadas vienen de la temporada. Pinta encima para cambiar solo esta fecha. Cerrar todo el establecimiento cierra todos los departamentos.",
+    "Las horas atenuadas vienen de la temporada. Pinta encima para cambiar solo esta fecha. Cerrar todo el local cierra todos los departamentos.",
   "special.zone_explain":
     "Esta zona sigue el horario de su departamento y sus propios cierres habituales. Añade Abierto o Cerrado para cambiar una parte del día.",
   "season.seasons": "Temporadas",
@@ -1709,9 +1709,9 @@ const es: Record<keyof typeof en, string> = {
   "nav.calendar": "Calendario",
   "hours.title": "Horario de estaciones",
   "hours.show_inactive": "Mostrar inactivos",
-  "hours.clock_note": "Las horas son las del establecimiento ({timeZone}).",
+  "hours.clock_note": "Las horas son las del local ({timeZone}).",
   "hours.clock_unreadable":
-    "No se puede leer la zona horaria o el cambio de día del establecimiento, así que los horarios de apertura no se aplican.",
+    "No se puede leer la zona horaria o el cambio de día del local, así que los horarios de apertura no se aplican.",
   "hours.today": "Hoy",
   "year.today_is": "Hoy es {date}",
   "year.this_month": "Este mes",
@@ -1783,8 +1783,8 @@ const es: Record<keyof typeof en, string> = {
   "hours.date": "Fecha",
   "hours.name": "Nombre",
   "hours.colour": "Color",
-  "hours.close_whole_venue": "Cerrar todo el establecimiento",
-  "hours.close_venue_date": "Cerrar todo el establecimiento el {date}",
+  "hours.close_whole_venue": "Cerrar todo el local",
+  "hours.close_venue_date": "Cerrar todo el local el {date}",
   "hours.date_required": "Indica una fecha.",
   "hours.name_required": "Indica un nombre.",
   "hours.colour_required": "Elige un color.",
@@ -3831,7 +3831,7 @@ const gl = {
   "inherit.value": "Herdar: {value}",
   "hours.title": "Horario das estacións",
   "hours.show_inactive": "Amosa as inactivas",
-  "hours.clock_note": "As horas corresponden á hora local do establecemento ({timeZone}).",
+  "hours.clock_note": "As horas corresponden á hora do local ({timeZone}).",
   "hours.clock_unreadable":
     "Non se pode consultar o fuso horario do local ou o inicio da xornada comercial, polo que non se aplica o horario de apertura.",
   "hours.day_column": "Día",

@@ -41,7 +41,7 @@ Nun servidor substituído só ves Reloxo, Espazo no disco e Rede, sen lapelas. P
 
 ## Consulta o rexistro de actividade do servidor {#diagnostics}
 
-Abre **Sistema → Diagnóstico**. Ao principio ves as advertencias e os erros na hora local do establecemento.
+Abre **Sistema → Diagnóstico**. Ao principio ves as advertencias e os erros na hora do local.
 A data antes da hora permite distinguir as entradas de días anteriores. Busca por evento, detalle ou
 identificador da solicitude. Podes omitir os acentos ou escribir parte do identificador.
 Para reproducir un problema, escolle **Activa o rexistro detallado**. Xusto despois de reproducilo,

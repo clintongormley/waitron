@@ -11297,7 +11297,7 @@ export const es: Record<StringKey, string> = {
   "box_status.upgrade_settings.end": "Hora de fin",
   "box_status.upgrade_settings.automatic": "Permitir la instalación automática",
   "box_status.upgrade_settings.hours_help":
-    "Usa la hora local del establecimiento en formato HH:MM. El servidor omite la instalación de actualizaciones ofrecidas si dejas ambas horas en blanco.",
+    "Usa la hora del local en formato HH:MM. El servidor omite la instalación de actualizaciones ofrecidas si dejas ambas horas en blanco.",
   "box_status.upgrade_settings.short_window":
     "Las horas deben estar separadas al menos 60 minutos.",
   "box_status.upgrade_settings.read_failed":

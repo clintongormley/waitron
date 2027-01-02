@@ -56,8 +56,8 @@ pay.payment.not_offered|Phone payment is unavailable.|El pago por móvil no est�
 pay.payment.in_progress|Another payment is in progress.|Hay otro pago en curso.|Hi ha un altre pagament en curs.|Hai outro pagamento en curso.
 pay.payment.dishes_taken|You can no longer pay for a dish you chose.|Ya no puedes pagar un plato que has elegido.|Ja no pots pagar un plat que has triat.|Xa non podes pagar un prato que escolliches.
 pay.payment.amount_changed|The amount due has changed.|El importe pendiente ha cambiado.|L’import pendent ha canviat.|O importe pendente cambiou.
-pay.clock.unconfirmed|The venue’s clock hasn’t been confirmed.|No se ha confirmado la hora del reloj del local.|No s’ha confirmat l’hora del rellotge del local.|Non se confirmou a hora do reloxo do local.
-pay.clock.unusable|The venue’s clock is wrong.|El reloj del local marca una hora incorrecta.|El rellotge del local marca una hora incorrecta.|O reloxo do local marca unha hora incorrecta.
+pay.clock.unconfirmed|Our clock hasn’t been confirmed.|No se ha confirmado la hora de nuestro reloj.|No s’ha confirmat l’hora del nostre rellotge.|Non se confirmou a hora do noso reloxo.
+pay.clock.unusable|Our clock is wrong.|Nuestro reloj marca una hora incorrecta.|El nostre rellotge marca una hora incorrecta.|O noso reloxo marca unha hora incorrecta.
 pay.adjustment.no_longer_applies|A discount on this bill no longer applies.|Un descuento de esta cuenta ya no se aplica.|Un descompte d’aquest compte ja no s’aplica.|Un desconto desta conta xa non se aplica.
 pay.advance.correction_open|A payment on this bill is being corrected.|Se está corrigiendo un pago de esta cuenta.|S’està corregint un pagament d’aquest compte.|Estase corrixindo un pagamento desta conta.
 pay.sale.total_exceeds_simplified_limit|This bill exceeds the limit for a simplified invoice.|Esta cuenta supera el límite para una factura simplificada.|Aquest compte supera el límit per a una factura simplificada.|Esta conta supera o límite para unha factura simplificada.
@@ -151,11 +151,11 @@ notOrdered|Nothing is ordered until you pay.|No hay ningún pedido hasta que pag
 cancelQuestion|Cancel this order?|¿Cancelar este pedido?|Vols cancel·lar aquesta comanda?|Cancelar este pedido?
 cancelFailed|The order could not be cancelled.|No se ha podido cancelar el pedido.|No s’ha pogut cancel·lar la comanda.|Non se puido cancelar o pedido.
 cannotCancel|This order can no longer be cancelled.|Ya no se puede cancelar este pedido.|Ja no es pot cancel·lar aquesta comanda.|Xa non se pode cancelar este pedido.
-restaurantReturned|{price} returned by the business|El negocio te ha devuelto {price}|El negoci t’ha retornat {price}|O negocio devolveuche {price}
+restaurantReturned|We returned {price}|Te hemos devuelto {price}|T’hem retornat {price}|Devolvémosche {price}
 cardReturn|{price} refunded to your card|Se han devuelto {price} a tu tarjeta|S’han retornat {price} a la teva targeta|Devolvéronse {price} á túa tarxeta
 callRestaurant|Call {phone}|Llamar al {phone}|Truca al {phone}|Chamar ao {phone}
-restaurantReturnRest|The business will return the rest of your money.|El negocio te devolverá el resto del dinero.|El negoci et tornarà la resta dels diners.|O negocio devolverache o resto dos cartos.
-restaurantReturn|The business will return your money.|El negocio te devolverá el dinero.|El negoci et tornarà els diners.|O negocio devolverache os cartos.
+restaurantReturnRest|We will return the rest of your money.|Te devolveremos el resto del dinero.|Et tornarem la resta dels diners.|Devolverémosche o resto dos cartos.
+restaurantReturn|We will return your money.|Te devolveremos el dinero.|Et tornarem els diners.|Devolverémosche os cartos.
 orderCancelled|Order cancelled|Pedido cancelado|Comanda cancel·lada|Pedido cancelado
 statusUnavailable|Order status unavailable|Estado del pedido no disponible|Estat de la comanda no disponible|Estado do pedido non dispoñible
 paymentUnconfirmed|Payment unconfirmed|Pago sin confirmar|Pagament sense confirmar|Pagamento sen confirmar
@@ -241,7 +241,7 @@ sendOrder|Send order|Enviar pedido|Envia la comanda|Enviar pedido
 unsentTitle|Order not sent|Pedido no enviado|Comanda no enviada|Pedido non enviado
 unavailableOne|No longer available|Ya no está disponible|Ja no està disponible|Xa non está dispoñible
 unavailableMany|No longer available|Ya no están disponibles|Ja no estan disponibles|Xa non están dispoñibles
-restaurantWillReturn|The business will return {price}.|El negocio te devolverá {price}.|El negoci et tornarà {price}.|O negocio devolverache {price}.
+restaurantWillReturn|We will return {price}.|Te devolveremos {price}.|Et tornarem {price}.|Devolverémosche {price}.
 sentKitchen|Sent to the kitchen|Enviado a cocina|Enviat a la cuina|Enviado á cociña
 sendKitchen|Send to the kitchen|Enviar a cocina|Envia a la cuina|Enviar á cociña
 checkOrder|Check order|Comprobar pedido|Comprova la comanda|Comprobar pedido

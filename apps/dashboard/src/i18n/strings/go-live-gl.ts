@@ -34,7 +34,7 @@ export const galicianGoLive = {
   "go_live.details_changed":
     "O paso a En servizo non comezou. Os datos do local cambiaron mentres tanto.",
   "go_live.cancelled": "se cancelou.",
-  "go_live.changed_address": "alguén cambiou o enderezo do local.",
+  "go_live.changed_address": "alguén cambiou o enderezo.",
   "go_live.changed_legal_name": "alguén cambiou o nome ou razón social.",
   "go_live.changed_tax_id": "alguén cambiou o NIF.",
   "go_live.changed_details": "alguén cambiou os datos do local.",

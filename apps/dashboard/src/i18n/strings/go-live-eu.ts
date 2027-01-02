@@ -36,7 +36,7 @@ export const basqueGoLive = {
   "go_live.details_changed":
     "«Zerbitzuan» modurako aldaketa ez da hasi. Lokalaren datuak aldatu dira bitartean.",
   "go_live.cancelled": "bertan behera utzi delako.",
-  "go_live.changed_address": "norbaitek lokalaren helbidea aldatu duelako.",
+  "go_live.changed_address": "norbaitek helbidea aldatu duelako.",
   "go_live.changed_legal_name": "norbaitek legezko izena aldatu duelako.",
   "go_live.changed_tax_id": "norbaitek IFZ aldatu duelako.",
   "go_live.changed_details": "norbaitek lokalaren datuak aldatu dituelako.",

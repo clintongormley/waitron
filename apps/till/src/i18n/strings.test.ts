@@ -124,11 +124,11 @@ it.each([
   ],
   [
     "ca-ES",
-    "L’import màxim per a aquesta targeta és {amount} perquè l’establiment no accepta propines.",
+    "L’import màxim per a aquesta targeta és {amount} perquè aquest local no accepta propines.",
   ],
   [
     "ca-ES-valencia",
-    "L’import màxim per a esta targeta és {amount} perquè l’establiment no accepta propines.",
+    "L’import màxim per a esta targeta és {amount} perquè este local no accepta propines.",
   ],
   [
     "gl-ES",

@@ -307,7 +307,7 @@ export const catalanCorrections = {
   "customer_change.email_failed_address_refused_unnamed":
     "El servidor de correu ha rebutjat l’adreça.",
   "customer_change.email_failed_allowance":
-    "No s’ha pogut enviar el correu perquè l’establiment ha esgotat el límit d’enviaments de Waitron Cloud.",
+    "No s’ha pogut enviar el correu perquè el local ha esgotat el límit d’enviaments de Waitron Cloud.",
   "customer_change.print_document": "Imprimeix {number}",
   "customer_change.advance_taken_off":
     "No es pot canviar el client perquè la factura descompta un pagament a compte facturat a un client.",

@@ -38,7 +38,7 @@ export const englishGoLive = {
   "go_live.details_changed":
     "Going live did not start. The venue’s details changed in the meantime.",
   "go_live.cancelled": "it was cancelled.",
-  "go_live.changed_address": "somebody changed the venue’s address.",
+  "go_live.changed_address": "somebody changed the address.",
   "go_live.changed_legal_name": "somebody changed the legal name.",
   "go_live.changed_tax_id": "somebody changed the tax ID.",
   "go_live.changed_details": "somebody changed the venue’s details.",
@@ -123,7 +123,7 @@ export const spanishGoLive = {
   "go_live.details_changed":
     "El paso a En vivo no ha empezado. Los datos del local han cambiado entretanto.",
   "go_live.cancelled": "se ha cancelado.",
-  "go_live.changed_address": "alguien ha cambiado la dirección del local.",
+  "go_live.changed_address": "alguien ha cambiado la dirección.",
   "go_live.changed_legal_name": "alguien ha cambiado la razón social.",
   "go_live.changed_tax_id": "alguien ha cambiado el NIF.",
   "go_live.changed_details": "alguien ha cambiado los datos del local.",
@@ -210,7 +210,7 @@ export const catalanGoLive = {
   "go_live.details_changed":
     "El pas a En servei no ha començat. Les dades del local han canviat mentrestant.",
   "go_live.cancelled": "s’ha cancel·lat.",
-  "go_live.changed_address": "algú ha canviat l’adreça del local.",
+  "go_live.changed_address": "algú ha canviat l’adreça.",
   "go_live.changed_legal_name": "algú ha canviat el nom o la raó social.",
   "go_live.changed_tax_id": "algú ha canviat el NIF.",
   "go_live.changed_details": "algú ha canviat les dades del local.",

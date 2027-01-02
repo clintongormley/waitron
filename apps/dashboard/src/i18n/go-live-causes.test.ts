@@ -88,7 +88,7 @@ setup.certificate_refused {"field":"pfxBase64","reason":"expired"} | the certifi
 setup.certificate_refused {"field":"pfxBase64","reason":"other_taxpayer","certificateTaxId":"A87654321","taxId":"B12345678"} | the certificate is for tax ID A87654321, not B12345678. | el certificado es del NIF A87654321, no del B12345678. | - start_again
 setup.certificate_refused {"field":"body","reason":"setup_stopped"} | the box cannot use this certificate. | el servidor no puede usar este certificado. | - start_again
 go_live.refused {"reason":"cancelled"} | it was cancelled. | se ha cancelado. | * start_again
-go_live.refused {"reason":"details_changed","field":"address"} | somebody changed the venue’s address. | alguien ha cambiado la dirección del local. | * start_again
+go_live.refused {"reason":"details_changed","field":"address"} | somebody changed the address. | alguien ha cambiado la dirección. | * start_again
 go_live.refused {"reason":"details_changed","field":"legal_name"} | somebody changed the legal name. | alguien ha cambiado la razón social. | * start_again
 go_live.refused {"reason":"details_changed","field":"tax_id"} | somebody changed the tax ID. | alguien ha cambiado el NIF. | * start_again
 go_live.refused {"reason":"details_changed","field":null} | somebody changed the venue’s details. | alguien ha cambiado los datos del local. | * start_again
