@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { encodeEmergencySpareRenewal } from "@waitron/contract";
 import { AppError } from "@waitron/shared";
 import { registeredAddressLookup } from "./cloud-address-lookup.js";
 import { fetchBillingDisplay, type BillingDisplay, type BillingRefusal } from "./cloud-billing.js";
@@ -16,7 +17,12 @@ import {
   type CloudEmailGrant,
   type PaidMailRetryOutcome,
 } from "./cloud-email.js";
-import { hasLiveLease, installationClient } from "./cloud-installation.js";
+import {
+  canHandOver,
+  hasLiveLease,
+  installationClient,
+  pendingRequest,
+} from "./cloud-installation.js";
 import { fetchOwnerRecovery, ownerRecoveryBinding } from "./cloud-owner-recovery.js";
 import { refreshStaffCertificate } from "./cloud-staff-certificate.js";
 import {
@@ -206,6 +212,21 @@ export function createCloudClientServices({
 
   return {
     runSwitch,
+    /** Until a renewal says so, Cloud would open the address on a spare after "off", or refuse it after "on". */
+    async saveRemoteAccess(state: SavedCloudState, enabled: boolean) {
+      const named = canHandOver(state);
+      state.remoteAccessEnabled = enabled;
+      const changed = state.emergencySpare && named !== canHandOver(state);
+      if (changed)
+        (state.lifecycle ??= { unavailable: false, revoked: false }).pending = pendingRequest(
+          "renew",
+          undefined,
+          named ? "{}" : encodeEmergencySpareRenewal(state.emergencySpare!),
+        );
+      await save(state);
+      // Not awaited: the switch never waits for Cloud. The connection job sends a failed one again.
+      if (changed) void leaseState().catch(() => {});
+    },
     leaseState,
     recordRefusal,
     async sameTaxId(taxId: string, letters?: string, signal?: AbortSignal) {

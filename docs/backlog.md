@@ -1048,8 +1048,8 @@ The membership, promotion and rejoin arc remains in the tree. What remains, larg
 **Cloud integration and SQLite work.**
 
 - **Loose ends left by the Cloud connection integration.** Customer remote setup UI and production
-  deployment remain open. Repeat the Test Cloud emergency takeover with Cloud paired after the
-  spare joins (D685).
+  deployment remain open. Rehearse the planned and emergency Cloud moves on Test Cloud before turning
+  them on (A1818).
   [Detail](backlog/replication-cloud.md#loose-ends-left-by-the-cloud-connection-integration)
 
 

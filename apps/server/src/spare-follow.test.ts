@@ -43,7 +43,8 @@ import { createMemoryObjectStore } from "@waitron/stream/testing/memory-store.js
 import { emergencyReply } from "../test/cloud-emergency-fixture.js";
 import { installationFixture } from "../test/cloud-installation-fixture.js";
 import { caCertPath } from "./box-secrets.js";
-import { createCloudBootConnection } from "./cloud-boot-connection.js";
+import { createTurns } from "./backup-turns.js";
+import { bootCloud, createCloudBootConnection } from "./cloud-boot-connection.js";
 import { createCloudConnection } from "./cloud-client.js";
 import { emergencySpareFromReply, emergencySpareReader } from "./cloud-emergency-spare.js";
 import { diskKeyId } from "./disk-root.js";
@@ -147,7 +148,7 @@ it("keeps the mirror's nominated keys across restarts and withholds them after i
   const read = () =>
     emergencySpareReader(
       deps,
-      { stateDir: dir, tunnelControlDir, environment: "preproduction" },
+      { stateDir: dir, tunnelControlDir },
       createCloudConnection({
         stateDir: dir,
         origin,
@@ -210,7 +211,7 @@ async function mirrorReader(isMirror: () => boolean = () => true) {
   await writeFile(join(tunnelControlDir, "public-key"), randomBytes(32).toString("base64"));
   const reader = emergencySpareReader(
     deps,
-    { stateDir: dir, tunnelControlDir, environment: "preproduction" },
+    { stateDir: dir, tunnelControlDir },
     createCloudConnection({
       stateDir: dir,
       origin,
@@ -348,36 +349,139 @@ it("saves and renews only the live Cloud pair", async () => {
   expect(lastRenewal()).toBe("{}");
 });
 
-it("logs Cloud's refusal of the named spare, then holds the chart Cloud sends when it hands the venue on", async () => {
+/** The list the spare signs when it takes over. */
+function spareTookOver() {
+  const body = {
+    term: 2,
+    nodes: [
+      { nodeId: main.nodeId, contactUrl: "https://main", standing: "sell-only" as const },
+      { nodeId: spare.nodeId, contactUrl: "https://spare", standing: "serving-primary" as const },
+    ],
+  };
+  return {
+    body,
+    signerNodeId: spare.nodeId,
+    signature: signDocumentBody(body, spare.privateKey),
+    endorsements: [endorseKey(spare.nodeId, spare.publicKey, main.nodeId, main.privateKey)],
+  };
+}
+
+/** A main box whose saved Cloud connection names its paired spare. */
+async function mainNamingItsSpare(options: Parameters<typeof installationFixture>[1]) {
   const deps = await setup("streams");
   const held = (await readNodeMembership(deps.db))!;
   await writeNodeMembership(deps.db, {
     ...held,
     endorsements: [endorseKey(spare.nodeId, spare.publicKey, main.nodeId, main.privateKey)],
   });
+  await deps.db.insert(nodes).values({ id: main.nodeId, name: "Main", publicKey: main.publicKey });
   const f = await installationFixture(undefined, {
     remoteAccess: () => ({ state: "ready", configuration: {} }),
-    declineEmergencySpare: true,
+    ...options,
   });
-  await deps.db.insert(nodes).values({ id: main.nodeId, name: "Main", publicKey: main.publicKey });
   onTestFinished(f.close);
   await f.client.refresh();
   const file = join(f.stateDir, CLOUD_CONNECTION_FILE);
+  const emergencySpare = {
+    sourceNodeId: main.nodeId,
+    nodeId: spare.nodeId,
+    localPublicKey: spare.publicKey,
+    cloudPublicKey: generateKeyPairSync("ed25519")
+      .publicKey.export({ format: "der", type: "spki" })
+      .toString("base64url"),
+    tunnelPublicKey: randomBytes(32).toString("base64"),
+  };
   await writeFile(
     file,
     JSON.stringify({
       ...JSON.parse(await readFile(file, "utf8")),
-      emergencySpare: {
-        sourceNodeId: main.nodeId,
-        nodeId: spare.nodeId,
-        localPublicKey: spare.publicKey,
-        cloudPublicKey: generateKeyPairSync("ed25519")
-          .publicKey.export({ format: "der", type: "spki" })
-          .toString("base64url"),
-        tunnelPublicKey: randomBytes(32).toString("base64"),
-      },
+      remoteAccessEnabled: true,
+      emergencySpare,
     }),
   );
+  return { deps, f, file, named: JSON.stringify({ emergencySpare }) };
+}
+
+describe.each(["test", "production"] as const)("safe mode's Cloud check (%s)", (environment) => {
+  async function safeMode(declineEmergencySpare = false) {
+    const box = await mainNamingItsSpare({
+      environment,
+      declineEmergencySpare,
+      startupRenewal: true,
+    });
+    const { deps, f, file } = box;
+    const stepDown = vi.fn(async () => ({ restarting: true as const, replayed: false }));
+    const { takeover } = bootCloud(
+      true,
+      {
+        stateDir: f.stateDir,
+        managementOrigin: f.options.origin,
+        tunnelControlDir: dir,
+        environment: environment === "production" ? "production" : "preproduction",
+      },
+      f.options.origin,
+      f.options,
+      undefined,
+      undefined,
+      deps,
+      { ...deps, stepDown, selling: () => true },
+      () => true,
+      {
+        stopReplaced: async () => {},
+        reconnectStream: async () => {},
+        turns: createTurns(),
+        reload: async () => {},
+      },
+    );
+    return {
+      ...box,
+      stepDown,
+      async check() {
+        const before = await readFile(file, "utf8");
+        const sent = f.requests.length;
+        await takeover!.pass({ signal: new AbortController().signal } as never);
+        expect(await readFile(file, "utf8")).toBe(before);
+        return f.requests.slice(sent).map((request) => [request[2], request[7]]);
+      },
+    };
+  }
+
+  it("names the saved spare", async () => {
+    const { check, named } = await safeMode();
+    expect(await check()).toEqual([["renew", named]]);
+  });
+
+  it("names no spare that is no longer paired", async () => {
+    const { check, deps } = await safeMode();
+    await withNodeTransaction(deps.node, (tx) => deletePairLinkTx(tx, main.nodeId));
+    expect(await check()).toEqual([["renew", "{}"]]);
+  });
+
+  it("asks again without the spare when Cloud refuses the name, and acts on the second answer", async () => {
+    const { check, named, f, stepDown } = await safeMode(true);
+    f.revoke(Buffer.from(JSON.stringify(spareTookOver())).toString("base64url"));
+    expect(await check()).toEqual([
+      ["renew", named],
+      ["renew", "{}"],
+    ]);
+    expect(stepDown).toHaveBeenCalledExactlyOnceWith({
+      kind: "superseded",
+      successorNodeId: spare.nodeId,
+      membershipTerm: 2,
+    });
+  });
+});
+
+it("a start-up check that cannot judge the saved spare names none", async () => {
+  const { f, file } = await mainNamingItsSpare({ environment: "production", startupRenewal: true });
+  const before = await readFile(file, "utf8");
+  await createCloudConnection(f.options).startupReplacement(new AbortController().signal);
+  expect([f.requests.at(-1)![2], f.requests.at(-1)![7]]).toEqual(["renew", "{}"]);
+  expect(await readFile(file, "utf8")).toBe(before);
+});
+
+it("logs Cloud's refusal of the named spare, then holds the chart Cloud sends when it hands the venue on", async () => {
+  const { deps, f } = await mainNamingItsSpare({ declineEmergencySpare: true });
   const cloud = createCloudBootConnection(
     {
       stateDir: f.stateDir,
@@ -398,19 +502,7 @@ it("logs Cloud's refusal of the named spare, then holds the chart Cloud sends wh
   onTestFinished(() => clock.mockRestore());
   await cloud.refresh();
   expect(deps.log).toHaveBeenCalledWith("info", "cloud.emergency_spare_refused", {});
-  const body = {
-    term: 2,
-    nodes: [
-      { nodeId: main.nodeId, contactUrl: "https://main", standing: "sell-only" as const },
-      { nodeId: spare.nodeId, contactUrl: "https://spare", standing: "serving-primary" as const },
-    ],
-  };
-  const fencing = {
-    body,
-    signerNodeId: spare.nodeId,
-    signature: signDocumentBody(body, spare.privateKey),
-    endorsements: [endorseKey(spare.nodeId, spare.publicKey, main.nodeId, main.privateKey)],
-  };
+  const fencing = spareTookOver();
   f.revoke(Buffer.from(JSON.stringify(fencing)).toString("base64url"));
   clock.mockReturnValue(now + 110 * 60000);
   await cloud.refresh();
@@ -517,14 +609,21 @@ it("resumes a Cloud sign-in published on this box only while it is primary", asy
   await expect(cloud.refresh()).rejects.toMatchObject({ code: "cloud.unavailable" });
 });
 
-it("nominates a joined spare when Cloud pairing reaches its followed copy", async () => {
+const pairings = [
+  ["preproduction", "ready"],
+  ["production", "ready"],
+  ["production", "unconfigured"],
+] as const;
+it.each(pairings)("nominates a joined spare once paired (%s, %s)", async (environment, state) => {
   const deps = await setup("serves");
   await seedVenue(suite.db, { name: "Dining room", invoiceLocales: ["es-ES"] });
   const f = await installationFixture(undefined, {
-    remoteAccess: () => ({ state: "ready", configuration: {} }),
+    environment: environment === "production" ? "production" : "test",
+    remoteAccess: () => ({ state, configuration: {} }),
   });
   onTestFinished(f.close);
   await f.client.refresh();
+  await f.client.setRemoteAccess(state === "ready", async () => {});
   const origin = f.options.origin;
   const primary = await setup("streams");
   const held = (await readNodeMembership(primary.db))!;
@@ -537,7 +636,7 @@ it("nominates a joined spare when Cloud pairing reaches its followed copy", asyn
       stateDir: f.stateDir,
       managementOrigin: origin,
       tunnelControlDir: join(dir, "primary-tunnel"),
-      environment: "preproduction",
+      environment,
     },
     origin,
     f.options,
@@ -592,7 +691,7 @@ it("nominates a joined spare when Cloud pairing reaches its followed copy", asyn
       readFollow: follower.progress,
       readEmergencySpare: emergencySpareReader(
         deps,
-        { stateDir: dir, tunnelControlDir: dir, environment: "preproduction" },
+        { stateDir: dir, tunnelControlDir: dir },
         mirrorCloud,
         () => true,
         follower,

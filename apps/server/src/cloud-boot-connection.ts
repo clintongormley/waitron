@@ -44,6 +44,37 @@ import { applyCloudEmergencyChart } from "./node-membership-api.js";
 import type { PeerStatusApiDeps } from "./peer-status-api.js";
 import { errnoOf } from "./errno.js";
 
+/** Whether the saved spare may still take over from this box. */
+function emergencySpareCheck(
+  config: Pick<ServerConfig, "tunnelControlDir">,
+  peer: PeerStatusApiDeps,
+  isPrimary: () => boolean,
+): CloudConnectionOptions["validateEmergencySpare"] {
+  if (!config.tunnelControlDir) return;
+  return async (spare) => {
+    if (!isPrimary() || spare.sourceNodeId !== peer.nodeId) return false;
+    const link = await readPairLink(peer.node, peer.nodeId);
+    if (
+      link?.role !== "streams" ||
+      link.state !== "streaming" ||
+      link.peerNodeId !== spare.nodeId ||
+      link.peerPublicKey !== spare.localPublicKey
+    )
+      return false;
+    const chart = await readNodeMembership(peer.db);
+    return (
+      chart !== null &&
+      standingOf(chart, peer.nodeId) === "serving-primary" &&
+      standingOf(chart, spare.nodeId) === "serving-secondary" &&
+      routableServers(chart).some(
+        ({ nodeId, url }) => nodeId === spare.nodeId && url.startsWith("https:"),
+      ) &&
+      (await peerKeyOf(peer, chart))(spare.nodeId) === spare.localPublicKey &&
+      isPrimary()
+    );
+  };
+}
+
 export function createCloudBootConnection(
   config: Pick<ServerConfig, "stateDir" | "managementOrigin" | "tunnelControlDir" | "environment">,
   origin: string | undefined,
@@ -98,31 +129,7 @@ export function createCloudBootConnection(
         errno: errnoOf(error) ?? null,
       }),
     onEmergencySpareRefused: () => log("info", "cloud.emergency_spare_refused", {}),
-    validateEmergencySpare:
-      config.environment === "preproduction" && config.tunnelControlDir
-        ? async (spare) => {
-            if (!isPrimary() || spare.sourceNodeId !== peer.nodeId) return false;
-            const link = await readPairLink(peer.node, peer.nodeId);
-            if (
-              link?.role !== "streams" ||
-              link.state !== "streaming" ||
-              link.peerNodeId !== spare.nodeId ||
-              link.peerPublicKey !== spare.localPublicKey
-            )
-              return false;
-            const chart = await readNodeMembership(peer.db);
-            return (
-              chart !== null &&
-              standingOf(chart, peer.nodeId) === "serving-primary" &&
-              standingOf(chart, spare.nodeId) === "serving-secondary" &&
-              routableServers(chart).some(
-                ({ nodeId, url }) => nodeId === spare.nodeId && url.startsWith("https:"),
-              ) &&
-              (await peerKeyOf(peer, chart))(spare.nodeId) === spare.localPublicKey &&
-              isPrimary()
-            );
-          }
-        : undefined,
+    validateEmergencySpare: emergencySpareCheck(config, peer, isPrimary),
   });
 }
 
@@ -266,7 +273,13 @@ export function bootCloud(
   const { log } = peer;
   const environment = config.environment === "production" ? "production" : "test";
   const connection = () =>
-    createCloudConnection({ ...venue, stateDir: config.stateDir, origin, environment });
+    createCloudConnection({
+      ...venue,
+      stateDir: config.stateDir,
+      origin,
+      environment,
+      validateEmergencySpare: emergencySpareCheck(config, peer, isPrimary),
+    });
   let wentLive = false;
   const takeover: JobDefinition = {
     name: "cloud.takeover",
@@ -280,11 +293,10 @@ export function bootCloud(
           wentLive = true;
         });
         if (chart !== undefined && !signal.aborted && isPrimary()) {
-          if (environment === "test") await applyCloudEmergencyChart(membership, chart, log);
-          else {
-            const proof = await verifiedCloudReplacement(peer, chart);
-            if (proof && isPrimary()) await stop(proof);
-          }
+          const proof =
+            environment === "production" && (await verifiedCloudReplacement(peer, chart));
+          if (!proof) await applyCloudEmergencyChart(membership, chart, log);
+          else if (isPrimary()) await stop(proof);
         }
       } catch (error) {
         if (!signal.aborted)

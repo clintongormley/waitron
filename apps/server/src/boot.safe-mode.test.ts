@@ -3,7 +3,9 @@ import { endSafeMode } from "./safe-mode.js";
 import { zonePaymentVenue } from "./testing/zone-payment-venue.js";
 import { takeReaderBillPayment } from "./bill-reader-payment.js";
 import { refundPayment } from "./bill-refunds.js";
+import { loadKeyRing } from "@waitron/credentials";
 import { refunds, menus, withTransaction, saveCloudVenueId } from "@waitron/db";
+import { seedNode } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { drain } from "@waitron/fiscal-verifactu";
 import { expectRepeatedSales } from "@waitron/fiscal-verifactu/test/repeated-sales.js";
@@ -16,7 +18,13 @@ import { mkdtempDisposable, readFile, unlink, writeFile } from "node:fs/promises
 import { tmpdir } from "node:os";
 
 import { dirname, join } from "node:path";
-import { expect, it, vi } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
+import { signDocumentBody, type NodeStanding } from "@waitron/membership";
+import { readHandoverRestriction } from "@waitron/node-db";
+import { installationFixture } from "../test/cloud-installation-fixture.js";
+import { establishNodeIdentity, readNodeIdentityKey } from "./node-identity.js";
+import { TRADING_BOOT_KEY_ENV } from "./testing/boot-trading-fixture.js";
+import { TEST_PRODUCER } from "./testing/test-producer.js";
 import { decodeConfigurationBundle } from "./configuration-transfer.js";
 import { BOOKINGS_CUSTOMERS } from "@waitron/bookings";
 import { afterFailure, readRecoveryState } from "./recovery-state.js";
@@ -530,3 +538,90 @@ it("finishes a pending refund once with readers held off", async () => {
   );
   expect(v.card.refundCalls).toHaveLength(1);
 });
+
+it.each(["running", "safe mode"])(
+  "a live main box stops selling on its spare's list from Cloud (%s)",
+  async (mode) => {
+    const {
+      cfg: { nodeId },
+    } = await setupVenue(suite.db);
+    const ring = loadKeyRing(TRADING_BOOT_KEY_ENV);
+    const own = { db: suite.db, node: suite.node, ring, nodeId };
+    const spare = await seedNode(suite.db);
+    for (const id of [nodeId, spare])
+      await establishNodeIdentity({ ...own, ownerDb: suite.db }, id);
+    const list = async (term: number, signer: string, standings: NodeStanding[]) => {
+      const body = {
+        term,
+        nodes: [nodeId, spare].map((id, i) => ({
+          nodeId: id,
+          contactUrl: `https://box-${i}.example`,
+          standing: standings[i]!,
+        })),
+      };
+      const key = await readNodeIdentityKey(suite.node, ring, signer);
+      const signature = signDocumentBody(body, key);
+      return { body, signerNodeId: signer, signature, endorsements: [] };
+    };
+    for (const [name, value] of Object.entries(TEST_PRODUCER)) vi.stubEnv(name, value);
+    onTestFinished(() => void vi.unstubAllEnvs());
+    const connected = await installationFixture(undefined, {
+      environment: "production",
+      startupRenewal: true,
+    });
+    onTestFinished(connected.close);
+    await withTransaction(suite.db, (tx) => saveCloudVenueId(tx, connected.venueId));
+    const taken = await list(2, spare, ["sell-only", "serving-primary"]);
+    connected.revoke(Buffer.from(JSON.stringify(taken)).toString("base64url"));
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    connected.delay(() => held);
+    const origin = vi.spyOn(cloud, "loadCloudOrigin").mockReturnValue(connected.options.origin);
+    onTestFinished(() => origin.mockRestore());
+    const restart = vi.fn();
+    await withTradingBootServer(
+      {
+        db: suite.db,
+        nodeId,
+        scratchPrefix: "boot-cloud-takeover-",
+        httpPort,
+        start: async (env) => {
+          const vars = {
+            ...env,
+            WAITRON_STATE_DIR: connected.stateDir,
+            WAITRON_ENV: "production",
+            WAITRON_MANAGEMENT_RP_ID: "dashboard.example.com",
+            WAITRON_MANAGEMENT_ORIGIN: "https://dashboard.example.com",
+            WAITRON_CLOUD_ORIGIN: connected.options.origin,
+          };
+          if (mode === "safe mode")
+            await writeFile(join(connected.stateDir, "safe-mode.json"), JSON.stringify({ nodeId }));
+          return startServer(vars, vars, { restart, boxHost: synchronisedBoxHost() });
+        },
+      },
+      async (base) => {
+        try {
+          expect(await (await fetch(base + "/api/node")).json()).toMatchObject({
+            acceptingSales: true,
+          });
+          const sent = await fetch(base + "/api/node/membership", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              document: await list(1, nodeId, ["serving-primary", "serving-secondary"]),
+            }),
+          });
+          expect(await sent.json()).toEqual({ accepted: true });
+        } finally {
+          answer();
+        }
+        await vi.waitFor(() => expect(restart).toHaveBeenCalledTimes(1), { timeout: 5000 });
+        expect(await readHandoverRestriction(suite.node, nodeId)).toMatchObject({
+          kind: "superseded",
+          successorNodeId: spare,
+          membershipTerm: 2,
+        });
+      },
+    );
+  },
+);

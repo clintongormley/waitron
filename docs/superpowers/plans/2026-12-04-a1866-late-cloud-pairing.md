@@ -1,5 +1,7 @@
 # A1866 · Cloud pairing after a spare joins
 
+> 2027-01-01 (A2771): live venues are included, and backups move too. See [the current plan](2027-01-01-a2771-cloud-moves-by-itself.md).
+
 With Test Cloud connected after a spare joins, the spare can return its keys to its main box as soon as the existing follower has applied the venue ID. The next eligible renewal can name that spare. The same flow still works when Cloud is connected before the join. Lane J’s D685 rehearsal saw an empty renewal even though the followed copy held the ID. The mirror was checking the database it opened at boot. [Existing sender](2026-12-04-a1847-emergency-cloud-sender.md)
 
 ## Build and check

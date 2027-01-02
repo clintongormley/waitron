@@ -2124,8 +2124,7 @@ async function bootServer(
   );
   const handoverDestinationDuty = await startHandoverDestinationDuty({
     ...peerDeps,
-    prepareHandoverTunnel:
-      config.environment === "preproduction" ? cloudConnection?.prepareHandoverTunnel : undefined,
+    prepareHandoverTunnel: cloudConnection?.prepareHandoverTunnel,
     stateDir: config.stateDir,
     venueDir: config.venueDir,
     log,

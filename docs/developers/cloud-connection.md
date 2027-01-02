@@ -113,7 +113,7 @@ reported separately from an unreadable saved Cloud connection.
 ## Refresh or stop Cloud access
 
 While safe mode holds Cloud off, the primary box sends a separate renewal once a minute to check for a takeover.
-It does not save that lease or change the pending request.
+It names the saved spare, as an ordinary renewal does. It does not save that lease or change the pending request.
 
 In normal operation, the connected primary server checks Cloud once a minute. The server obtains a signed
 one-hour access lease and renews it with ten minutes left. Every request also uses
@@ -138,6 +138,21 @@ that list as `replacementChart` on a revoked reply to the previous registration
 ([Cloud contract](https://github.com/waitron-io/waitron-cloud/blob/ed82f4a67fade51c423fae8519c5b7f7bfc286cc/docs/waitron-integration-contract.md#L552-L558)).
 The [replacement check](conventions-data.md#a-solo-box-stays-stopped-when-it-verifies-a-replacement)
 uses the list. The flag alone only changes the Cloud notice.
+
+A main box that is connected to Cloud and has a tunnel folder asks its paired spare for the public keys
+the spare would use, and names them in its renewal, on a practice or a Live box alike. It does so, and
+offers its connection in a planned handover, only while access from outside is on or Cloud lists
+`remote_access` as `unconfigured`. The new box turns access on unless Cloud answers `unconfigured`. If
+access was turned on and later off, you use **Connect to Cloud** on the new box. If the main box holds a
+spare, turning access off or on sends a renewal at once, without waiting for the answer: off names
+none, on names the spare. If Cloud cannot be reached at that moment, the next renewal tells it, tried
+about once a minute. If the main box fails before Cloud has the renewal for off, the connection still
+moves and access is on. A spare that joined while access was off is named at the first ordinary renewal
+after access is turned on, up to about 50 minutes later. After an emergency takeover
+the spare sends Cloud the new signed list with those keys and saves the connection Cloud gives it. Cloud
+then returns that list as `emergencyChart` on a revoked reply to the old main box, which
+[stops](conventions-data.md#a-main-box-stops-on-its-spares-list-from-cloud) if the list passes
+its checks. If it does not, the box keeps selling and its Cloud access ends.
 
 When another box has connected in a production box's place, Cloud answers the replaced box's
 `renew`, `configuration`, `report` and `revoke` requests with `403 revoked` and `wentLive: true`,

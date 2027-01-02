@@ -376,8 +376,12 @@ describe("POST /api/node/peer-status", () => {
     expect(body.requestedOperation).toEqual(operation);
   });
 
-  it("signs for the promoted successor only after saving its hold, without extending a retry", async () => {
-    const cloud = await installationFixture();
+  const modes = ["preproduction", "production"] as const;
+  it.each(modes)("signs for the successor only after saving its hold (%s)", async (environment) => {
+    const cloud = await installationFixture(undefined, {
+      environment: environment === "production" ? "production" : "test",
+    });
+    await cloud.client.setRemoteAccess(true, async () => {});
     try {
       const { stateDir, options, venueId, installationId } = cloud;
       const { origin } = options;
@@ -386,7 +390,7 @@ describe("POST /api/node/peer-status", () => {
         undefined,
         undefined,
         {
-          config: { stateDir, environment: "preproduction" },
+          config: { stateDir, environment },
           origin,
           venue: options,
         },
@@ -467,13 +471,6 @@ describe("POST /api/node/peer-status", () => {
         error: { code: "handover.request_invalid", params: { field: "purpose" } },
       });
       await cloud.client.setRemoteAccess(true, async () => {});
-      const production = new Hono();
-      mountPeerStatusApi(production, { db, ...deps, ring: RING }, () => {}, {
-        config: { stateDir, environment: "production" },
-        origin,
-        venue: options,
-      });
-      expect((await ask(production, query(successor, body))).status).toBe(400);
       const wrongKey = Buffer.alloc(32, 9).toString("base64");
       expect((await confirm({ ...body, successorTunnelPublicKey: wrongKey })).status).toBe(400);
       const events = () => readHandoverEvents(suite.node, self, OP, "cloud_handover_hold");

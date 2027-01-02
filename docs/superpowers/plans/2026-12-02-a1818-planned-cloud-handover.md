@@ -1,5 +1,7 @@
 # A1818 · Keep the Cloud address after a planned handover
 
+> 2027-01-01 (A2771): live venues are included, and backups move too. See [the current plan](2027-01-01-a2771-cloud-moves-by-itself.md).
+
 After a planned handover from local box A to B on Test Cloud, the same guest menu and staff web address should reach B. After an outage or refused move, approve B in Cloud. Reconnect backups and staff email separately. Fiscal work is outside this plan.
 
 The owner chose “Yes, planned only (Recommended)” at 22:23 CET on 2 December (`desk/done/20261202-2133-g-d684.md`, relayed at 22:24) and “Build on that proof (Recommended)” at 12:25 CET on 3 December (`desk/done/20261202-2348-g-d684-proof.md`). This is the box half of `waitron-cloud/docs/superpowers/plans/2026-12-02-d684-menu-handover.md` at `98f18aa06`. The watcher specified the Cloud challenge at 23:36 and 23:41 on 2 December. Lane G supplied its single-process Test Cloud evidence at 12:35 on 3 December.

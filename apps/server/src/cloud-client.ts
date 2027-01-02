@@ -28,6 +28,7 @@ import {
 } from "./cloud-pairing.js";
 import { cloudCaptureMethods } from "./cloud-backup.js";
 import {
+  canHandOver,
   checkPracticeStop,
   checkedCloudOptions,
   startupReplacement,
@@ -264,7 +265,7 @@ export function createCloudConnection(input: CloudConnectionOptions) {
           typeof value.remoteAccessEnabled !== "boolean") ||
         !uuid(value.requestId) ||
         (value.signedIn === true
-          ? value.code !== "" || options.environment !== "test"
+          ? value.code !== ""
           : value.signedIn !== undefined ||
             typeof value.code !== "string" ||
             !/^\d{8}$/.test(value.code))
@@ -437,19 +438,17 @@ export function createCloudConnection(input: CloudConnectionOptions) {
     state?.version === 2 ? project(state) : signInStatus(state);
   return {
     startupReplacement: (signal: AbortSignal, wentLive?: () => void) =>
-      startupReplacement(read, signal, options.environment, wentLive),
+      startupReplacement(
+        read,
+        signal,
+        options.environment,
+        wentLive,
+        options.validateEmergencySpare,
+      ),
     async plannedHandoverSource() {
       const state = await read();
       const registration = state?.view?.registration;
-      if (
-        state?.environment !== "test" ||
-        !registration ||
-        state.lifecycle?.revoked ||
-        !remoteAccessEnabledFor(state) ||
-        state.lifecycle?.pending?.action === "revoke" ||
-        registration.venueId !== state.venueId
-      )
-        return;
+      if (!registration || !canHandOver(state) || registration.venueId !== state.venueId) return;
       return {
         origin: state.origin,
         venueId: registration.venueId,
@@ -459,8 +458,8 @@ export function createCloudConnection(input: CloudConnectionOptions) {
     },
     ...cloudHandoverConnection({ options, readState, run, save }),
     prepareHandoverTunnel(signal: AbortSignal) {
-      const { tunnelDir, environment } = options;
-      if (environment !== "test" || !tunnelDir) return Promise.resolve(undefined);
+      const { tunnelDir } = options;
+      if (!tunnelDir) return Promise.resolve(undefined);
       return run(async () => {
         if (await readState()) return;
         return freshHandoverTunnelKey(tunnelDir, signal);
@@ -633,8 +632,7 @@ export function createCloudConnection(input: CloudConnectionOptions) {
         )
           throw new AppError("cloud.not_configured", {});
         await authorize();
-        state.remoteAccessEnabled = enabled;
-        await save(state);
+        await services.saveRemoteAccess(state, enabled);
         try {
           await writeTunnelConfiguration(options.tunnelDir, state);
         } catch (error) {
@@ -985,12 +983,12 @@ export function plannedHandoverSourceReader(
     "readVenueId" | "readVenueName" | "recordVenueId" | "forgetVenueId"
   >,
 ): CloudConnection["plannedHandoverSource"] | undefined {
-  if (!origin || config.environment !== "preproduction") return;
+  if (!origin) return;
   return createCloudConnection({
     ...venue,
     stateDir: config.stateDir,
     origin,
-    environment: "test",
+    environment: config.environment === "production" ? "production" : "test",
     onEmergencyChart: undefined,
   }).plannedHandoverSource;
 }

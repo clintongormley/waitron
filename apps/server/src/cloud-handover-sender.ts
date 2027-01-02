@@ -49,7 +49,8 @@ export function successorInstallationId(
     isOperationId(installationId) &&
     installationId !== sourceInstallationId &&
     returnedVenueId === venueId &&
-    tunnelPlacement(placement, { installationId, venueId }, tunnelPublicKey)
+    (placement === undefined ||
+      tunnelPlacement(placement, { installationId, venueId }, tunnelPublicKey))
   )
     return installationId;
 }

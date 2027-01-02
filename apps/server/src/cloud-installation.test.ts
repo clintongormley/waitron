@@ -113,7 +113,7 @@ it("leaves an empty management origin out of the regular refresh", async () => {
     await f.close();
   }
 });
-it.each(["replay", "removed", "cloud disabled", "production"] as const)(
+it.each(["replay", "removed", "cloud disabled", "production", "access turned off"] as const)(
   "renews the saved emergency nomination for %s",
   async (scenario) => {
     const f = await installationFixture(undefined, {
@@ -139,7 +139,11 @@ it.each(["replay", "removed", "cloud disabled", "production"] as const)(
       const saved = JSON.parse(await readFile(path, "utf8"));
       await writeFile(
         path,
-        JSON.stringify({ ...saved, remoteAccessEnabled: true, emergencySpare: spare }),
+        JSON.stringify({
+          ...saved,
+          remoteAccessEnabled: scenario !== "access turned off",
+          emergencySpare: spare,
+        }),
       );
       const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 55 * 60000);
       if (scenario === "removed" || scenario === "replay") {
@@ -156,9 +160,13 @@ it.each(["replay", "removed", "cloud disabled", "production"] as const)(
       }
       const named = JSON.stringify({ emergencySpare: spare });
       expect(renewals().map((request) => request[7])).toEqual(
-        scenario === "production" ? ["{}"] : [named, scenario === "replay" ? named : "{}"],
+        scenario === "production"
+          ? [named]
+          : scenario === "access turned off"
+            ? ["{}"]
+            : [named, scenario === "replay" ? named : "{}"],
       );
-      if (scenario !== "production")
+      if (renewals().length > 1)
         expect(renewals()[0]![4] === renewals()[1]![4]).toBe(scenario === "replay");
     } finally {
       vi.restoreAllMocks();
@@ -227,23 +235,33 @@ it("drops the retired lease and replays the signed request after a failed chart 
   }
 });
 
-it("settles production revocation without applying any chart", async () => {
-  const f = await installationFixture(undefined, { environment: "production" });
-  try {
-    f.revoke("c2lnbmVk");
-    const client = createCloudConnection({
-      ...f.options,
-      onEmergencyChart: async () => {
-        throw new Error("production must not apply the chart");
-      },
-    });
-    const status = (await client.refresh()).installation;
-    expect(status?.state).toBe("revoked");
-    expect(status?.emergencyChartUnconfirmed).toBeUndefined();
-  } finally {
-    await f.close();
-  }
-});
+it.each([
+  [undefined, [], undefined],
+  ["applied", ["applied"], undefined],
+  ["refused", ["refused"], true],
+])(
+  "settles production revocation by judging the list Cloud sent (%s)",
+  async (sent, judged, unconfirmed) => {
+    const f = await installationFixture(undefined, { environment: "production" });
+    try {
+      f.revoke(sent);
+      const seen: unknown[] = [];
+      const client = createCloudConnection({
+        ...f.options,
+        onEmergencyChart: async (chart) => {
+          seen.push(chart);
+          return chart === "applied";
+        },
+      });
+      const status = (await client.refresh()).installation;
+      expect(status?.state).toBe("revoked");
+      expect(seen).toEqual(judged);
+      expect(status?.emergencyChartUnconfirmed).toBe(unconfirmed);
+    } finally {
+      await f.close();
+    }
+  },
+);
 
 it("revocation requires live authorization, survives a lost reply, and is never silently reversed", async () => {
   const f = await installationFixture();
@@ -314,7 +332,7 @@ it("rejects malformed cached lifecycle state and changed lease bindings without 
     await f.close();
   }
 });
-it("names a spare source only once Cloud provides remote access, and forgets only the spare that stopped nominating", async () => {
+it("names a spare source unless access was turned on and later off, and forgets only the spare that stopped nominating", async () => {
   let remoteAccess: "unconfigured" | "ready" = "unconfigured";
   const f = await installationFixture(undefined, {
     remoteAccess: () => ({ state: remoteAccess, configuration: {} }),
@@ -332,20 +350,121 @@ it("names a spare source only once Cloud provides remote access, and forgets onl
   const saved = async () => JSON.parse(await readFile(path, "utf8"));
   try {
     await f.client.refresh();
-    expect(await client.emergencySpareSource()).toBeUndefined();
-    remoteAccess = "ready";
-    await f.client.refresh();
+    const { installationId, venueId } = (await saved()).view.registration;
+    const source = { origin: f.options.origin, venueId, sourceInstallationId: installationId };
+    expect(await client.emergencySpareSource()).toEqual(source);
     await writeFile(
       path,
-      JSON.stringify({ ...(await saved()), remoteAccessEnabled: true, emergencySpare: spare }),
+      JSON.stringify({ ...(await saved()), remoteAccessEnabled: false, emergencySpare: spare }),
     );
-    const source = (await client.emergencySpareSource())!;
-    expect(source).toMatchObject({ origin: f.options.origin });
+    expect(await client.emergencySpareSource()).toEqual(source);
+    expect(await client.plannedHandoverSource()).toMatchObject(source);
     const binding = { ...source, sourceNodeId: spare.sourceNodeId };
     await client.rememberEmergencySpare({ ...binding, nodeId: randomUUID() }, undefined);
     expect((await saved()).emergencySpare).toEqual(spare);
     await client.rememberEmergencySpare({ ...binding, nodeId: spare.nodeId }, undefined);
     expect(await saved()).not.toHaveProperty("emergencySpare");
+    remoteAccess = "ready";
+    await client.refresh();
+    expect(await client.emergencySpareSource()).toBeUndefined();
+    expect(await client.plannedHandoverSource()).toBeUndefined();
+    await client.setRemoteAccess(true, async () => {});
+    expect(await client.emergencySpareSource()).toEqual(source);
+    expect(await client.plannedHandoverSource()).toMatchObject(source);
+    f.revoke();
+    await client.refresh();
+    expect(await client.emergencySpareSource()).toBeUndefined();
+  } finally {
+    await f.close();
+  }
+});
+
+it("tells Cloud at once, without waiting for it, when turning access off or on withdraws or names the spare", async () => {
+  const f = await installationFixture(undefined, {
+    remoteAccess: () => ({ state: "ready", configuration: {} }),
+  });
+  const path = join(f.stateDir, "cloud/connection.json");
+  const key = generateKeyPairSync("ed25519").publicKey.export({ format: "der", type: "spki" });
+  const emergencySpare = {
+    sourceNodeId: randomUUID(),
+    nodeId: randomUUID(),
+    localPublicKey: key.toString("base64"),
+    cloudPublicKey: key.toString("base64url"),
+    tunnelPublicKey: randomBytes(32).toString("base64"),
+  };
+  const client = createCloudConnection({
+    ...f.options,
+    nodeId: emergencySpare.sourceNodeId,
+    validateEmergencySpare: async () => true,
+  });
+  const saved = async () => JSON.parse(await readFile(path, "utf8"));
+  const sent = () => f.requests.map((request) => [request[2], request[7]]);
+  const named = ["renew", JSON.stringify({ emergencySpare })];
+  const withdrawn = ["renew", "{}"];
+  const idle = () =>
+    vi.waitFor(async () => expect((await saved()).lifecycle).not.toHaveProperty("pending"));
+  try {
+    await f.client.refresh();
+    const state = await saved();
+    delete state.lifecycle.lease;
+    await writeFile(path, JSON.stringify({ ...state, emergencySpare }));
+    f.requests.length = 0;
+    await client.refresh();
+    expect(sent().filter(([action]) => action === "renew")).toEqual([named]);
+    f.requests.length = 0;
+
+    await client.setRemoteAccess(true, async () => {});
+    await client.setOutsideDashboard(false, async () => {});
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    f.delay(() => held);
+    await client.setRemoteAccess(false, async () => {});
+    expect(await saved()).toMatchObject({ remoteAccessEnabled: false });
+    await vi.waitFor(() => expect(sent()).toEqual([withdrawn]));
+    answer();
+    await idle();
+
+    await client.setRemoteAccess(false, async () => {});
+    expect(sent()).toEqual([withdrawn]);
+    await client.setRemoteAccess(true, async () => {});
+    await vi.waitFor(() => expect(sent()).toEqual([withdrawn, named]));
+    await idle();
+    await client.setRemoteAccess(true, async () => {});
+    await client.setOutsideDashboard(false, async () => {});
+    expect(sent()).toEqual([withdrawn, named]);
+
+    // Off for longer than a lease: the ordinary renewal in between still leaves the spare to name.
+    await client.setRemoteAccess(false, async () => {});
+    await idle();
+    const off = await saved();
+    delete off.lifecycle.lease;
+    await writeFile(path, JSON.stringify(off));
+    await client.refresh();
+    f.requests.length = 0;
+    const brokenTunnel = createCloudConnection({
+      ...f.options,
+      tunnelDir: path,
+      validateEmergencySpare: async () => true,
+    });
+    await expect(brokenTunnel.setRemoteAccess(true, async () => {})).rejects.toThrow();
+    await idle();
+    expect(sent()).toEqual([withdrawn]);
+    f.requests.length = 0;
+    await client.setRemoteAccess(true, async () => {});
+    await vi.waitFor(() => expect(sent()).toEqual([named]));
+    await idle();
+    f.requests.length = 0;
+
+    f.offline();
+    await client.setRemoteAccess(false, async () => {});
+    await vi.waitFor(async () => expect((await saved()).lifecycle.unavailable).toBe(true));
+    expect(sent()).toEqual([withdrawn]);
+    f.online();
+    await client.refresh(new AbortController().signal);
+    expect(sent().slice(0, 2)).toEqual([withdrawn, withdrawn]);
+    await idle();
   } finally {
     await f.close();
   }
@@ -695,6 +814,7 @@ it("keeps the existing local connection when successor renewal refuses or return
     ) as Record<string, unknown> & { leaseExpiresAt: string };
     const credentials = {
       origin: f.options.origin,
+      environment: f.options.environment,
       privateKey: keys.privateKey,
       publicKey: keys.publicKey,
     };

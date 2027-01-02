@@ -1241,21 +1241,19 @@ with `ignoreHTTPSErrors: false`; it did not install an authority in the operatin
   `docs/authenticated-captures.md` in waitron-cloud.
 - Continuous complete-server recovery, planned final-write handover and production recovery remain
   open. Cloud owns route placement and fencing in its backlog.
-- A1818 still needs the paired Test Cloud rehearsal before automatic address moves after a
-  planned local handover can be enabled.
-  [Plan](../superpowers/plans/2026-12-02-a1818-planned-cloud-handover.md#pr-3b--waitron-sender)
-- The automatic emergency move still needs the paired Test Cloud check (D685). Join the spare
-  before connecting the main to Test Cloud and capture the renewal that names the spare before
-  cutting the main off. [Late-pairing plan](../superpowers/plans/2026-12-04-a1866-late-cloud-pairing.md)
-  [Plan](../superpowers/plans/2026-12-04-a1847-emergency-cloud-sender.md)
+- A1818: planned and emergency moves are built for live venues too, and Cloud's `CLOUD_BOX_MOVES` is
+  off. The paired Test Cloud rehearsal comes first (D684, D685, A1847), with the spare joined before the
+  main box connects to Cloud; then the guide; then the owner's yes to turn it on.
+  [Steps and pass rules](../superpowers/plans/2027-01-01-a2771-cloud-moves-by-itself.md#rehearsal-on-test-cloud-only)
+  [Planned](../superpowers/plans/2026-12-02-a1818-planned-cloud-handover.md#pr-3b--waitron-sender)
+  [Emergency](../superpowers/plans/2026-12-04-a1847-emergency-cloud-sender.md)
+  [Late pairing](../superpowers/plans/2026-12-04-a1866-late-cloud-pairing.md)
 - A stop made while `cloud/replacement.json` is unreadable is not recorded in it.
   [Decision](../backlog/replication-cloud.md#a-stop-made-while-cloudreplacementjson-is-unreadable-is-not-recorded-in-it)
 - The Litestream stream's sealed-state restore and activation still need integration with Cloud
   storage and owner recovery. Connected does not mean those services are configured. Cloud service
   ownership stays in the Cloud backlog; this repository owns its adapter, screen and node-side
   behavior. Public hosting, ingress controls and Cloud audit/retention remain deployment work.
-
-A1818 still needs the paired Test Cloud rehearsal before enabling automatic guest-menu and staff address moves after a planned local handover. Repeat the timed return of the old box from the shipped image through a completed spare join, the expired-confirmation refusal, and the late-commit check. The automatic emergency move (A1847) still needs the paired Test Cloud check (D685) described above.
 
 ## Loose ends left by the SQLite failover-loop prototype gate
 

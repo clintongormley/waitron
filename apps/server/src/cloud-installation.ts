@@ -17,6 +17,7 @@ import {
   freshHandoverTunnelKey,
   placedForAnotherKey,
   readTunnelPublicKey,
+  remoteAccessEnabledFor,
   remoteAccessListed,
 } from "./cloud-tunnel.js";
 import "./errors.js";
@@ -350,8 +351,22 @@ export async function readInstallationReply(response: Response): Promise<unknown
     new TextDecoder("utf-8", { fatal: true }).decode(await readCloudResponseBytes(response, 65536)),
   );
 }
+/** False once access was turned on and later off: the boxes do not tell each other that it is off. */
+export function canHandOver(state: CloudInstallationCredentials): boolean {
+  const c = state.lifecycle;
+  const remote = c?.view?.services.find((s) => s.service === "remote_access");
+  return (
+    !!state.view?.registration &&
+    !c?.revoked &&
+    c?.pending?.action !== "revoke" &&
+    (remoteAccessEnabledFor(state) || remote?.state === "unconfigured")
+  );
+}
 export async function renewCloudHandover(
-  credentials: Pick<CloudInstallationCredentials, "origin" | "privateKey" | "publicKey">,
+  credentials: Pick<
+    CloudInstallationCredentials,
+    "origin" | "environment" | "privateKey" | "publicKey"
+  >,
   binding: Pick<CloudRegistration, "installationId" | "venueId">,
   signal: AbortSignal,
 ) {
@@ -377,7 +392,7 @@ export async function renewCloudHandover(
       organisationId: value.organisationId as string,
       legalBusinessId: value.legalBusinessId as string,
     };
-    const state = { ...credentials, environment: "test" as const, view: { registration } };
+    const state = { ...credentials, view: { registration } };
     const view = readView(value, state),
       lease = readLease(value.lease, state);
     if (
@@ -406,6 +421,42 @@ export function markRevoked(c: CloudInstallationState): void {
   delete c.pending;
   delete c.lease;
 }
+/** The body of a renewal: it names the saved spare only while that spare may take over. */
+async function renewalBody(
+  state: CloudInstallationCredentials,
+  validateEmergencySpare: CloudConnectionOptions["validateEmergencySpare"],
+): Promise<string> {
+  const { emergencySpare } = state;
+  if (!emergencySpare || !validateEmergencySpare || !canHandOver(state)) return "{}";
+  const p = pendingRequest("renew", undefined, encodeEmergencySpareRenewal(emergencySpare));
+  const spare = (() => {
+    try {
+      return readEmergencySpareRenewal({
+        ...p,
+        action: "renew",
+        origin: state.origin,
+        installationId: state.view!.registration!.installationId,
+        issuedAt: Date.now(),
+      });
+    } catch {
+      return undefined;
+    }
+  })();
+  return spare && (await validateEmergencySpare(spare)) ? p.body : "{}";
+}
+function namedSpareRefused(
+  { action, body }: { action: string; body: string },
+  response: Response,
+  value: unknown,
+): boolean {
+  return (
+    action === "renew" &&
+    body !== "{}" &&
+    response.status === 401 &&
+    object(value) &&
+    value.error === "invalid_proof"
+  );
+}
 export function installationClient<T extends CloudInstallationCredentials>(
   state: T,
   save: (state: T) => Promise<void>,
@@ -421,28 +472,11 @@ export function installationClient<T extends CloudInstallationCredentials>(
 ) {
   const { onEmergencyChart, validateEmergencySpare, onEmergencySpareRefused } = callbacks ?? {};
   const c = (state.lifecycle ??= { unavailable: false, revoked: false });
-  async function renewalBody() {
-    const { emergencySpare } = state;
-    if (!emergencySpare) return "{}";
-    if (state.environment === "test" && remoteAccessListed(state) && validateEmergencySpare) {
-      const p = pendingRequest("renew", undefined, encodeEmergencySpareRenewal(emergencySpare));
-      const spare = (() => {
-        try {
-          return readEmergencySpareRenewal({
-            ...p,
-            action: "renew",
-            origin: state.origin,
-            installationId: state.view!.registration!.installationId,
-            issuedAt: Date.now(),
-          });
-        } catch {
-          return undefined;
-        }
-      })();
-      if (spare && (await validateEmergencySpare(spare))) return p.body;
-    }
-    delete state.emergencySpare;
-    return "{}";
+  async function currentRenewalBody() {
+    const body = await renewalBody(state, validateEmergencySpare);
+    // Kept while access is off, so that turning it on can name the spare at once.
+    if (body === "{}" && canHandOver(state)) delete state.emergencySpare;
+    return body;
   }
   async function exchange(
     signal?: AbortSignal,
@@ -457,7 +491,7 @@ export function installationClient<T extends CloudInstallationCredentials>(
     }
     if (!p) return;
     if (p.action === "renew" && p.body !== "{}") {
-      const body = await renewalBody();
+      const body = await currentRenewalBody();
       if (body !== p.body) {
         await prepare("renew", body);
         p = c.pending!;
@@ -469,13 +503,7 @@ export function installationClient<T extends CloudInstallationCredentials>(
       const response = await postCloudInstallation(state, p.action, p, signal);
       const value = await readInstallationReply(response);
       if (!response.ok) {
-        if (
-          p.action === "renew" &&
-          p.body !== "{}" &&
-          response.status === 401 &&
-          object(value) &&
-          value.error === "invalid_proof"
-        ) {
+        if (namedSpareRefused(p, response, value)) {
           onEmergencySpareRefused?.();
           await prepare("renew", "{}");
           return exchange(signal);
@@ -511,7 +539,7 @@ export function installationClient<T extends CloudInstallationCredentials>(
             await callbacks?.onReplacementChart?.(value.replacementChart, state);
             checkingReplacement = false;
           }
-          if (state.environment === "test" && onEmergencyChart && "emergencyChart" in value) {
+          if (onEmergencyChart && "emergencyChart" in value) {
             // The retired lease is unusable while a failed local write awaits a retry.
             delete c.lease;
             if (!(await onEmergencyChart(value.emergencyChart))) c.emergencyChartUnconfirmed = true;
@@ -572,7 +600,7 @@ export function installationClient<T extends CloudInstallationCredentials>(
       c.lease,
       body ??
         (action === "renew"
-          ? await renewalBody()
+          ? await currentRenewalBody()
           : action === "configuration"
             ? configurationBody(callbacks?.managementOrigin)
             : undefined),
@@ -752,6 +780,7 @@ export async function startupReplacement(
   signal: AbortSignal,
   environment: "test" | "production",
   wentLive?: () => void,
+  validateEmergencySpare?: CloudConnectionOptions["validateEmergencySpare"],
 ) {
   const state = await read().catch((error: unknown) => {
     if (error instanceof AppError && error.code === "cloud.state_invalid") return undefined;
@@ -759,12 +788,19 @@ export async function startupReplacement(
   });
   if (state?.environment !== environment || !state.view?.registration || state.lifecycle?.revoked)
     return;
-  const reply = await postCloudInstallation(state, "renew", pendingRequest("renew"), signal);
-  if (reply.status === 408 || reply.status === 429 || reply.status >= 500) unavailable();
-  const value = await readInstallationReply(reply);
+  const ask = async (body: string) => {
+    const request = pendingRequest("renew", undefined, body);
+    const reply = await postCloudInstallation(state, "renew", request, signal);
+    if (reply.status === 408 || reply.status === 429 || reply.status >= 500) unavailable();
+    const value = await readInstallationReply(reply);
+    return { reply, value, spareRefused: namedSpareRefused(request, reply, value) };
+  };
+  let answer = await ask(await renewalBody(state, validateEmergencySpare));
+  if (answer.spareRefused) answer = await ask("{}");
+  const { reply, value } = answer;
   if (reply.status === 403 && object(value) && value.error === "revoked") {
     await checkCurrent(read, state);
     if (environment === "test" && value.wentLive === true) wentLive?.();
-    return environment === "production" ? value.replacementChart : value.emergencyChart;
+    return value.replacementChart ?? value.emergencyChart;
   }
 }

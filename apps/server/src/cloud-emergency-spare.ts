@@ -122,13 +122,13 @@ export function emergencySpareFromReply(
 
 export function emergencySpareReader(
   { db, node, nodeId }: PeerStatusApiDeps,
-  config: { stateDir: string; tunnelControlDir?: string; environment: string },
+  config: { stateDir: string; tunnelControlDir?: string },
   cloud: Pick<CloudConnection, "plannedHandoverVenue" | "plannedHandoverOrigin"> | undefined,
   isMirror: () => boolean,
   follower: { readCloudVenueId(): Promise<string | null | undefined> } | undefined,
 ): PeerStatusApiDeps["readEmergencySpare"] {
   const { tunnelControlDir } = config;
-  if (!cloud || !tunnelControlDir || config.environment !== "preproduction") return;
+  if (!cloud || !tunnelControlDir) return;
   const path = join(config.stateDir, CLOUD_EMERGENCY_SPARE_FILE);
   const turn = createTurns();
   const readVenueId = async () => {

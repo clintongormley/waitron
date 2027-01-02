@@ -27,7 +27,7 @@ export function cloudMove(
     cloudConnection: cloud,
     cloudPrimary: isPrimary,
   }: {
-    config: { stateDir: string; tunnelControlDir?: string; environment: string };
+    config: { stateDir: string; tunnelControlDir?: string };
     chartPost: Pick<ChartPost, "settled">;
     log: Logger;
     cloudConnection: CloudConnection;
@@ -35,7 +35,7 @@ export function cloudMove(
   },
 ) {
   const { tunnelControlDir } = config;
-  if (config.environment !== "preproduction" || !tunnelControlDir) return;
+  if (!tunnelControlDir) return;
   const { db, node, nodeId } = deps;
   const send = createCloudHandoverSender({
     origin: cloud.plannedHandoverOrigin,

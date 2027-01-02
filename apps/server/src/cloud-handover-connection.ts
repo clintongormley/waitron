@@ -2,10 +2,10 @@ import type { EmergencySpare } from "@waitron/contract";
 import { codeOf } from "@waitron/server-kit";
 import type { CloudConnectionOptions, SavedCloudState } from "./cloud-client-types.js";
 import type { CloudHandoverSuccessor } from "./cloud-handover-sender.js";
-import { renewCloudHandover } from "./cloud-installation.js";
+import { canHandOver, renewCloudHandover } from "./cloud-installation.js";
 import type { CloudSignInState } from "./cloud-sign-in.js";
 import { sameEmergencySpareSource, type EmergencySpareBinding } from "./cloud-emergency-spare.js";
-import { remoteAccessListed, tunnelPlacement } from "./cloud-tunnel.js";
+import { tunnelPlacement } from "./cloud-tunnel.js";
 
 export function cloudHandoverConnection({
   options,
@@ -20,13 +20,7 @@ export function cloudHandoverConnection({
 }) {
   const { origin, environment } = options;
   function sourceOf(state: SavedCloudState | CloudSignInState | undefined) {
-    if (
-      environment !== "test" ||
-      !options.validateEmergencySpare ||
-      state?.version !== 2 ||
-      !remoteAccessListed(state)
-    )
-      return;
+    if (!options.validateEmergencySpare || state?.version !== 2 || !canHandOver(state)) return;
     const { venueId, installationId: sourceInstallationId } = state.view!.registration!;
     return { origin, venueId, sourceInstallationId };
   }
@@ -60,7 +54,7 @@ export function cloudHandoverConnection({
     },
     plannedHandoverOrigin: origin,
     async plannedHandoverVenue(readVenueId = options.readVenueId) {
-      if (environment !== "test" || (await readState())) return null;
+      if (await readState()) return null;
       return readVenueId();
     },
     async adoptPlannedHandover(
@@ -75,8 +69,8 @@ export function cloudHandoverConnection({
       authorized: () => Promise<boolean>,
       signal: AbortSignal,
     ) {
-      if (environment !== "test" || (await readState())) return false;
-      const credentials = { origin, privateKey, publicKey };
+      if (await readState()) return false;
+      const credentials = { origin, environment, privateKey, publicKey };
       const { registration, lifecycle } = await renewCloudHandover(
         credentials,
         { venueId, installationId },
@@ -85,9 +79,10 @@ export function cloudHandoverConnection({
       const remote = lifecycle.view.services.find(({ service }) => service === "remote_access");
       if (
         !remote ||
-        !["provisioning", "ready"].includes(remote.state) ||
-        remote.configuration.version !== 1 ||
-        !tunnelPlacement(remote.configuration, registration, tunnelPublicKey)
+        (remote.state !== "unconfigured" &&
+          (!["provisioning", "ready"].includes(remote.state) ||
+            remote.configuration.version !== 1 ||
+            !tunnelPlacement(remote.configuration, registration, tunnelPublicKey)))
       )
         return false;
       return run(
@@ -96,14 +91,13 @@ export function cloudHandoverConnection({
           const { organisationId, legalBusinessId } = registration;
           await save({
             ...credentials,
-            environment,
             venueId,
             requestId,
             lifecycle,
             version: 2,
             code: "",
             signedIn: true,
-            remoteAccessEnabled: true,
+            remoteAccessEnabled: remote.state !== "unconfigured",
             view: {
               requestId,
               venueId,
