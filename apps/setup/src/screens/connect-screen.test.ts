@@ -326,6 +326,27 @@ describe("setup-connect-screen: waiting", () => {
     expect(shell.leave.coordinator.isDirty([el])).toBe(false);
   });
 
+  it.each([
+    ["replaced", { state: "replaced" }],
+    ["approved", APPROVED],
+  ] as const)(
+    "keeps following the code while another page cancels until the join is %s",
+    async (outcome, answer) => {
+      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+      const api = stubApi(WAITING);
+      const { el } = await mount(api, { handle: "h1" });
+      api.joinState.mockResolvedValueOnce({ state: "none" }).mockResolvedValue(answer);
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(q(el, "[data-test=code]")).not.toBeNull();
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(text(el, "[data-test=state]")).toContain(
+        outcome === "approved"
+          ? "The main box added this box"
+          : "This page no longer has this join",
+      );
+    },
+  );
+
   it("reads the join every 2 seconds while it waits, but never while its own start is still waiting", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     const api = stubApi(WAITING);
@@ -437,27 +458,6 @@ describe("setup-connect-screen: No", () => {
     expect(api.startJoin).not.toHaveBeenCalled();
     expect(buttons(el)).toEqual(["back", "join"]);
   });
-
-  it.each([
-    ["mirror.join_waiting", WAITING],
-    ["mirror.join_waiting", CONFIRMED],
-  ] as const)(
-    "reads the join again, showing no words naming Start again over No, when No is refused with %s",
-    async (code, state) => {
-      const api = stubApi(state);
-      api.cancelJoin.mockRejectedValue({ code });
-      const { el } = await mount(api, { handle: "h1" });
-      api.joinState.mockResolvedValue({ state: "replaced" });
-      await press(el, "no");
-      await vi.waitFor(() =>
-        expect(text(el, "[data-test=state]")).toBe(
-          "This page no longer has this join. It may have been ended or replaced from another page or device, or this box may have restarted. Press Start again to get a new join code.",
-        ),
-      );
-      expect(await bottomOf(el)).toBe("");
-      expect(buttons(el)).toEqual(["back", "start-again"]);
-    },
-  );
 
   it("ends the request after this box's Join too", async () => {
     const api = stubApi(CONFIRMED);
@@ -1056,7 +1056,7 @@ describe("setup-connect-screen: an answer that arrives after the screen moved on
 
   it.each([
     ["ends", (cancel: Deferred<void>) => cancel.resolve()],
-    ["is refused", (cancel: Deferred<void>) => cancel.reject({ code: "mirror.join_waiting" })],
+    ["is refused", (cancel: Deferred<void>) => cancel.reject({ code: "mirror.join_approving" })],
   ] as const)(
     "drops a Start again whose cancel %s after the screen was taken away and shown again",
     async (_, settle) => {

@@ -294,6 +294,9 @@ export class SetupConnectScreen extends LitElement {
     try {
       const answer = await this.api.joinState(handle);
       if (generation !== this.#generation || !this.isConnected) return;
+      // A cancel on another page clears the attempt before the main box answers.
+      if (answer.state === "none" && this.view.state === "waiting")
+        return this.#readLater(generation);
       this.#show(answer, handle);
     } catch {
       if (generation !== this.#generation || !this.isConnected) return;
@@ -396,13 +399,10 @@ export class SetupConnectScreen extends LitElement {
     }
     this.confirming = false;
     if (!this.isConnected || handleOf(this.handle) !== handle) return;
-    // A held join's words name Start again, which this view does not draw; the read finds the view
-    // that does.
     if (
       refusal === undefined ||
       isJoinNotApproved(refusal) ||
-      refusal.code === "mirror.join_handle_invalid" ||
-      refusal.code === "mirror.join_waiting"
+      refusal.code === "mirror.join_handle_invalid"
     )
       void this.#read();
     else this.shownRefusal = { refusal, routedBack: false, words: CONFIRM_WORDS };
@@ -421,11 +421,6 @@ export class SetupConnectScreen extends LitElement {
       if (generation !== this.#generation || !this.isConnected) return;
       this.busy = false;
       const refusal = (error ?? {}) as Refusal;
-      // As on Join: the waiting view does not draw the Start again a held join's words name.
-      if (this.view.state === "waiting" && refusal.code === "mirror.join_waiting") {
-        void this.#read();
-        return;
-      }
       this.shownRefusal = { refusal, routedBack: false };
       if (this.view.state === "waiting" || this.view.state === "approved")
         this.#readLater(generation);

@@ -59,10 +59,9 @@ export function mountSetupJoinRoutes(app: Hono, deps: SetupDeps, log: Logger) {
       const primaryUrl = asString(body.primaryUrl, "primaryUrl");
       const previous = joinHolder;
       const handle = randomBytes(32).toString("base64url");
-      const holder = { handleHash: handleHash(handle), primaryUrl };
-      joinHolder = holder;
+      joinHolder = { handleHash: handleHash(handle), primaryUrl };
       const shown = await joinAttempt.start(primaryUrl).catch((error: unknown) => {
-        if (joinHolder === holder) joinHolder = previous;
+        joinHolder = previous;
         throw error;
       });
       return c.json({ ...shown, handle });
