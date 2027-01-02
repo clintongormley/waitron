@@ -1265,7 +1265,7 @@ it.each([true, false])(
     expect(el.shadowRoot!.querySelector("wt-input[name=name-es]")).toBeNull();
     await editName(el, 2, "Carton");
     await editName(el, 3, "ct");
-    el.locales = [...locales];
+    el.locales = [...locales, "fr"];
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector(".translation-action")!.textContent).toContain(
       t("translations.not_saved"),

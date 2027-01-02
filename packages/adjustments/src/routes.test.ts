@@ -178,6 +178,17 @@ describe("adjustment reason management routes", () => {
     expect(saved.status).toBe(200);
     expect(await saved.json()).toMatchObject({ names: { en: "Complaints", es: "Complaint (es)" } });
     expect(await db.select().from(contentSuggestions)).toEqual([]);
+    const [other] = (
+      await withTransaction(db, (tx) =>
+        resolveTranslationCells(tx, [{ ...ref, language: "es" }], {
+          fallbackLanguage: "en",
+          required: ["en", "es"],
+          contributions: [ADJUSTMENT_REASON_TRANSLATIONS],
+        }),
+      )
+    ).cells;
+    expect(other).toMatchObject({ text: "Complaint (es)" });
+    expect(other).not.toHaveProperty("was");
   });
 
   it("lets a manager create, edit, reorder and delete reasons", async () => {

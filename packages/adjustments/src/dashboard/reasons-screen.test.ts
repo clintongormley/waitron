@@ -1,3 +1,4 @@
+import { html } from "lit";
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -3213,6 +3214,27 @@ describe("permission-based limits", () => {
     await press(el, "save-limit");
     expect(api.saveSettings).toHaveBeenCalledWith({ maxBillComp: "0.00", revision: 4 });
   });
+});
+
+it("enables Save when a suggestion is rejected without changing the name", async () => {
+  const el = await mount(fakeApi());
+  let reject!: () => void;
+  let reviewed = false;
+  el.nameTranslations = () => ({
+    review: () => (reviewed ? { reviewedNames: { edits: [] } } : {}),
+    render(_languages, _name, names, _busy, change) {
+      reject = () => {
+        reviewed = true;
+        change(names);
+      };
+      return html``;
+    },
+  });
+  await press(el, "edit-c");
+  expect(button(el, "save-editor").disabled).toBe(true);
+  reject();
+  await el.updateComplete;
+  expect(button(el, "save-editor").disabled).toBe(false);
 });
 
 it("keeps only the main language field when regional versions are enabled", async () => {

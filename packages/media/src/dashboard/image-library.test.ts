@@ -1771,6 +1771,28 @@ it("starts again when reopened: no messages and Save quiet", async () => {
   expect(saveButton().hasAttribute("disabled")).toBe(true);
 });
 
+it("enables Save when a suggestion is rejected without changing the name", async () => {
+  await mount();
+  let reject!: () => void;
+  let reviewed = false;
+  el.nameTranslations = () => ({
+    review: () => (reviewed ? { reviewedNames: { edits: [] } } : {}),
+    render(_languages, _name, names, _busy, change) {
+      reject = () => {
+        reviewed = true;
+        change(names);
+      };
+      return html``;
+    },
+  });
+  click("[data-test=edit-one]");
+  await el.updateComplete;
+  expect(saveButton().hasAttribute("disabled")).toBe(true);
+  reject();
+  await el.updateComplete;
+  expect(saveButton().hasAttribute("disabled")).toBe(false);
+});
+
 it("labels the name fields by language, with the main language required", async () => {
   setLocale("es-ES");
   await mount();
