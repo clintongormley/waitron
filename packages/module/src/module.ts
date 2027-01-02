@@ -376,6 +376,13 @@ export type ProfileKitchenScreens = Readonly<
   Partial<Record<KitchenScreenKind, ProfileKitchenScreen>>
 >;
 
+export type ProfileKitchenScreenUpdates = Partial<
+  Record<
+    KitchenScreenKind,
+    Omit<ProfileKitchenScreen, "stationIds"> & { readonly stationIds?: readonly string[] | null }
+  >
+>;
+
 export interface DeviceKitchenScreen extends KitchenScreenScope {
   readonly kind: KitchenScreenKind;
 }
@@ -900,7 +907,7 @@ export interface VenueServiceContribution {
   setProfileKitchenScreens(
     tx: Transaction,
     profileId: string,
-    screens: ProfileKitchenScreens,
+    screens: ProfileKitchenScreenUpdates,
   ): Promise<void>;
   /** Copies a live source's kitchen screens, retaining its explicit empty zone bounds. */
   copyProfileKitchenScreens(tx: Transaction, sourceId: string, targetId: string): Promise<void>;

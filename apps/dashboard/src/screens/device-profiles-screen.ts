@@ -1811,9 +1811,12 @@ export class DeviceProfilesScreen extends LitElement {
       )
     )
       return undefined;
-    const screens = structuredClone(this.draftKitchenScreens);
+    const screens: NonNullable<ProfileSaveExtras["kitchenScreens"]> = structuredClone(
+      this.draftKitchenScreens,
+    );
     for (const scope of Object.values(screens)) {
-      if (scope.stationIds !== null)
+      if (!this.stationsRead) delete scope.stationIds;
+      else if (scope.stationIds != null)
         scope.stationIds = scope.stationIds.filter((id) =>
           this.stations.some((station) => station.active && station.id === id),
         );

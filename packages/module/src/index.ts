@@ -120,6 +120,7 @@ export type {
   KitchenScreenScope,
   ProfileKitchenScreen,
   ProfileKitchenScreens,
+  ProfileKitchenScreenUpdates,
   DeviceKitchenScreen,
   DeviceZoneSelection,
   DeviceZoneSelectionInput,

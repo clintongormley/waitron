@@ -23,11 +23,7 @@ import {
 import { IN_PROGRESS_PAYMENT_STATES, payments } from "@waitron/payments";
 import { getDeviceProfile, isSharedDisplay } from "@waitron/layouts";
 import type { DeviceKind, FormFactor } from "@waitron/layouts";
-import type {
-  KitchenScreenKind,
-  ProfileKitchenScreen,
-  ProfileKitchenScreens,
-} from "@waitron/module";
+import type { KitchenScreenKind, ProfileKitchenScreenUpdates } from "@waitron/module";
 import { requireSignedInDevice } from "./till-session.js";
 import { settleDevice } from "./device-equipment.js";
 import { KITCHEN_SCREEN_KINDS } from "@waitron/venue-service";
@@ -318,11 +314,13 @@ function asRecord(value: unknown): Record<string, unknown> {
 
 /** A profile request's `kitchenScreens`: absent stays absent; anything else must map each offered
  * kind to its lists. */
-export function parseProfileKitchenScreens(value: unknown): ProfileKitchenScreens | undefined {
+export function parseProfileKitchenScreens(
+  value: unknown,
+): ProfileKitchenScreenUpdates | undefined {
   if (value === undefined) return undefined;
   if (typeof value !== "object" || value === null || Array.isArray(value))
     throw new AppError("management.request_invalid", { field: KITCHEN_SCREENS_FIELD });
-  const screens: Partial<Record<KitchenScreenKind, ProfileKitchenScreen>> = {};
+  const screens: ProfileKitchenScreenUpdates = {};
   for (const [kind, scope] of Object.entries(value)) {
     if (
       !KITCHEN_SCREEN_KINDS.includes(kind as KitchenScreenKind) ||
@@ -335,7 +333,7 @@ export function parseProfileKitchenScreens(value: unknown): ProfileKitchenScreen
     if (display !== undefined && (kind === "station" || typeof display !== "boolean"))
       throw new AppError("management.request_invalid", { field: KITCHEN_SCREENS_FIELD });
     screens[kind as KitchenScreenKind] = {
-      stationIds: screenIds(lists.stationIds),
+      ...(lists.stationIds === undefined ? {} : { stationIds: screenIds(lists.stationIds) }),
       zoneIds: screenIds(lists.zoneIds),
       ...(display === undefined ? {} : { showNonPassStations: display }),
     };

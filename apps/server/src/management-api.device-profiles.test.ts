@@ -1565,6 +1565,31 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
       ...extra,
     });
 
+    it("keeps the saved stations when an edit sends only the pass display choice", async () => {
+      const app = mountApp();
+      const { grill } = await kitchenChoices();
+      const name = uniqueName("Pass");
+      const headers = { ...JSON_HEADERS, cookie: managerCookie };
+      const created = await app.request("/management-api/device-profiles", {
+        method: "POST",
+        headers,
+        body: JSON.stringify(kitchen(name, { kitchenScreens: { pass: { stationIds: [grill] } } })),
+      });
+      expect(created.status).toBe(201);
+      const { id } = (await created.json()) as ProfileRow;
+      const edited = await app.request(`/management-api/device-profiles/${id}`, {
+        method: "PUT",
+        headers,
+        body: JSON.stringify(
+          kitchen(name, { kitchenScreens: { pass: { showNonPassStations: false } } }),
+        ),
+      });
+      expect(edited.status).toBe(200);
+      expect(await screensOf(app, id)).toEqual({
+        pass: { stationIds: [grill], zoneIds: null, showNonPassStations: false },
+      });
+    });
+
     it("saving a smaller profile scope immediately changes its devices without a narrowing notice", async () => {
       const app = mountApp();
       const { grill, cold } = await kitchenChoices();

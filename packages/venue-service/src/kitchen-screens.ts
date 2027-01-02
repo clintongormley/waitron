@@ -13,6 +13,7 @@ import type {
   KitchenScreenScope,
   ProfileKitchenScreen,
   ProfileKitchenScreens,
+  ProfileKitchenScreenUpdates,
   ResolvedKitchenScreen,
   ScreenSlot,
 } from "@waitron/module";
@@ -94,19 +95,19 @@ async function visibleViews(
   return byProfile;
 }
 
-async function liveFormFactor(tx: Transaction, profileId: string): Promise<string> {
+async function liveKitchenViews(tx: Transaction, profileId: string): Promise<StoredKitchenViews> {
   const [profile] = await tx
-    .select({ formFactor: deviceProfiles.formFactor })
+    .select({ views: deviceProfiles.kitchenViews })
     .from(deviceProfiles)
     .where(and(eq(deviceProfiles.id, profileId), isNull(deviceProfiles.retiredAt)));
   if (profile === undefined) refuse("profileId", "not_found");
-  return profile.formFactor;
+  return profile.views;
 }
 
 export async function setProfileKitchenScreens(
   tx: Transaction,
   profileId: string,
-  screens: ProfileKitchenScreens,
+  screens: ProfileKitchenScreenUpdates,
 ): Promise<void> {
   const stored = (await readStored(tx, [profileId])).get(profileId) ?? {};
   return replaceProfileKitchenScreens(tx, profileId, screens, stored, stored);
@@ -117,7 +118,7 @@ export async function copyProfileKitchenScreens(
   sourceId: string,
   targetId: string,
 ): Promise<void> {
-  await liveFormFactor(tx, sourceId);
+  await liveKitchenViews(tx, sourceId);
   const stored = (await readStored(tx, [sourceId])).get(sourceId) ?? {};
   await replaceProfileKitchenScreens(tx, targetId, stored, stored, {});
 }
@@ -125,12 +126,12 @@ export async function copyProfileKitchenScreens(
 async function replaceProfileKitchenScreens(
   tx: Transaction,
   profileId: string,
-  screens: ProfileKitchenScreens,
+  screens: ProfileKitchenScreenUpdates,
   stored: MutableScreens,
   /** The target's own stored screens, whose display values a screen omitting one keeps. */
   kept: MutableScreens,
 ): Promise<void> {
-  await liveFormFactor(tx, profileId);
+  const current = await liveKitchenViews(tx, profileId);
   const kinds = KITCHEN_SCREEN_KINDS.filter((kind) => screens[kind] !== undefined);
   if (kinds.length > 1) refuse("kitchenScreens", "one_only");
   const views: StoredKitchenViews = {};
@@ -138,7 +139,10 @@ async function replaceProfileKitchenScreens(
     const scope = screens[kind]!;
     const fields = LIST_FIELDS[kind];
     if (fields.zones === null && scope.zoneIds !== null) refuse("kitchenScreens", "not_for_screen");
-    const stationIds = await checkedStations(tx, scope.stationIds, fields);
+    const stationIds =
+      scope.stationIds === undefined
+        ? (current[kind]?.stationIds ?? null)
+        : await checkedStations(tx, scope.stationIds, fields);
     const zoneIds = await checkedZones(tx, scope.zoneIds, stored[kind], fields);
     const showNonPassStations = hasDisplay(kind)
       ? (scope.showNonPassStations ?? kept[kind]?.showNonPassStations ?? true)

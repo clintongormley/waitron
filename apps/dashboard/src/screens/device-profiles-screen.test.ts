@@ -2365,6 +2365,20 @@ describe("device-profiles-screen kitchen screens", () => {
     });
   });
 
+  it("omits unread stations when changing what the pass shows", async () => {
+    const { api, el } = await edit(
+      kitchen,
+      { pass: { stationIds: ["s1"], zoneIds: null } },
+      { listStations: vi.fn().mockRejectedValue({ code: "connection.failed" }) },
+    );
+    toggle(el, "profile-pass-screen-other-stations", false);
+    await flush(el);
+    await save(el);
+    expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![6]).toEqual({
+      kitchenScreens: { pass: { zoneIds: null, showNonPassStations: false } },
+    });
+  });
+
   it("draws the switch under a till's Pass list and sends it switched off", async () => {
     const { api, el } = await edit(till, { pass: { stationIds: null, zoneIds: null } });
     toggle(el, "profile-pass-screen-other-stations", false);
