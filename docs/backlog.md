@@ -507,8 +507,9 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
   it open. See the [design](superpowers/specs/2027-01-01-a2780-simpler-drawer-and-floats-design.md)
   for the remaining changes to counts, reminders and shared controls.
 
-- **A2796. Simpler devices, profiles and hardware choices, and eight faults (owner, 2027-01-01).** A default belt printer reaches the phone. A save sends only what changed, and saves all of it or nothing. Parts 3 to 9 are left, in the
-  [design](superpowers/specs/2027-01-01-a2796-simpler-devices-and-profiles-design.md). Part 8 marks unavailable card readers in Devices (drawings 06 and 07).
+- **A2796. Simpler devices, profiles and hardware choices (owner, 2027-01-01).**
+  Each profile keeps one department (owner, 2027-01-02). The box should copy a profile from its saved settings.
+  See the [design](superpowers/specs/2027-01-01-a2796-simpler-devices-and-profiles-design.md) for the remaining till hardware, Dashboard and cleanup work in parts 7–9.
 
 - **Cash handed back for a voided cash sale is recorded nowhere** — OPEN (found 2026-09-24 by #605).
   A void writes no payment or refund row, so if staff give a customer cash back, the void's day
