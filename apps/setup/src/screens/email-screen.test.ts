@@ -460,7 +460,7 @@ const diagnostics = [
   [
     "email.test_refused",
     null,
-    "This mail server didn't confirm that it accepted the test message. Check these settings, then send the test message again.",
+    "This mail server didn't confirm that it accepted the test message. Check these settings and this box's internet connection, then send the test message again.",
   ],
   ["email.test_future_provider_detail", null, "Request unsuccessful, please try again."],
 ] as const;

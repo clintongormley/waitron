@@ -635,6 +635,10 @@ export const startCa: Record<keyof typeof startEn, string> = {
 };
 
 export const startValencia = {
+  "cloud_sign_in.error":
+    "No s’ha completat l’inici de sessió a Waitron Cloud. Prem «Inicia sessió a Waitron Cloud» per a tornar-ho a provar o «Omet» per a continuar sense iniciar sessió.",
+  "cloud_sign_in.expired":
+    "La sessió a Waitron Cloud ha caducat. Prem «Inicia sessió a Waitron Cloud» per a tornar-hi a entrar.",
   "connect.intro":
     "Este servidor s’unix al principal com a servidor de reserva. Guarda una còpia al dia de les dades del restaurant i pot prendre el relleu si el principal falla.",
   "successor.heading": "Pot ser que un altre servidor haja pres el relleu",

@@ -45,7 +45,7 @@ export const venueEu: Record<keyof typeof venueEn, string> = {
   "email.from.error": "Idatzi igorlearen baliozko helbide elektroniko bat.",
   "email.accepted": "Posta-zerbitzariak proba-mezua onartu du. Begiratu sarrerako ontzia.",
   "email.test_host_not_found":
-    "Ez da izen hori duen posta-zerbitzaririk aurkitu. Egiaztatu izena eta zerbitzari honen Interneteko konexioa.",
+    "Ez da izen hori duen posta-zerbitzaririk aurkitu. Egiaztatu izena eta Waitron zerbitzari honen Interneteko konexioa.",
   "email.test_connection_refused":
     "Posta-zerbitzari honek konexioa ukatu du ataka honetan. Egiaztatu ataka.",
   "email.test_starttls_refused":
@@ -53,7 +53,7 @@ export const venueEu: Record<keyof typeof venueEn, string> = {
   "email.test_tls_refused":
     "Posta-zerbitzari honek ez du TLS onartzen ataka honetan. Aukeratu STARTTLS edo probatu beste ataka bat.",
   "email.test_certificate_untrusted":
-    "Posta-zerbitzari honen ziurtagiria ez da fidagarria. Horregatik, Waitron-ek ez dio zure pasahitza bidali. Egiaztatu zerbitzariaren izena zuzena dela.",
+    "Posta-zerbitzari honen ziurtagiria ez da fidagarria. Horregatik, Waitronek ez dio zure pasahitza bidali. Egiaztatu zerbitzariaren izena zuzena dela.",
   "email.test_login_refused":
     "Posta-zerbitzari honek erabiltzaile-izen eta pasahitz hauek ukatu ditu. Egiaztatu biak eta bidali berriro proba-mezua.",
   "email.test_login_required":
@@ -61,7 +61,7 @@ export const venueEu: Record<keyof typeof venueEn, string> = {
   "email.test_timeout":
     "Posta-zerbitzari honekin harremanetan jartzeko denbora agortu da. Egiaztatu posta-zerbitzariaren izena eta ataka, eta ziurtatu Waitron zerbitzari hau internetera konektatuta dagoela.",
   "email.test_refused":
-    "Posta-zerbitzari honek ez du baieztatu proba-mezua onartu duenik. Egiaztatu ezarpen hauek eta bidali berriro proba-mezua.",
+    "Posta-zerbitzari honek ez du baieztatu proba-mezua onartu duenik. Egiaztatu ezarpen hauek eta Waitron zerbitzari honen Interneteko konexioa, eta bidali berriro proba-mezua.",
   "email.failed": "Eragiketak huts egin du, saiatu berriro.",
   "email.back": "Atzera",
   "email.next": "Jarraitu",
@@ -202,7 +202,7 @@ export const venueEu: Record<keyof typeof venueEn, string> = {
   "cert.file_label": "Ziurtagiriaren fitxategia (.pfx edo .p12)",
   "cert.file_help_label": "Ziurtagiriaren fitxategiari buruzko laguntza",
   "cert.file_help":
-    "Aukeratu esportatutako sinadura-ziurtagiria, gako pribatua barne, Waitron zerbitzari honek zerga-erregistroak sina ditzan.",
+    "Aukeratu esportatutako sinadura-ziurtagiria, gako pribatua barne, Waitron zerbitzari honek fakturak AEATri bidal diezazkion.",
   "cert.loaded": "Ziurtagiria kargatu da.",
   "cert.loaded_named": "Ziurtagiria kargatu da — {name}.",
   "cert.passphrase_label": "Ziurtagiriaren pasahitza",

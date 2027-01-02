@@ -45,7 +45,7 @@ export const venueGl: Record<keyof typeof venueEn, string> = {
   "email.from.error": "Introduce un enderezo válido para o remitente.",
   "email.accepted": "O servidor de correo aceptou a proba. Revisa a túa bandexa.",
   "email.test_host_not_found":
-    "Non se atopou ningún servidor de correo con este nome. Comproba o nome e a conexión a internet deste servidor.",
+    "Non se atopou ningún servidor de correo con este nome. Comproba o nome e a conexión a internet deste servidor de Waitron.",
   "email.test_connection_refused":
     "Este servidor de correo rexeitou a conexión neste porto. Comproba o porto.",
   "email.test_starttls_refused":
@@ -61,7 +61,7 @@ export const venueGl: Record<keyof typeof venueEn, string> = {
   "email.test_timeout":
     "Esgotouse o tempo de espera ao contactar con este servidor de correo. Comproba o nome do servidor, o porto e que este servidor de Waitron teña conexión a internet.",
   "email.test_refused":
-    "Este servidor de correo non confirmou que aceptase a mensaxe de proba. Comproba estes axustes e volve enviar a mensaxe de proba.",
+    "Este servidor de correo non confirmou que aceptase a mensaxe de proba. Comproba estes axustes e a conexión a internet deste servidor de Waitron, e volve enviar a mensaxe de proba.",
   "email.failed": "Non se puido completar a solicitude. Téntao de novo.",
   "email.back": "Atrás",
   "email.next": "Continúa",
@@ -202,7 +202,7 @@ export const venueGl: Record<keyof typeof venueEn, string> = {
   "cert.file_label": "Ficheiro do certificado (.pfx ou .p12)",
   "cert.file_help_label": "Axuda sobre o ficheiro do certificado",
   "cert.file_help":
-    "Escolle o certificado de sinatura exportado, coa súa chave privada, para que este servidor poida asinar os rexistros fiscais.",
+    "Escolle o certificado de sinatura exportado, coa súa chave privada, para que este servidor poida enviar facturas á AEAT.",
   "cert.loaded": "Certificado cargado.",
   "cert.loaded_named": "Certificado cargado — {name}.",
   "cert.passphrase_label": "Contrasinal do certificado",
@@ -224,7 +224,7 @@ export const venueGl: Record<keyof typeof venueEn, string> = {
   "cert.refusal.old_encryption":
     "Este ficheiro de certificado usa un cifrado antigo que este servidor non pode abrir. Volve exportar o certificado desde un navegador ou ordenador máis recente e escolle o ficheiro novo.",
   "cert.refusal.no_private_key":
-    "Este ficheiro de certificado non inclúe unha clave privada utilizable, polo que este servidor non pode enviar facturas á AEAT con el. Volve exportar o certificado coa súa clave privada e escolle o ficheiro novo.",
+    "Este ficheiro de certificado non inclúe unha chave privada utilizable, polo que este servidor non pode enviar facturas á AEAT con el. Volve exportar o certificado coa súa chave privada e escolle o ficheiro novo.",
   "cert.refusal.expired": "Este certificado caducou. Escolle un vixente.",
   "cert.refusal.invalid_tax_id": "O NIF deste certificado non é válido. Escolle outro certificado.",
   "cert.refusal.not_yet_valid":

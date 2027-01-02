@@ -466,7 +466,7 @@ export const finishValencia = {
   "provisioning.slow":
     "Està tardant més del que és habitual. Mantín esta pàgina oberta perquè ho continue comprovant.",
   "provisioning.attention":
-    "El servidor s’ha reiniciat, però encara no pot cobrar. Mantín esta pàgina oberta. La comprovació es repeteix automàticament.",
+    "El servidor s’ha reiniciat, però encara no pot cobrar. Mantín esta pàgina oberta. La comprovació es repetix automàticament.",
   "done.slow_restart":
     "Està tardant més del que és habitual. Restaurar una còpia de seguretat gran pot tardar uns quants minuts. Mantín esta pàgina oberta perquè ho continue comprovant.",
   "done.extended_restart":

@@ -266,7 +266,7 @@ it("returns to editable details after confirming an internal code refusal left n
   const form = await screen(app, "venue");
   expect(form).toHaveProperty(
     "errorMessage",
-    "This box didn’t accept these details. Check them and try again.",
+    "This box didn't accept these details. Check them and try again.",
   );
   emit(app, "setup-advance");
   await screen(app, "cert");
@@ -818,7 +818,7 @@ it("shows the duplicate-tab refusal without discarding the original owner's proo
   expect(
     (recovery.querySelector("wt-form-actions") as HTMLElement & { error: string }).error,
   ).toContain(
-    "This request wasn't carried out. This setup may have changed after this page last read it. Reload this page to see where this setup is now.",
+    "This request wasn't carried out. This setup may have changed after this page last read it. Reload this page to see how far this setup has got.",
   );
   expect(sessionStorage.getItem(FIRST_SETUP_SESSION_KEY)).toBe(saved);
   expect(first.app.shadowRoot!.querySelector("[data-test=screen-cert]")).not.toBeNull();

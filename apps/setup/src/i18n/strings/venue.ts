@@ -59,7 +59,7 @@ export const venueEn = {
   "email.test_timeout":
     "Timed out contacting this mail server. Check the mail server name and port, and that this box is connected to the internet.",
   "email.test_refused":
-    "This mail server didn't confirm that it accepted the test message. Check these settings, then send the test message again.",
+    "This mail server didn't confirm that it accepted the test message. Check these settings and this box's internet connection, then send the test message again.",
   "email.failed": "Request unsuccessful, please try again.",
   "email.back": "Back",
   "email.next": "Continue",
@@ -209,7 +209,7 @@ export const venueEn = {
   "cert.file_label": "Certificate file (.pfx or .p12)",
   "cert.file_help_label": "Help with certificate file",
   "cert.file_help":
-    "Choose the exported signing certificate, including its private key, so this box can sign fiscal records.",
+    "Choose the exported signing certificate, including its private key, so this box can send invoices to AEAT.",
   "cert.loaded": "Certificate loaded.",
   "cert.loaded_named": "Certificate loaded — {name}.",
   "cert.passphrase_label": "Certificate password",
@@ -317,7 +317,7 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "email.from.error": "Introduce una dirección válida para el remitente.",
   "email.accepted": "El servidor de correo ha aceptado la prueba. Revisa tu bandeja.",
   "email.test_host_not_found":
-    "No se ha encontrado ningún servidor de correo con este nombre. Comprueba el nombre y la conexión a internet de este servidor.",
+    "No se ha encontrado ningún servidor de correo con este nombre. Comprueba el nombre y la conexión a internet de este servidor Waitron.",
   "email.test_connection_refused":
     "Este servidor de correo ha rechazado la conexión en este puerto. Comprueba el puerto.",
   "email.test_starttls_refused":
@@ -333,7 +333,7 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "email.test_timeout":
     "Se ha agotado el tiempo de espera al contactar con este servidor de correo. Comprueba el nombre del servidor, el puerto y que este servidor Waitron tenga conexión a internet.",
   "email.test_refused":
-    "Este servidor de correo no ha confirmado que haya aceptado el mensaje de prueba. Comprueba estos ajustes y vuelve a enviar el mensaje de prueba.",
+    "Este servidor de correo no ha confirmado que haya aceptado el mensaje de prueba. Comprueba estos ajustes y la conexión a internet de este servidor Waitron, y vuelve a enviar el mensaje de prueba.",
   "email.failed": "No se pudo completar la solicitud. Inténtalo de nuevo.",
   "email.back": "Atrás",
   "email.next": "Continuar",
@@ -484,7 +484,7 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "cert.file_label": "Archivo del certificado (.pfx o .p12)",
   "cert.file_help_label": "Ayuda sobre el archivo del certificado",
   "cert.file_help":
-    "Elige el certificado de firma exportado, con su clave privada, para que este servidor pueda firmar los registros fiscales.",
+    "Elige el certificado de firma exportado, con su clave privada, para que este servidor pueda enviar facturas a la AEAT.",
   "cert.loaded": "Certificado cargado.",
   "cert.loaded_named": "Certificado cargado — {name}.",
   "cert.passphrase_label": "Contraseña del certificado",
@@ -594,7 +594,7 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "email.accepted":
     "El servidor de correu ha acceptat el missatge de prova. Revisa la bústia d’entrada.",
   "email.test_host_not_found":
-    "No s’ha trobat cap servidor de correu amb aquest nom. Comprova el nom i la connexió a internet d’aquest servidor.",
+    "No s’ha trobat cap servidor de correu amb aquest nom. Comprova el nom i la connexió a internet d’aquest servidor de Waitron.",
   "email.test_connection_refused":
     "Aquest servidor de correu ha rebutjat la connexió en aquest port. Comprova el port.",
   "email.test_starttls_refused":
@@ -610,7 +610,7 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "email.test_timeout":
     "S’ha esgotat el temps d’espera per connectar amb aquest servidor de correu. Comprova el nom del servidor, el port i que aquest servidor de Waitron tingui connexió a internet.",
   "email.test_refused":
-    "Aquest servidor de correu no ha confirmat que hagi acceptat el missatge de prova. Comprova aquests paràmetres i torna a enviar el missatge de prova.",
+    "Aquest servidor de correu no ha confirmat que hagi acceptat el missatge de prova. Comprova aquests paràmetres i la connexió a internet d’aquest servidor de Waitron, i torna a enviar el missatge de prova.",
   "email.failed": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   "email.back": "Enrere",
   "email.next": "Continua",
@@ -760,7 +760,7 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "cert.file_label": "Fitxer del certificat (.pfx o .p12)",
   "cert.file_help_label": "Ajuda sobre el fitxer del certificat",
   "cert.file_help":
-    "Tria el certificat de signatura que has exportat amb la clau privada. El servidor el necessita per a la signatura dels registres fiscals.",
+    "Tria el certificat de signatura que has exportat amb la clau privada. El servidor el necessita per a enviar factures a l’AEAT.",
   "cert.loaded": "S’ha carregat el certificat.",
   "cert.loaded_named": "S’ha carregat el certificat — {name}.",
   "cert.passphrase_label": "Contrasenya del certificat",
@@ -846,7 +846,7 @@ export const venueValencia = {
   "email.test_certificate_untrusted":
     "El certificat d’este servidor de correu no és de confiança i Waitron no li ha enviat la teua contrasenya. Comprova que el nom del servidor siga correcte.",
   "email.test_refused":
-    "Este servidor de correu no ha confirmat que haja acceptat el missatge de prova. Comprova estos paràmetres i torna a enviar el missatge de prova.",
+    "Este servidor de correu no ha confirmat que haja acceptat el missatge de prova. Comprova estos paràmetres i la connexió a internet d’este servidor de Waitron, i torna a enviar el missatge de prova.",
   "venue.staff_language.en": "Anglés",
   "venue.hint.postal_code": "Servix per a suggerir la província",
   "venue.hint.imported_day_start":
@@ -872,7 +872,7 @@ export const venueValencia = {
   "review.aeat_unreachable":
     "Este servidor no ha pogut confirmar si l’AEAT ha acceptat la factura de prova. Pot ser que l’AEAT no estiga disponible o que este servidor no tinga connexió a internet. Comprova la connexió a internet d’este servidor i torna a prémer «Activa este servidor».",
   "review.aeat_unreadable":
-    "L’AEAT ha respost, però la resposta que es mostra en esta pàgina no confirma si ha acceptat la factura de prova. Prem «Activa este servidor» per tornar-ho a provar.",
+    "L’AEAT ha respost, però la resposta que es mostra en esta pàgina no confirma si ha acceptat la factura de prova. Prem «Activa este servidor» per a tornar-ho a provar.",
   "cert.file_unreadable": "No s’ha pogut llegir este fitxer de certificat. Torna’l a triar.",
   "cert.refusal.unavailable":
     "Este servidor no ha pogut comprovar este certificat. Torna-ho a provar.",
@@ -896,7 +896,7 @@ export const venueValencia = {
   "email.cloud_unavailable":
     "Waitron Cloud no pot enviar els teus correus amb esta configuració. Configura el teu servidor de correu més avall.",
   "email.test_host_not_found":
-    "No s’ha trobat cap servidor de correu amb este nom. Comprova el nom i la connexió a internet d’este servidor.",
+    "No s’ha trobat cap servidor de correu amb este nom. Comprova el nom i la connexió a internet d’este servidor de Waitron.",
   "email.test_connection_refused":
     "Este servidor de correu ha rebutjat la connexió en este port. Comprova el port.",
   "email.test_starttls_refused":
@@ -908,5 +908,5 @@ export const venueValencia = {
   "email.test_login_required":
     "Este servidor de correu no accepta un nom d’usuari i una contrasenya en este port. Prova un altre port.",
   "email.test_timeout":
-    "S’ha esgotat el temps d’espera per connectar amb este servidor de correu. Comprova el nom del servidor, el port i que este servidor de Waitron tinga connexió a internet.",
+    "S’ha esgotat el temps d’espera per a connectar amb este servidor de correu. Comprova el nom del servidor, el port i que este servidor de Waitron tinga connexió a internet.",
 } satisfies Partial<typeof venueCa>;

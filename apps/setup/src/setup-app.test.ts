@@ -292,7 +292,7 @@ const SETUP_NOT_ACCEPTED = [
   setupEs["shell.setup_not_accepted"],
 ] as const;
 const SETUP_CONFLICT = [
-  "This request wasn't carried out. This setup may have changed after this page last read it. Reload this page to see where this setup is now.",
+  "This request wasn't carried out. This setup may have changed after this page last read it. Reload this page to see how far this setup has got.",
   setupEs["shell.setup_conflict"],
 ] as const;
 type HeldCode = "setup.owner_required" | "setup.attempt_uncertain" | "setup.attempt_conflict";
@@ -661,7 +661,7 @@ describe("setup-app", () => {
     expect(body).not.toContain(
       "Setup isn't available at this address. This box may already be set up, or this address may belong to another site. Check the address, then reload this page.",
     );
-    expect(body).toContain("This page couldn't check where this setup is. Try again.");
+    expect(body).toContain("This page couldn't check how far this setup has got. Try again.");
     expect(body).not.toContain("Can't reach the box.");
   });
 
@@ -1896,7 +1896,7 @@ describe("setup-app", () => {
       await flush(el);
       expect(el.shadowRoot!.querySelector("[data-test=screen-review]")).not.toBeNull();
       expect(actionRefusal(await screenHost(el, "review"))?.textContent).toBe(
-        "This box didn’t accept these details. Check them and try again.",
+        "This box didn't accept these details. Check them and try again.",
       );
     },
   );
@@ -1977,7 +1977,7 @@ describe("setup-app", () => {
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=screen-review]")).not.toBeNull();
     expect(actionRefusal(await screenHost(el, "review"))?.textContent).toBe(
-      "This box didn’t accept these details. Check them and try again.",
+      "This box didn't accept these details. Check them and try again.",
     );
   });
 
@@ -6781,7 +6781,7 @@ describe("first setup owner refusals", () => {
     ["setup.owner_required", ...SETUP_NOT_ACCEPTED],
     [
       "setup.attempt_conflict",
-      "This request wasn't carried out. This setup may have changed after this page last read it. Reload this page to see where this setup is now.",
+      "This request wasn't carried out. This setup may have changed after this page last read it. Reload this page to see how far this setup has got.",
       setupEs["shell.first_setup.attempt_conflict"],
     ],
     ["setup.attempt_uncertain", ...FIRST_SETUP_HELD.provision],

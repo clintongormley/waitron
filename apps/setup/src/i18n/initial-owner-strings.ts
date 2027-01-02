@@ -88,7 +88,7 @@ export const initialOwnerStrings = {
     recoverThen: "Then you choose the backup.",
     retireRecover: "Delete the old attempt and recover from a backup.",
     heldChanged:
-      "This request wasn't carried out. This setup may have changed after this page last read it. Press Reconnect to see where this setup is now.",
+      "This request wasn't carried out. This setup may have changed after this page last read it. Press Reconnect to see how far this setup has got.",
     keptFault:
       "This setup's database holds records that must never be deleted, so this setup can't be deleted. An unfinished setup shouldn't have any: this is a fault in Waitron.",
     wipeUnavailable:
@@ -113,7 +113,7 @@ export const initialOwnerStrings = {
     complete: "Setup is complete. Reconnect to the box.",
     reconnect: "Reconnect",
     secureConnection: "Set up secure connection",
-    statusUnreadable: "This page couldn't check where this setup is. Try again.",
+    statusUnreadable: "This page couldn't check how far this setup has got. Try again.",
     requestUnconfirmed:
       "The box didn't confirm whether it carried out this request. Reload this page to check.",
     scope: "This setup has already started, so its details can't be changed.",

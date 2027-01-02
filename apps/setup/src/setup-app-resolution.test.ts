@@ -190,7 +190,7 @@ it("Start again's confirmation words are the design's, in English and Spanish", 
     "Este servidor no ha podido confirmar que borrar esta configuración sea seguro, así que no se ha borrado nada. Pulsa «Reconectar» para volver a comprobarlo.",
   );
   expect(en.heldChanged).toBe(
-    "This request wasn't carried out. This setup may have changed after this page last read it. Press Reconnect to see where this setup is now.",
+    "This request wasn't carried out. This setup may have changed after this page last read it. Press Reconnect to see how far this setup has got.",
   );
   expect(es.heldChanged).toBe(
     "Esta petición no se ha llevado a cabo. Puede que esta configuración haya cambiado después de que esta página la leyera por última vez. Pulsa «Reconectar» para ver en qué punto está.",
@@ -603,7 +603,7 @@ it("a connection check refused storage.disk_full keeps the connection-failure wo
   const screen = () => q<HTMLElement & { errorMessage?: string }>(app, "screen-connection");
   await expect
     .poll(() => screen()?.errorMessage)
-    .toBe("This page couldn't check where this setup is. Try again.");
+    .toBe("This page couldn't check how far this setup has got. Try again.");
   expect(q(app, "screen-first-owner")).toBeNull();
 });
 

@@ -18,13 +18,13 @@ export const shellEn = {
   "shell.first_setup.owner_required":
     "This page no longer controls this setup, so it can't continue it. This setup may have been continued or stopped from another page or device.",
   "shell.first_setup.attempt_conflict":
-    "This request wasn't carried out. This setup may have changed after this page last read it. Reload this page to see where this setup is now.",
+    "This request wasn't carried out. This setup may have changed after this page last read it. Reload this page to see how far this setup has got.",
   "shell.first_setup.attempt_uncertain":
     "This box has an unfinished first setup. Reload this page to see how to continue.",
   "shell.setup_not_accepted":
     "This box refused this request, because it didn't come from the box's own page over a secure connection. Open this box's own address, starting with https://, then try again.",
   "shell.setup_conflict":
-    "This request wasn't carried out. This setup may have changed after this page last read it. Reload this page to see where this setup is now.",
+    "This request wasn't carried out. This setup may have changed after this page last read it. Reload this page to see how far this setup has got.",
   "shell.provisioning.first_setup_held":
     "This box has an unfinished first setup, so nothing else can be set up on it yet. Reload this page to see your choices for the unfinished setup.",
   "shell.restore.first_setup_held":
@@ -76,7 +76,7 @@ export const shellEn = {
   "shell.venue_error.other":
     "This box didn't accept these venue details ({code}). Check them, then try again.",
 
-  "shell.review.request_invalid": "This box didn’t accept these details. Check them and try again.",
+  "shell.review.request_invalid": "This box didn't accept these details. Check them and try again.",
   "shell.review.request_invalid_field":
     "This box didn't accept one of these details ({field}). Correct it with Edit, then press Provision this box again.",
   "shell.review.email_invalid":
@@ -667,6 +667,10 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
 };
 
 export const shellValencia = {
+  "shell.disk_master_key.unavailable":
+    "El servidor no ha pogut preparar el disc per a la clau mestra perquè el servei de disc no estava disponible. Torna-ho a provar d’ací a un minut.",
+  "shell.disk_master_key.retry":
+    "El servidor no ha pogut preparar el disc per a la clau mestra. Torna-ho a provar d’ací a un minut.",
   "shell.venue_error.import_hours":
     "L’horari d’obertura {day} d’esta configuració no encaixa amb la nova hora de canvi de dia comercial. Tria una altra hora a «Hora de canvi de dia comercial».",
   "shell.venue_error.import_week":
@@ -696,7 +700,7 @@ export const shellValencia = {
   "shell.setup_conflict":
     "No s’ha fet el que has demanat. Pot ser que la configuració haja canviat des de l’última consulta d’esta pàgina. Torna a carregar la pàgina per a veure com està ara.",
   "shell.setup_not_accepted":
-    "El servidor ha rebutjat la petició perquè no venia de la seua pròpia pàgina per una connexió segura. Obre l’adreça del servidor que comença per https:// i torna-ho a provar.",
+    "El servidor ha rebutjat la petició perquè no venia de la seua pròpia pàgina per una connexió segura. Obri l’adreça del servidor que comença per https:// i torna-ho a provar.",
   "shell.configuration.outdated":
     "Esta exportació de configuració fa servir un format antic que este servidor no pot importar. Actualitza Waitron al servidor original i descarrega una nova exportació de configuració.",
   "shell.configuration.counter_tables":
@@ -786,5 +790,5 @@ export const shellValencia = {
   "shell.review.email_invalid":
     "Este servidor no ha acceptat el correu de l’operador. Corregix-lo amb «Edita» i torna a prémer «Activa este servidor».",
   "shell.fiscal_test.required":
-    "Este servidor encara no pot registrar vendes reals perquè no ha pogut confirmar que l’AEAT haja acceptat una factura de prova per a esta configuració. Torna a carregar la pàgina per veure com continuar.",
+    "Este servidor encara no pot registrar vendes reals perquè no ha pogut confirmar que l’AEAT haja acceptat una factura de prova per a esta configuració. Torna a carregar la pàgina per a veure com continuar.",
 } satisfies Partial<typeof shellCa>;
