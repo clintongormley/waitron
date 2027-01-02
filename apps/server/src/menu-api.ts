@@ -30,9 +30,6 @@ import {
   deleteExtraList,
   extraListDependants,
   setVenueDefaultMenu,
-  readProductEditor,
-  type ProductEditorValue,
-  type ProductRouting,
 } from "@waitron/menu";
 import { authorizeManager, type Permission } from "@waitron/identity";
 import { readJsonBody } from "@waitron/server-kit";
@@ -139,8 +136,8 @@ export function mountMenuApi(app: Hono, deps: MenuApiDeps, log: Logger): void {
     }),
   );
 
-  /** Screen the editor body's optional course; null clears it. */
-  const screenRouting = (body: Record<string, unknown>): ProductRouting => {
+  /** Omission leaves the course untouched. A writer for null clears it. */
+  const screenRouting = (body: Record<string, unknown>) => {
     const value = body.courseId;
     if (value !== undefined && value !== null && typeof value !== "string") {
       throw new AppError("management.request_invalid", { field: "courseId" });
@@ -148,19 +145,8 @@ export function mountMenuApi(app: Hono, deps: MenuApiDeps, log: Logger): void {
     if (typeof value === "string" && !isUuid(value)) {
       throw new AppError("course.not_found", { courseId: value });
     }
-    return { courseId: value as string | null | undefined };
-  };
-
-  /** Save the course on the same transaction as the product. */
-  const applyRouting = async (
-    tx: Transaction,
-    saved: ProductEditorValue,
-    routing: ProductRouting,
-    at: Date,
-  ): Promise<ProductEditorValue> => {
-    if (routing.courseId === undefined) return saved;
-    await setProductCourse(tx, saved.id, routing.courseId, "any");
-    return readProductEditor(tx, saved.id, at);
+    if (value === undefined) return undefined;
+    return (tx: Transaction, id: string) => setProductCourse(tx, id, value, "any");
   };
 
   mountListSurface(app, gated, log, {
@@ -268,5 +254,5 @@ export function mountMenuApi(app: Hono, deps: MenuApiDeps, log: Logger): void {
       });
     }),
   );
-  mountMenuProductEditorRoutes(app, deps, gated, log, screenRouting, applyRouting);
+  mountMenuProductEditorRoutes(app, deps, gated, log, screenRouting);
 }

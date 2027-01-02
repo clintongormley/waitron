@@ -1,6 +1,7 @@
 import { asc, eq, inArray } from "drizzle-orm";
 import { extraListItems, extraLists, products, type Transaction } from "@waitron/db";
 import { buildMenuDocuments, documentSetMenuOffers } from "./menu-document.js";
+import { readRequiredProductRows } from "./required-product-rows.js";
 import { productsUsingUnit } from "./units.js";
 
 export interface ExtraOfferUsage {
@@ -69,6 +70,7 @@ export async function extraOfferUsageForUnitChange(
   tx: Transaction,
   productId: string,
 ): Promise<ExtraOfferUsage[]> {
+  await readRequiredProductRows(tx, [productId], "any");
   const inherited = await tx
     .select({ id: products.id })
     .from(products)

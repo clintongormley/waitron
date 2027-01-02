@@ -183,7 +183,7 @@ function undated(): Promise<string> {
 
 /** No section commits independently: a rejected association rolls back the complete product.
  * `rateDay` gives the day a changed takeaway rate starts from, and is called only when one will be
- * written; `at` is the instant of the read answered after the save ({@link readProductEditor}). */
+ * written. The final read at `at` must include any course written by `saveCourse`. */
 export async function saveProductEditor(
   tx: Transaction,
   productId: string | null,
@@ -191,6 +191,7 @@ export async function saveProductEditor(
   fallbackLanguage: string,
   rateDay: () => Promise<string> = undated,
   at?: Date,
+  saveCourse?: (tx: Transaction, productId: string) => Promise<void>,
 ): Promise<ProductEditorValue> {
   // An update reads the stored row first, because whether the body may leave inherited fields
   // blank depends on it; a create has no stored row and parses first.
@@ -323,6 +324,7 @@ export async function saveProductEditor(
     await writeProductModifiers(tx, productId, value.modifiers);
   }
   await settle?.();
+  await saveCourse?.(tx, productId);
   return readProductEditor(tx, productId, at);
 }
 

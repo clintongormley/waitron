@@ -184,6 +184,8 @@ Keep `pricingUnit` on `createProduct`. When removing the diet column, raise `MEN
 
 ## 6. Read and check once
 
+> 2 January 2027. The watcher narrowed the [plan](../plans/2027-01-02-a2788-product-reads.md) to three discarded reads. Keep the separate writes for unit, category and colour and the separate customer name read.
+
 One Save reads the product about ten times and its variants six (`box[3]`, by reading). Run: 22 database statements for a product with three variants in `saveProductEditor` alone, with nothing changed.
 
 - Save the course before the one final read. Write the unit, category and colour in the same update. Read the customer name with the row.

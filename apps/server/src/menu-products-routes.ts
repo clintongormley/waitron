@@ -15,14 +15,7 @@ import {
   type DeclarationMenu,
 } from "@waitron/menu";
 import { type Logger, requireManagementSession, readJsonBody } from "@waitron/server-kit";
-import {
-  AppError,
-  classifySavedTimeZone,
-  type ProductRouting,
-  type ProductEditorValue,
-  FALLBACK_LOCALE,
-  normaliseUuid,
-} from "@waitron/shared";
+import { AppError, classifySavedTimeZone, FALLBACK_LOCALE, normaliseUuid } from "@waitron/shared";
 import type { Hono } from "hono";
 import type { GatedWork } from "./content-translations-api.js";
 import type { MenuApiDeps } from "./menu-api-deps.js";
@@ -159,30 +152,26 @@ export function mountMenuProductEditorRoutes(
   deps: MenuApiDeps,
   gated: GatedWork,
   log: Logger,
-  screenRouting: (body: Record<string, unknown>) => ProductRouting,
-  applyRouting: (
-    tx: Transaction,
-    saved: ProductEditorValue,
-    routing: ProductRouting,
-    at: Date,
-  ) => Promise<ProductEditorValue>,
+  screenRouting: (
+    body: Record<string, unknown>,
+  ) => ((tx: Transaction, id: string) => Promise<void>) | undefined,
 ): void {
   app.post("/management-api/products/editor", (c) =>
     runBodyCategory(c, log, async () => {
       const sessionId = requireManagementSession(c);
       const body = await readJsonBody<Record<string, unknown>>(c);
-      const routing = screenRouting(body);
+      const saveCourse = screenRouting(body);
       const saved = await gated(c, sessionId, async (tx) => {
         const at = deps.clock.now().instant;
-        const product = await saveProductEditor(
+        return saveProductEditor(
           tx,
           null,
           body,
           deps.venueLocale ?? FALLBACK_LOCALE,
           () => takeawayVatDay(tx, deps, at),
           at,
+          saveCourse,
         );
-        return applyRouting(tx, product, routing, at);
       });
       return c.json(saved, 201);
     }),
@@ -206,12 +195,7 @@ export function mountMenuProductEditorRoutes(
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
       const productId = requireUuidParam(c.req.param("id"), "ProductId");
-      return c.json(
-        await gated(c, sessionId, async (tx) => {
-          await readProductEditor(tx, productId, deps.clock.now().instant);
-          return extraOfferUsageForUnitChange(tx, productId);
-        }),
-      );
+      return c.json(await gated(c, sessionId, (tx) => extraOfferUsageForUnitChange(tx, productId)));
     }),
   );
 
@@ -220,7 +204,7 @@ export function mountMenuProductEditorRoutes(
       const sessionId = requireManagementSession(c);
       const productId = requireUuidParam(c.req.param("id"), "ProductId");
       const body = await readJsonBody<Record<string, unknown>>(c);
-      const routing = screenRouting(body);
+      const saveCourse = screenRouting(body);
       return c.json(
         await gated(c, sessionId, async (tx) => {
           const family = [
@@ -236,10 +220,10 @@ export function mountMenuProductEditorRoutes(
             deps.venueLocale ?? FALLBACK_LOCALE,
             () => takeawayVatDay(tx, deps, at),
             at,
+            saveCourse,
           );
-          const routed = await applyRouting(tx, product, routing, at);
           const declarationMenus = await editorDeclarationMenus(tx, family, before);
-          return { ...routed, declarationMenus };
+          return { ...product, declarationMenus };
         }),
       );
     }),
