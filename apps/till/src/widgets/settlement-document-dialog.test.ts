@@ -180,10 +180,7 @@ it("shows the recipient's address without a province that names the city", async
   expect(el.shadowRoot!.textContent).not.toContain("28013 Madrid, Madrid");
 });
 
-it.each([
-  ["failed", "retry-receipt"],
-  ["done", "confirm-handover"],
-] as const)("keeps F1 receipt recovery after printing is %s", async (status, action) => {
+it("keeps F1 receipt recovery after printing is failed", async () => {
   const { el } = await mountWidget<TillSettlementDocumentDialog>(
     "till-settlement-document-dialog",
     {
@@ -198,12 +195,12 @@ it.each([
         },
       },
       invoicePrintersEnabled: true,
-      originalReceiptPrint: { status, jobId: "original", canRetry: status === "failed" },
+      originalReceiptPrint: { status: "failed", jobId: "original", canRetry: true },
     },
   );
   const heard = vi.fn();
-  el.addEventListener(action, heard);
-  const button = el.shadowRoot!.querySelector<HTMLElement>(`[data-test=${action}]`);
+  el.addEventListener("retry-receipt", heard);
+  const button = el.shadowRoot!.querySelector<HTMLElement>("[data-test=retry-receipt]");
   expect(button).not.toBeNull();
   button!.click();
   expect(heard).toHaveBeenCalledOnce();
@@ -1171,7 +1168,7 @@ describe("an original emailed or sent on A4 that may have arrived", () => {
     },
   });
 
-  it("keeps the receipt handover heading when only an emailed copy is uncertain", async () => {
+  it("says the printed invoice was delivered when only an emailed copy is uncertain", async () => {
     const copy = {
       ...attempt("email-copy", "email", "unknown"),
       designation: "duplicate" as const,
@@ -1191,7 +1188,7 @@ describe("an original emailed or sent on A4 that may have arrived", () => {
       },
     );
     expect(el.shadowRoot!.querySelector("[data-test=original-delivery] strong")?.textContent).toBe(
-      "Full invoice not delivered",
+      "Full invoice delivered",
     );
   });
 
@@ -1714,6 +1711,26 @@ describe("delivery after payment", () => {
     await expect
       .element(page.getByRole("button", { name: /Office is out of paper/ }), { timeout: 2000 })
       .toBeVisible();
+  });
+
+  it.each([
+    ["F1", "done", false, "Invoice printed on Bar"],
+    ["R1", "done", false, "Invoice printed on Bar"],
+    ["R1", "queued", false, "The original is waiting to print."],
+    ["R1", "failed", true, "Printing failed."],
+  ] as const)("says of an %s whose print is %s, linked: %s: %s", async (...row) => {
+    const [invoiceType, status, linked, says] = row;
+    const { el } = await mountWidget<TillSettlementDocumentDialog>(
+      "till-settlement-document-dialog",
+      {
+        ...unsent,
+        result: { ...invoiceOf("30.00"), invoiceType },
+        originalReceiptPrint: { status, jobId: "original", canRetry: linked, printerName: "Bar" },
+      },
+    );
+    const receipt = el.shadowRoot!.querySelector('[slot="receipt"]')!;
+    expect(receipt.textContent!.trim()).toBe(says);
+    expect(receipt.querySelector("[data-paid-delivery]") !== null).toBe(linked);
   });
 
   it("still says the original was printed when a newer copy fails", async () => {

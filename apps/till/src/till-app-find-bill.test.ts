@@ -3287,26 +3287,6 @@ describe("request-device refusals keep their recovery instruction", () => {
   afterEach(() => setLocale("es-ES"));
 
   it.each(["en-GB", "es-ES"] as const)(
-    "shows the device instruction for receipt handover in %s",
-    async (locale) => {
-      const { el } = await mountApp({
-        recordSale: vi.fn().mockResolvedValue({ ...saleResult, invoiceType: "F1" }),
-        getReceiptPrintStatus: vi
-          .fn()
-          .mockResolvedValue({ status: "done", jobId: "original", canRetry: false }),
-        confirmReceiptHandover: vi.fn().mockRejectedValue({ code: "device.unauthorized" }),
-      });
-      const c = await toCounter(el);
-      setLocale(locale);
-      c.store.addProduct(coffee, "2");
-      emit(c, "confirm-payment", { method: "cash", amount: "5" });
-      await flush(el);
-      emit(ticket(el)!, "confirm-handover");
-      await flush(el);
-      expect(alertShown(el)?.textContent).toContain(codeMessage("device.unauthorized", locale));
-    },
-  );
-  it.each(["en-GB", "es-ES"] as const)(
     "shows the device instruction for language save in %s",
     async (locale) => {
       const { el } = await mountApp({

@@ -269,11 +269,6 @@ describe("till-ticket-view", () => {
       null,
     ],
     [{ status: "failed", jobId: "original", canRetry: true }, "Printing failed.", "retry-receipt"],
-    [
-      { status: "done", jobId: "original", canRetry: false },
-      "Printing completed. Hand the original to the customer.",
-      "reprint",
-    ],
   ] as const)("keeps F1 undelivered with original status %j", async (print, message, action) => {
     const { el } = await mountWidget<TillTicketView>("till-ticket-view", {
       result: { ...result, invoiceType: "F1" },
@@ -293,6 +288,43 @@ describe("till-ticket-view", () => {
     }
     expect(el.shadowRoot!.querySelector("[data-test=refresh-receipt]")).not.toBeNull();
     expect(el.result.invoiceNumber).toBe("A/1");
+  });
+
+  it.each([
+    ["full invoice", { invoiceType: "F1" }, "Full invoice delivered"],
+    ["correction", { invoiceType: "R1" }, "Invoice correction delivered"],
+    ["cancellation", { invoiceType: "R1", cancellation: true }, "Cancellation invoice delivered"],
+  ] as const)("says a printed %s was delivered, and asks staff nothing", async (_, over, title) => {
+    const { el } = await mountWidget<TillTicketView>("till-ticket-view", {
+      result: { ...result, ...over },
+      originalReceiptPrint: { status: "done", jobId: "original", canRetry: false },
+      originalReceiptAvailable: true,
+    });
+    const box = el.shadowRoot!.querySelector("[data-test=original-delivery]")!;
+    expect([...box.querySelectorAll("p")].map((each) => each.textContent!.trim())).toEqual([
+      title,
+      "Printing completed.",
+    ]);
+    expect(box.hasAttribute("data-warning")).toBe(false);
+    const offered = [...el.shadowRoot!.querySelectorAll(".original-delivery wt-button")];
+    expect(offered.map((each) => each.getAttribute("data-test"))).toEqual(["refresh-receipt"]);
+    for (const name of ["print-receipt", "retry-receipt", "reprint"])
+      expect(el.shadowRoot!.querySelector(`[data-test=${name}]`) !== null).toBe(name === "reprint");
+  });
+
+  it.each([
+    ["queued", "The original is waiting to print."],
+    ["failed", "Printing failed."],
+  ] as const)("never calls a correction delivered while its print is %s", async (status, says) => {
+    const { el } = await mountWidget<TillTicketView>("till-ticket-view", {
+      result: { ...result, invoiceType: "R1" },
+      originalReceiptPrint: { status, jobId: "correction", canRetry: status === "failed" },
+    });
+    const box = el.shadowRoot!.querySelector("[data-test=original-delivery]")!;
+    expect([...box.querySelectorAll("p")].map((each) => each.textContent!.trim())).toEqual([
+      "Invoice correction not delivered",
+      says,
+    ]);
   });
 
   it.each([
@@ -384,73 +416,6 @@ describe("till-ticket-view", () => {
         );
         el[availability] = true;
       }
-    },
-  );
-
-  it.each(["en-GB", "es-ES"])(
-    "confirms F1 customer handover independently of printing capability in %s",
-    async (locale) => {
-      setLocale(locale);
-      const { el } = await mountWidget<TillTicketView>("till-ticket-view", {
-        result: { ...result, invoiceType: "F1" },
-        originalReceiptPrint: { status: "done", jobId: "original", canRetry: false },
-        canPrintReceipt: false,
-      });
-      const button = el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-handover]");
-      expect(button).not.toBeNull();
-      expect(button!.textContent).toContain(
-        locale === "en-GB"
-          ? "I handed the original to the customer"
-          : "He entregado el original al cliente",
-      );
-      let event: Event | undefined;
-      el.addEventListener("confirm-handover", (e) => {
-        event = e;
-      });
-      button!.click();
-      expect(event?.bubbles).toBe(true);
-      expect(event?.composed).toBe(true);
-      el.originalReceiptBusy = true;
-      await el.updateComplete;
-      expect(
-        el.shadowRoot!.querySelector("[data-test=confirm-handover]")?.hasAttribute("disabled"),
-      ).toBe(true);
-      el.originalReceiptBusy = false;
-      el.originalReceiptPrint = {
-        status: "done",
-        jobId: "original",
-        canRetry: false,
-        handover: { personId: "staff", confirmedAt: "2026-08-05T12:40:00.000Z" },
-      };
-      await el.updateComplete;
-      const status = el.shadowRoot!.querySelector("[data-test=original-delivery]")!.textContent!;
-      expect(status).toContain(
-        locale === "en-GB" ? "Customer handover confirmed" : "Entrega al cliente confirmada",
-      );
-      expect(status).not.toContain(
-        locale === "en-GB" ? "Full invoice not delivered" : "Factura completa no entregada",
-      );
-      expect(status).not.toContain(
-        locale === "en-GB" ? "Hand the original" : "Entrega el original",
-      );
-      expect(el.shadowRoot!.querySelector("[data-test=confirm-handover]")).toBeNull();
-      expect(el.result.invoiceNumber).toBe("A/1");
-    },
-  );
-
-  it.each([
-    { status: "not_queued" },
-    { status: "queued", jobId: "original", canRetry: false },
-    { status: "printing", jobId: "original", canRetry: false },
-    { status: "failed", jobId: "original", canRetry: true },
-  ] as const)(
-    "does not offer customer handover before an original completes: %j",
-    async (print) => {
-      const { el } = await mountWidget<TillTicketView>("till-ticket-view", {
-        result: { ...result, invoiceType: "F1" },
-        originalReceiptPrint: print,
-      });
-      expect(el.shadowRoot!.querySelector("[data-test=confirm-handover]")).toBeNull();
     },
   );
 
@@ -1220,15 +1185,6 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
       expect(button(el, "original-delivery")!.hasAttribute("data-warning")).toBe(true);
     });
 
-    it("still says a full invoice whose email failed is not delivered once its original printed", async () => {
-      const { el } = await mountF1({
-        deliveries: completed(failedEmail),
-        originalReceiptPrint: done,
-      });
-      expect(line(el)).toBe("Not delivered.");
-      expect(button(el, "original-delivery")!.hasAttribute("data-warning")).toBe(true);
-    });
-
     it("says only that the original printed when Print again was pressed after a failed email", async () => {
       const { el } = await mountFound({
         deliveries: statusOf(failedEmail),
@@ -1239,7 +1195,7 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
       el.originalReceiptPrint = done;
       await el.updateComplete;
       const box = button(el, "original-delivery")!;
-      expect(box.textContent).toContain("Printing completed. Hand the original to the customer.");
+      expect(box.querySelector("p")!.textContent!.trim()).toBe("Printing completed.");
       expect(box.textContent).not.toContain("Not delivered.");
       expect(box.hasAttribute("data-warning")).toBe(false);
     });
@@ -1421,20 +1377,32 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
     expect(section()).not.toContain("Factura completa no entregada");
   });
 
-  it("keeps the handover heading first when the receipt original was handed over", async () => {
-    const { el } = await mountF1({
-      deliveries: statusOf(attempt({ medium: "receipt", status: "sent" })),
-      originalReceiptPrint: {
-        status: "done",
-        jobId: "original",
-        canRetry: false,
-        handover: { personId: "staff", confirmedAt: "2026-08-05T12:40:00.000Z" },
-      },
-    });
-    const section = button(el, "original-delivery")!.textContent!;
-    expect(section).toContain("Customer handover confirmed");
-    expect(section).not.toContain("Full invoice delivered");
-  });
+  it.each([
+    ["F1", true, "Full invoice delivered"],
+    ["R1", true, "Invoice correction delivered"],
+    ["F1", false, "Full invoice not delivered"],
+  ] as const)(
+    "heads an %s by the box's count of the original (%s) when the print status could not be read",
+    async (invoiceType, originalCompleted, heading) => {
+      const { el } = await mountF1(
+        {
+          deliveries: {
+            ...statusOf(
+              attempt({ medium: "receipt", status: originalCompleted ? "sent" : "queued" }),
+            ),
+            originalCompleted,
+          },
+          originalReceiptPrint: undefined,
+          originalReceiptReadFailed: true,
+        },
+        { invoiceType },
+      );
+      const box = button(el, "original-delivery")!;
+      expect(box.querySelector("strong")!.textContent!.trim()).toBe(heading);
+      expect(box.textContent).toContain("Could not check the original print status.");
+      expect(box.hasAttribute("data-warning")).toBe(!originalCompleted);
+    },
+  );
 
   it.each([
     ["could be retried", { canRetry: true }],
@@ -1686,12 +1654,6 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
     el.originalReceiptPrint = { status: "failed", jobId: "original", canRetry: true };
     await el.updateComplete;
     expect(button(el, "retry-receipt")!.hasAttribute("disabled")).toBe(true);
-    el.originalReceiptPrint = { status: "done", jobId: "original", canRetry: false };
-    await el.updateComplete;
-    expect(button(el, "confirm-handover")!.hasAttribute("disabled")).toBe(true);
-    el.deliveryBusy = false;
-    await el.updateComplete;
-    expect(button(el, "confirm-handover")!.hasAttribute("disabled")).toBe(false);
   });
 
   it("labels the A4 action a copy when the status offers a duplicate", async () => {
@@ -2382,82 +2344,57 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
         expect(check(el)!.previousElementSibling).toBe(fact(el));
       });
 
-      // The server counts a printed receipt as a completed original, so a confirmed handover beside
-      // `originalCompleted: false` is a delivery status read before the receipt finished.
-      it("asks for no check under a confirmed customer handover", async () => {
-        const printed = { status: "done", jobId: "original", canRetry: false } as const;
-        const { el } = await mountF1({
-          deliveries: behind(failedAgain),
-          originalReceiptPrint: printed,
-        });
-        expect(words(check(el))).toBe(CHECK);
-        el.originalReceiptPrint = {
-          ...printed,
-          handover: { personId: "staff", confirmedAt: "2026-08-05T12:40:00.000Z" },
-        };
-        await el.updateComplete;
-        expect(button(el, "original-delivery")!.textContent).toContain(
-          "Customer handover confirmed",
-        );
-        expect(words(fact(el))).toBe(FACT);
-        expect(check(el)).toBeNull();
-      });
-
-      describe("under a confirmed customer handover", () => {
-        const handedOver = {
-          status: "done",
-          jobId: "original",
-          canRetry: false,
-          handover: { personId: "staff", confirmedAt: "2026-08-05T12:40:00.000Z" },
-        } as const;
-
-        it.each(["failed", "unknown"] as const)(
-          "drops the doubt about a %s attempt, keeping the fact",
-          async (status) => {
-            const { el } = await mountF1({
-              deliveries: behind(
-                attempt({
-                  id: "d2",
-                  medium: "email",
-                  status,
-                  invoiceRecipientEmail: "guest@example.test",
-                }),
-              ),
-              originalReceiptPrint: handedOver,
-            });
-            const section = button(el, "original-delivery")!.textContent!;
-            expect(section).toContain("Customer handover confirmed");
-            expect(button(el, "delivery-status")).toBeNull();
-            expect(label(el, "delivery-email-address")).toBe(
-              "Last email address: guest@example.test",
-            );
-            expect(section).not.toContain("Not delivered.");
-            expect(words(fact(el))).toBe(FACT);
+      it.each([
+        [
+          "an email that failed",
+          {
+            medium: "email",
+            status: "failed",
+            invoiceRecipientEmail: "guest@example.test",
           },
-        );
-
-        it("keeps saying a held page may still print", async () => {
-          const held = attempt({
-            id: "d2",
-            medium: "a4",
-            status: "unknown",
-            printerHold: "paper_jam",
-          });
+          "Last email address: guest@example.test · Not delivered.",
+          undefined,
+        ],
+        [
+          "an A4 page its printer still held",
+          { medium: "a4", status: "unknown", printerHold: "paper_jam" },
+          undefined,
+          undefined,
+        ],
+        [
+          "an A4 page reported printed late",
+          { medium: "a4", status: "unknown", lateSuccess: true },
+          undefined,
+          FACT,
+        ],
+      ] satisfies [
+        string,
+        Partial<InvoiceDeliveryAttempt>,
+        string | undefined,
+        string | undefined,
+      ][])(
+        "says a full invoice was delivered once its original printed after %s",
+        async (_name, earlier, address, late) => {
           const { el } = await mountF1({
-            deliveries: behind(held),
-            originalReceiptPrint: handedOver,
+            deliveries: {
+              ...behind(
+                attempt({ id: "d2", medium: "receipt", status: "sent" }),
+                attempt({ id: "d1", ...earlier }),
+              ),
+              originalCompleted: true,
+            },
+            originalReceiptPrint: { status: "done", jobId: "original", canRetry: false },
           });
-          expect(line(el)).toBe("It may still print.");
-        });
-
-        it("keeps a failure's words when nothing was delivered late", async () => {
-          const { el } = await mountF1({
-            deliveries: behind(failedAgain, { ...delivered, lateSuccess: false }),
-            originalReceiptPrint: handedOver,
-          });
-          expect(line(el)).toBe("Not delivered.");
-        });
-      });
+          const box = button(el, "original-delivery")!;
+          expect(words(box.querySelector("strong"))).toBe("Full invoice delivered");
+          expect(box.hasAttribute("data-warning")).toBe(false);
+          expect(button(el, "delivery-status")).toBeNull();
+          expect(box.textContent).not.toContain("It may still print.");
+          expect(label(el, "delivery-email-address")).toBe(address);
+          expect(words(fact(el))).toBe(late);
+          expect(check(el)).toBeNull();
+        },
+      );
     });
 
     it("offers no email again when the retry offered is on paper", async () => {

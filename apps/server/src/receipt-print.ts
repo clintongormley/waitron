@@ -598,10 +598,8 @@ export type OriginalReceiptPrint =
       /** Only on a failed original: its printer was deleted, so it will never print there. */
       failureCode?: typeof PRINTER_DELETED;
       fallback?: InvoiceFallback;
-      handover?: { personId: string; confirmedAt: string };
     };
 
-/** Transport completion is not confirmation that the customer received the original. */
 export async function readOriginalReceiptPrint(
   tx: Transaction,
   saleId: string,
@@ -621,8 +619,6 @@ export async function readOriginalReceiptPrints(
       attempts: printJobs.attempts,
       kind: printJobs.kind,
       lastError: printJobs.lastError,
-      handedOverBy: printJobs.handedOverBy,
-      handedOverAt: printJobs.handedOverAt,
       printerDeletedAt: printers.deletedAt,
       printerId: printers.id,
       printerName: printers.name,
@@ -681,8 +677,6 @@ function originalReceiptOf(
     attempts: number;
     kind: typeof printJobs.$inferSelect.kind;
     lastError: string | null;
-    handedOverBy: string | null;
-    handedOverAt: string | null;
     printerDeletedAt: string | null;
     printerId: string;
     printerName: string;
@@ -694,7 +688,6 @@ function originalReceiptOf(
   // A completed original attempt remains complete even if a later resend fails.
   const job = jobs.find((candidate) => candidate.status === "done") ?? jobs[0];
   if (job === undefined || job.status === "skipped") return { status: "not_queued" };
-  const handedOver = jobs.find((candidate) => candidate.handedOverBy !== null);
   const targetDeleted = job.printerDeletedAt !== null;
   const chosen = job.chosen === null ? undefined : chosenNames.get(job.chosen);
   return {
@@ -705,28 +698,7 @@ function originalReceiptOf(
     ...(chosen !== undefined && job.chosen !== job.printerId
       ? { fallback: { chosen, printer: job.printerName } }
       : {}),
-    ...(handedOver
-      ? { handover: { personId: handedOver.handedOverBy!, confirmedAt: handedOver.handedOverAt! } }
-      : {}),
   };
-}
-
-export async function confirmReceiptHandover(
-  tx: Transaction,
-  saleId: string,
-  personId: string,
-): Promise<OriginalReceiptPrint> {
-  const original = await readOriginalReceiptPrint(tx, saleId);
-  if (original.status !== "done") throw new AppError("receipt.not_printed", {});
-  if (original.handover !== undefined) return original;
-  await tx
-    .update(printJobs)
-    .set({
-      handedOverBy: personId,
-      handedOverAt: new Date().toISOString(),
-    })
-    .where(eq(printJobs.id, original.jobId));
-  return readOriginalReceiptPrint(tx, saleId);
 }
 
 const waitingOriginal = and(

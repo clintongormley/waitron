@@ -328,7 +328,7 @@ export const catalanCorrections = {
   "invoice.receipt_instead_on": "Imprimeix a {printer}",
   "invoice.print_original": "Imprimeix l’original",
   "invoice.check_print": "Comprova la impressió",
-  "invoice.print_done": "S’ha acabat d’imprimir. Lliura l’original al client.",
+  "invoice.print_done": "S’ha acabat d’imprimir.",
   "invoice.print_failed": "No s’ha pogut imprimir.",
   "invoice.print_failed_deleted":
     "S’ha suprimit la impressora. Waitron no tornarà a provar d’imprimir-hi l’original.",
@@ -354,10 +354,6 @@ export const catalanCorrections = {
   "invoice.cancellation_may_not_be_delivered":
     "Pot ser que la factura d’anul·lació no s’hagi lliurat",
   "invoice.cancellation_delivered": "Factura d’anul·lació lliurada",
-  "invoice.confirm_handover": "He lliurat l’original al client",
-  "invoice.handover_confirmed": "Lliurament al client confirmat",
-  "invoice.print_completed": "S’ha acabat d’imprimir.",
-  "invoice.handover_failed": "No s’ha pogut confirmar el lliurament al client.",
   "invoice.delivery_waiting_office": "En espera de la impressora d’oficina.",
   "invoice.delivery_sending": "S’està enviant la factura.",
   "invoice.delivery_sent_a4": "Impresa en A4.",

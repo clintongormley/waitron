@@ -715,149 +715,6 @@ describe("POST /api/sales/:id/receipt (original receipt)", () => {
   });
 });
 
-describe("POST /api/sales/:id/receipt/handover (customer confirmation)", () => {
-  it("persists the first staff confirmation without refiling or changing original bytes and print status", async () => {
-    const { cfg, each, operatorId, supervisorId } = await setupVenue();
-    await configureReceipt({ printerId: await makePrinter() });
-    const app = new Hono();
-    mountTillApi(app, apiDeps(cfg), noopLog);
-    const cookie = await login(app, cfg, operatorId);
-    const orderId = await ringSale(app, cookie, each.menuItemId);
-    expect(
-      (await app.request(`/api/sales/${orderId}/receipt`, { method: "POST", headers: { cookie } }))
-        .status,
-    ).toBe(200);
-    await suite.db.update(printJobs).set({ status: "done" });
-    const jobsBefore = await suite.db.select().from(printJobs);
-    const salesBefore = await suite.db.select().from(sales);
-    const fiscalBefore = await suite.db.select().from(verifactuRecords);
-    const statusBefore = await app.request(`/api/sales/${orderId}/receipt`, {
-      headers: { cookie },
-    });
-    expect(await statusBefore.json()).toEqual({
-      status: "done",
-      jobId: jobsBefore[0]!.id,
-      canRetry: false,
-    });
-    const confirm = () =>
-      app.request(`/api/sales/${orderId}/receipt/handover`, {
-        method: "POST",
-        headers: { cookie },
-      });
-    const responses = await Promise.all([confirm(), confirm()]);
-    expect(responses.map((res) => res.status)).toEqual([200, 200]);
-    const confirmed = await responses[0]!.json();
-    expect(confirmed).toEqual({
-      status: "done",
-      jobId: jobsBefore[0]!.id,
-      canRetry: false,
-      handover: { personId: operatorId, confirmedAt: expect.any(String) },
-    });
-    expect(new Date(confirmed.handover.confirmedAt).toISOString()).toBe(
-      confirmed.handover.confirmedAt,
-    );
-    expect(await responses[1]!.json()).toEqual(confirmed);
-    const otherCookie = await login(app, cfg, supervisorId);
-    expect(
-      await (
-        await app.request(`/api/sales/${orderId}/receipt/handover`, {
-          method: "POST",
-          headers: { cookie: otherCookie },
-        })
-      ).json(),
-    ).toEqual(confirmed);
-    const reopened = new Hono();
-    mountTillApi(reopened, apiDeps(cfg), noopLog);
-    expect(
-      await (
-        await reopened.request(`/api/sales/${orderId}/receipt`, { headers: { cookie } })
-      ).json(),
-    ).toEqual(confirmed);
-    const jobsAfter = await suite.db.select().from(printJobs);
-    expect(jobsAfter).toEqual([
-      {
-        ...jobsBefore[0],
-        handedOverBy: confirmed.handover.personId,
-        handedOverAt: confirmed.handover.confirmedAt,
-      },
-    ]);
-    expect(await suite.db.select().from(sales)).toEqual(salesBefore);
-    expect(await suite.db.select().from(verifactuRecords)).toEqual(fiscalBefore);
-  });
-
-  it("refuses unprinted originals even when a duplicate has completed", async () => {
-    const { cfg, each, operatorId } = await setupVenue();
-    await configureReceipt({ printerId: null });
-    const app = new Hono();
-    mountTillApi(app, apiDeps(cfg), noopLog);
-    const cookie = await login(app, cfg, operatorId);
-    const orderId = await ringSale(app, cookie, each.menuItemId);
-    const refused = async () => {
-      const res = await app.request(`/api/sales/${orderId}/receipt/handover`, {
-        method: "POST",
-        headers: { cookie },
-      });
-      expect(res.status).toBe(409);
-      expect(await res.json()).toMatchObject({
-        error: { code: "receipt.not_printed", params: {} },
-      });
-    };
-    await refused();
-    await configureReceipt({ printerId: await makePrinter() });
-    expect(
-      (
-        await app.request(`/api/sales/${orderId}/reprint`, {
-          method: "POST",
-          headers: { cookie },
-          body: "{}",
-        })
-      ).status,
-    ).toBe(200);
-    await suite.db.update(printJobs).set({ status: "done", receiptCopy: true });
-    await refused();
-    expect(
-      (await app.request(`/api/sales/${orderId}/receipt`, { method: "POST", headers: { cookie } }))
-        .status,
-    ).toBe(200);
-    for (const status of ["queued", "printing", "failed"] as const) {
-      await suite.db.update(printJobs).set({ status }).where(eq(printJobs.receiptCopy, false));
-      await refused();
-    }
-    expect(
-      (await suite.db.select().from(printJobs)).every(
-        (job) => job.handedOverBy === null && job.handedOverAt === null,
-      ),
-    ).toBe(true);
-  });
-
-  it("requires an active session and refuses unknown order ids before recording handover", async () => {
-    const { cfg, each, operatorId } = await setupVenue();
-    await configureReceipt({ printerId: await makePrinter() });
-    const app = new Hono();
-    mountTillApi(app, apiDeps(cfg), noopLog);
-    const cookie = await login(app, cfg, operatorId);
-    const orderId = await ringSale(app, cookie, each.menuItemId);
-    await suite.db.update(printJobs).set({ status: "done" });
-    expect(
-      (await app.request(`/api/sales/${orderId}/receipt/handover`, { method: "POST" })).status,
-    ).toBe(401);
-    for (const id of [randomUUID(), "invalid"]) {
-      const res = await app.request(`/api/sales/${id}/receipt/handover`, {
-        method: "POST",
-        headers: { cookie },
-      });
-      expect(res.status).toBe(404);
-      expect(res.headers.get("content-type")).toContain("application/json");
-      expect(await res.json()).toMatchObject({ error: { code: "working_order.not_found" } });
-    }
-    expect(
-      (await suite.db.select().from(printJobs)).every(
-        (job) => job.handedOverBy === null && job.handedOverAt === null,
-      ),
-    ).toBe(true);
-  });
-});
-
 describe("POST /api/sales/:id/receipt/retry (failed original)", () => {
   it.each(["failed", "unknown"] as const)(
     "enrolls a synthetic full invoice's %s original retry with the authenticated staff member, in the language it was queued in",
@@ -1222,14 +1079,11 @@ describe("an original receipt whose printer was deleted", () => {
     expect(body).not.toHaveProperty("failureCode");
   });
 
-  it("still reads a completed original and its handover, with no failure explained", async () => {
+  it("still reads a completed original, with no failure explained", async () => {
     const { app, orderId, cookie, printerId } = await open();
     await suite.db.update(printJobs).set({ status: "done" });
-    const confirmed = await app.request(`/api/sales/${orderId}/receipt/handover`, {
-      method: "POST",
-      headers: { cookie },
-    });
-    const facts = (await confirmed.json()) as Record<string, unknown>;
+    const live = await app.request(`/api/sales/${orderId}/receipt`, { headers: { cookie } });
+    const facts = (await live.json()) as Record<string, unknown>;
     await deleteVia(printerId);
 
     const status = await app.request(`/api/sales/${orderId}/receipt`, { headers: { cookie } });

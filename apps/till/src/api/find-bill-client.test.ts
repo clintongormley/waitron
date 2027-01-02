@@ -245,7 +245,6 @@ it("routes orderless Invoice status and actions by escaped sale identity", async
   await api.printTransactionInvoice("sale/id", "printer", "key");
   await api.transactionReceiptInstead("sale/id", "delivery/id", "key-2");
   await api.retryTransactionReceipt("sale/id");
-  await api.confirmTransactionReceiptHandover("sale/id");
   expect(
     fetcher.mock.calls.map(([url, init]) => [
       url,
@@ -266,7 +265,6 @@ it("routes orderless Invoice status and actions by escaped sale identity", async
       { requestKey: "key-2" },
     ],
     ["/api/transactions/sale%2Fid/receipt-print/retry", "POST", {}],
-    ["/api/transactions/sale%2Fid/receipt-print/handover", "POST", {}],
   ]);
 });
 

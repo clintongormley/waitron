@@ -1061,18 +1061,11 @@ const ACTIONLESS_ROUTES: readonly RouteGroup[] = [
     routes: ["POST /api/working-orders/:id/use-tip"],
   },
   {
-    proof: "matching request (source)",
-    actions: [],
-    basis:
-      "transaction-receipt-api.test.ts: orderless handover records completion without printing; request proof is checked before its transaction.",
-    routes: ["POST /api/transactions/:saleId/receipt-print/handover"],
-  },
-  {
     proof: "matching request (tested)",
     actions: [],
     basis:
-      "Request proof: till-api.request-device.test.ts. Receipt handover and clearing record completion; neither orders food, takes payment nor opens the drawer.",
-    routes: ["POST /api/sales/:id/receipt/handover", "POST /api/tables/:id/cleared"],
+      "Request proof: till-api.request-device.test.ts. Clearing records completion; it does not order food, take payment or open the drawer.",
+    routes: ["POST /api/tables/:id/cleared"],
   },
   {
     proof: "matching request (tested)",

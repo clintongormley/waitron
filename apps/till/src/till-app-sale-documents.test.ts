@@ -4,11 +4,9 @@ import {
   spanishCatalanTicketLabel,
   spanishSpanishTicketLabel,
   spanishOpenItHint,
+  spanishFullInvoiceDelivered,
   spanishFullInvoiceNotDelivered,
   spanishOriginalWaitingToPrint,
-  spanishHandOriginalToCustomer,
-  spanishHandoverConfirmed,
-  spanishHandoverNotConfirmed,
   spanishSendingInvoice,
   spanishInvoiceNotSent,
   spanishDrawerNotOpened,
@@ -944,10 +942,7 @@ describe("till-app", () => {
     await flush(el);
     expect(
       ticket(el)!.shadowRoot!.querySelector("[data-test=original-delivery]")?.textContent,
-    ).toContain(spanishHandOriginalToCustomer);
-    expect(
-      ticket(el)!.shadowRoot!.querySelector("[data-test=original-delivery]")?.textContent,
-    ).toContain(spanishFullInvoiceNotDelivered);
+    ).toContain(spanishFullInvoiceDelivered);
     expect(currentApi.recordSale).toHaveBeenCalledOnce();
   });
 
@@ -1074,239 +1069,6 @@ describe("till-app", () => {
       expect(ticket(el)!.originalReceiptPrint).toEqual({ status: "not_queued" });
     },
   );
-
-  it("confirms customer handover once while busy without device printing capability or refiling", async () => {
-    let release!: (value: unknown) => void;
-    const confirmed = {
-      status: "done",
-      jobId: "original",
-      canRetry: false,
-      handover: { personId: "staff-1", confirmedAt: "2026-08-05T12:40:00.000Z" },
-    };
-    const confirmReceiptHandover = vi.fn(
-      () =>
-        new Promise((resolve) => {
-          release = resolve;
-        }),
-    );
-    const { el } = await mountApp({
-      getTill: vi
-        .fn()
-        .mockResolvedValue({ ...till, deviceId: "dev-1", capabilities: ["take-cash"] }),
-      recordSale: vi.fn().mockResolvedValue({ ...saleResult, invoiceType: "F1" }),
-      getReceiptPrintStatus: vi
-        .fn()
-        .mockResolvedValue({ status: "done", jobId: "original", canRetry: false }),
-      confirmReceiptHandover,
-    });
-    const c = await toCounter(el);
-    c.store.addProduct(coffee, "2");
-    const id = c.store.id;
-    emit(c, "confirm-payment", { method: "cash", amount: "5" });
-    await flush(el);
-    expect(ticket(el)!.canPrintReceipt).toBe(false);
-    expect(ticket(el)!.shadowRoot!.querySelector("[data-test=confirm-handover]")).not.toBeNull();
-    emit(ticket(el)!, "confirm-handover");
-    emit(ticket(el)!, "confirm-handover");
-    await flush(el);
-    expect(confirmReceiptHandover).toHaveBeenCalledExactlyOnceWith(id);
-    expect(
-      ticket(el)!
-        .shadowRoot!.querySelector("[data-test=confirm-handover]")
-        ?.hasAttribute("disabled"),
-    ).toBe(true);
-    release(confirmed);
-    await flush(el);
-    expect(ticket(el)!.originalReceiptPrint).toEqual(confirmed);
-    expect(
-      ticket(el)!.shadowRoot!.querySelector("[data-test=original-delivery]")?.textContent,
-    ).toContain(spanishHandoverConfirmed);
-    expect(ticket(el)!.shadowRoot!.querySelector("[data-test=confirm-handover]")).toBeNull();
-    emit(ticket(el)!, "confirm-handover");
-    await flush(el);
-    expect(confirmReceiptHandover).toHaveBeenCalledOnce();
-    expect(currentApi.recordSale).toHaveBeenCalledOnce();
-    expect(currentApi.printReceipt).not.toHaveBeenCalled();
-    expect(currentApi.reprint).not.toHaveBeenCalled();
-  });
-
-  it("keeps a refused customer handover visible after a status read recovers and allows retry", async () => {
-    const done = { status: "done", jobId: "original", canRetry: false };
-    const confirmReceiptHandover = vi
-      .fn()
-      .mockRejectedValueOnce({ code: "connection.failed" })
-      .mockResolvedValue({
-        ...done,
-        handover: { personId: "staff", confirmedAt: "2026-08-05T12:40:00.000Z" },
-      });
-    const stream = liveReadFixture();
-    const { el } = await mountApp({
-      readLiveEvents: vi.fn(stream.read),
-      recordSale: vi.fn().mockResolvedValue({ ...saleResult, invoiceType: "F1" }),
-      getReceiptPrintStatus: vi
-        .fn()
-        .mockResolvedValueOnce(done)
-        .mockRejectedValueOnce({ code: "connection.failed" })
-        .mockResolvedValue(done),
-      confirmReceiptHandover,
-    });
-    const c = await toCounter(el);
-    stream.event("ready");
-    await flush(el);
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
-    onTestFinished(() => void vi.useRealTimers());
-    c.store.addProduct(coffee, "2");
-    emit(c, "confirm-payment", { method: "cash", amount: "5" });
-    await vi.advanceTimersByTimeAsync(0);
-    await el.updateComplete;
-    emit(ticket(el)!, "confirm-handover");
-    await vi.advanceTimersByTimeAsync(0);
-    await el.updateComplete;
-    expect(alertShown(el)?.textContent).toContain(spanishHandoverNotConfirmed);
-    stream.event("change", '[{"type":"print_jobs"}]');
-    await vi.advanceTimersByTimeAsync(0);
-    await el.updateComplete;
-    expect(
-      ticket(el)!.shadowRoot!.querySelector("[data-test=original-delivery]")?.textContent,
-    ).toContain(t("invoice.print_rechecking"));
-    await vi.advanceTimersByTimeAsync(5_000);
-    await el.updateComplete;
-    expect(
-      ticket(el)!.shadowRoot!.querySelector("[data-test=original-delivery]")?.textContent,
-    ).not.toContain(t("invoice.print_rechecking"));
-    expect(alertShown(el)?.textContent).toContain(spanishHandoverNotConfirmed);
-    emit(ticket(el)!, "confirm-handover");
-    await vi.advanceTimersByTimeAsync(0);
-    await el.updateComplete;
-    expect(alertShown(el)).toBeNull();
-    expect(ticket(el)!.shadowRoot!.querySelector("[data-test=confirm-handover]")).toBeNull();
-    expect(confirmReceiptHandover).toHaveBeenCalledTimes(2);
-    expect(currentApi.recordSale).toHaveBeenCalledOnce();
-  });
-
-  it.each(["not_queued", "queued", "printing", "failed"])(
-    "refuses an emitted customer handover event while the original is %s",
-    async (status) => {
-      const confirmReceiptHandover = vi.fn();
-      const { el } = await mountApp({
-        recordSale: vi.fn().mockResolvedValue({ ...saleResult, invoiceType: "F1" }),
-        getReceiptPrintStatus: vi
-          .fn()
-          .mockResolvedValue(
-            status === "not_queued"
-              ? { status }
-              : { status, jobId: "original", canRetry: status === "failed" },
-          ),
-        confirmReceiptHandover,
-      });
-      const c = await toCounter(el);
-      c.store.addProduct(coffee, "2");
-      emit(c, "confirm-payment", { method: "cash", amount: "5" });
-      await flush(el);
-      emit(ticket(el)!, "confirm-handover");
-      await flush(el);
-      expect(confirmReceiptHandover).not.toHaveBeenCalled();
-      expect(currentApi.recordSale).toHaveBeenCalledOnce();
-    },
-  );
-
-  it.each(["different", "same"])(
-    "ignores customer handover completion after reopening a %s working order",
-    async (order) => {
-      let release!: (value: unknown) => void;
-      const { el } = await mountApp({
-        recordSale: vi.fn().mockResolvedValue({ ...saleResult, invoiceType: "F1" }),
-        getReceiptPrintStatus: vi
-          .fn()
-          .mockResolvedValue({ status: "done", jobId: "original", canRetry: false }),
-        confirmReceiptHandover: vi.fn(
-          () =>
-            new Promise((resolve) => {
-              release = resolve;
-            }),
-        ),
-      });
-      let c = await toCounter(el);
-      if (order === "same") {
-        emit(c, "retrieve-order", { id: "wo-1" });
-        await flush(el);
-      } else c.store.addProduct(coffee, "2");
-      emit(c, "confirm-payment", { method: "cash", amount: "5" });
-      await flush(el);
-      emit(ticket(el)!, "confirm-handover");
-      await flush(el);
-      expect(currentApi.confirmReceiptHandover).toHaveBeenCalledOnce();
-      closeTicket(el);
-      await flush(el);
-      c = counter(el)!;
-      if (order === "same") {
-        emit(c, "retrieve-order", { id: "wo-1" });
-        await flush(el);
-      } else c.store.addProduct(coffee, "2");
-      emit(c, "confirm-payment", { method: "cash", amount: "5" });
-      await flush(el);
-      release({
-        status: "done",
-        jobId: "old-original",
-        canRetry: false,
-        handover: { personId: "old-staff", confirmedAt: "2026-08-05T12:40:00.000Z" },
-      });
-      await flush(el);
-      expect(ticket(el)!.originalReceiptPrint).toEqual({
-        status: "done",
-        jobId: "original",
-        canRetry: false,
-      });
-      expect(ticket(el)!.shadowRoot!.querySelector("[data-test=confirm-handover]")).not.toBeNull();
-      expect(ticket(el)!.originalReceiptBusy).toBe(false);
-    },
-  );
-
-  it("does not confirm customer handover for F2 even when its print state says done", async () => {
-    const confirmReceiptHandover = vi.fn();
-    const { el } = await mountApp({ confirmReceiptHandover });
-    const c = await toCounter(el);
-    c.store.addProduct(coffee, "2");
-    emit(c, "confirm-payment", { method: "cash", amount: "5" });
-    await flush(el);
-    Object.assign(el, {
-      originalReceiptPrint: { status: "done", jobId: "original", canRetry: false },
-    });
-    await flush(el);
-    emit(ticket(el)!, "confirm-handover");
-    await flush(el);
-    expect(confirmReceiptHandover).not.toHaveBeenCalled();
-    expect(ticket(el)!.shadowRoot!.querySelector("[data-test=confirm-handover]")).toBeNull();
-  });
-
-  it("ignores a refused customer handover after locking the till", async () => {
-    let refuse!: (value: unknown) => void;
-    const { el } = await mountApp({
-      recordSale: vi.fn().mockResolvedValue({ ...saleResult, invoiceType: "F1" }),
-      getReceiptPrintStatus: vi
-        .fn()
-        .mockResolvedValue({ status: "done", jobId: "original", canRetry: false }),
-      confirmReceiptHandover: vi.fn(
-        () =>
-          new Promise((_resolve, reject) => {
-            refuse = reject;
-          }),
-      ),
-    });
-    const c = await toCounter(el);
-    c.store.addProduct(coffee, "2");
-    emit(c, "confirm-payment", { method: "cash", amount: "5" });
-    await flush(el);
-    emit(ticket(el)!, "confirm-handover");
-    await flush(el);
-    expect(currentApi.confirmReceiptHandover).toHaveBeenCalledOnce();
-    emit(ticket(el)!, "logout");
-    await flush(el);
-    refuse({ code: "connection.failed" });
-    await flush(el);
-    expect(ticket(el)).toBeNull();
-    expect(alertShown(el)).toBeNull();
-  });
 
   it("fetches the F2 original print status before offering a document", async () => {
     const getReceiptPrintStatus = vi.fn().mockResolvedValue({ status: "not_queued" });
@@ -1756,7 +1518,7 @@ describe("till-app", () => {
       },
     );
 
-    it("re-reads the receipt status on the same 5 s timer, so Confirm handover appears without a Check", async () => {
+    it("re-reads the receipt status on the same 5 s timer, so a printed invoice reads as delivered without a Check", async () => {
       try {
         const getReceiptPrintStatus = vi
           .fn()
@@ -1768,11 +1530,13 @@ describe("till-app", () => {
           .mockResolvedValue(statusOf(attempt({ id: "d2", medium: "receipt", status: "sent" })));
         const { el, id } = await soldF1({ getReceiptPrintStatus, getInvoiceDeliveries }, true);
         await pass(el, 0);
-        expect(part(el, "confirm-handover")).toBeNull();
+        expect(part(el, "original-delivery")?.textContent).toContain(
+          spanishFullInvoiceNotDelivered,
+        );
         await pass(el, 5_000);
         expect(getReceiptPrintStatus.mock.calls).toEqual([[id], [id]]);
         expect(getInvoiceDeliveries.mock.calls).toEqual([[id], [id]]);
-        expect(part(el, "confirm-handover")).not.toBeNull();
+        expect(part(el, "original-delivery")?.textContent).toContain(spanishFullInvoiceDelivered);
         await pass(el, 20_000);
         expect(getReceiptPrintStatus).toHaveBeenCalledTimes(2);
       } finally {

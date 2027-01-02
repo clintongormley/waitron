@@ -21,7 +21,6 @@ import { testTradingAdmission } from "./testing/trading-admission.js";
 
 const id = randomUUID();
 const CASES = [
-  ["POST", `/api/sales/${id}/receipt/handover`, 404, "working_order.not_found"],
   ["POST", `/api/tables/${id}/cleared`, 404, "table.not_found"],
   ["PUT", `/api/stations/${id}/today`, 400, "management.request_invalid"],
   ["PUT", "/api/device/zones", 400, "device_zones.invalid"],

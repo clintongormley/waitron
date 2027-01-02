@@ -45,7 +45,7 @@ export const TILL_SCREEN_KEEPS = {
   },
   "apps/till/src/screens/till-ticket-view.test.ts": {
     reason: "Spanish invoice labels, receipt examples and delivery wording",
-    findings: 65,
+    findings: 62,
   },
   "apps/till/src/state/floor-today.test.ts": { reason: wording, findings: 2 },
   "apps/till/src/till-app-split-table.reads.test.ts": { reason: wording, findings: 4 },

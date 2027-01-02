@@ -145,7 +145,7 @@ The printer's name, and the reason when there is none, show for both (screens F5
 
 ## 7. Three rules that go
 
-- **"I handed the original to the customer"** and its route. If it printed, it is delivered. Today Bills says "Full invoice not delivered" until it is pressed (screens F0).
+- **"I handed the original to the customer"** and its route. If it printed, it is delivered. Today Bills says "Full invoice not delivered" until it is pressed (screens F0). (2027-01-01: A2764 removed both. The two columns stay for **Mark printed**, and a person's own data download still reads them.)
 - **Retry original hidden** when the printer staff picked is no longer on the till's list: `receiptPrinterWithdrawn`, `printer_chosen`.
 - **DUPLICADO after an email that may have arrived**, for receipts. It is the original, as for invoices.
 

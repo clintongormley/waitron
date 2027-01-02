@@ -184,7 +184,7 @@ export function printStatusNote(
       : print === undefined
         ? fieldLoading(stage)
         : html`<p>
-            ${print.status === "failed" && print.failureCode === "printer.deleted" ? t(showPrintReprint ? "invoice.print_failed_deleted_choose" : "invoice.print_failed_deleted") : t(print.status === "failed" && print.printerWithdrawn ? "invoice.print_failed_withdrawn" : print.status === "failed" && !print.canRetry ? "invoice.print_auto_retry" : print.status === "failed" && mayHaveArrived ? "invoice.print_failed_check" : print.status === "done" && print.handover ? "invoice.print_completed" : `invoice.print_${print.status}`)}
+            ${print.status === "failed" && print.failureCode === "printer.deleted" ? t(showPrintReprint ? "invoice.print_failed_deleted_choose" : "invoice.print_failed_deleted") : t(print.status === "failed" && print.printerWithdrawn ? "invoice.print_failed_withdrawn" : print.status === "failed" && !print.canRetry ? "invoice.print_auto_retry" : print.status === "failed" && mayHaveArrived ? "invoice.print_failed_check" : `invoice.print_${print.status}`)}
           </p>`
   }
   ${print?.status === "not_queued" ? nothing : invoiceFallbackNote(print?.fallback)}`;

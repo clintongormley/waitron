@@ -156,7 +156,6 @@ export const PATH_PATTERNS = [
   "/api/working-orders/:id/payments",
   "/api/sales/:id",
   "/api/sales/:id/receipt",
-  "/api/sales/:id/receipt/handover",
   "/api/sales/:id/receipt/retry",
   "/api/sales/:id/deliveries",
   "/api/sales/:id/deliveries/:id/retry",

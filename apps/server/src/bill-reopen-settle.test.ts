@@ -1215,19 +1215,14 @@ describe("the receipt requests of a reopened bill name its latest version", () =
     undo: sql`update printers set active = 1 where id = ${v.printer1}`,
   });
 
-  it.each(KINDS)(
-    "says the correction's print waits, and hands over nothing yet (%s)",
-    async (kind) => {
-      const { tabId, correctionId } = await correctedBill(kind);
-      const [job] = jobsOf(correctionId);
+  it.each(KINDS)("says the correction's print waits (%s)", async (kind) => {
+    const { tabId, correctionId } = await correctedBill(kind);
+    const [job] = jobsOf(correctionId);
 
-      const read = await ofReceipt("GET", tabId);
-      const handover = await ofReceipt("POST", tabId, "/handover", {});
+    const read = await ofReceipt("GET", tabId);
 
-      expect(read.json).toMatchObject({ status: "queued", jobId: job!.id });
-      expect(handover.json).toMatchObject({ code: "receipt.not_printed" });
-    },
-  );
+    expect(read.json).toMatchObject({ status: "queued", jobId: job!.id });
+  });
 
   it.each(KINDS)(
     "says the correction's print failed, and Retry queues it again (%s)",
@@ -1272,21 +1267,14 @@ describe("the receipt requests of a reopened bill name its latest version", () =
     },
   );
 
-  it.each(KINDS)("hands over the correction once it has printed (%s)", async (kind) => {
-    const { tabId, saleId, correctionId } = await correctedBill(kind);
+  it.each(KINDS)("says the correction has printed (%s)", async (kind) => {
+    const { tabId, correctionId } = await correctedBill(kind);
     endPrints(correctionId, "done");
-
-    const handover = await ofReceipt("POST", tabId, "/handover", {});
-
-    ok(handover);
     const [job] = jobsOf(correctionId);
-    expect(handover.json).toMatchObject({ status: "done", jobId: job!.id });
-    const handedOver = (id: string) =>
-      venue().db.all<{ by: string | null }>(
-        sql`select handed_over_by as by from print_jobs where sale_id = ${id}`,
-      );
-    expect(handedOver(correctionId)).toEqual([{ by: venue().operatorId }]);
-    expect(handedOver(saleId)).toEqual([{ by: null }]);
+
+    const read = await ofReceipt("GET", tabId);
+
+    expect(read.json).toMatchObject({ status: "done", jobId: job!.id });
   });
 
   describe("read and printed by sale, as Bills does for the document on its screen", () => {
@@ -1316,7 +1304,6 @@ describe("the receipt requests of a reopened bill name its latest version", () =
           ["GET", "receipt-print"],
           ["GET", "deliveries"],
           ["POST", "receipt-print/retry", {}],
-          ["POST", "receipt-print/handover", {}],
           ["POST", "deliveries", { medium: "email", requestKey, recipient: "guest@example.test" }],
         ] as const)
           expect(

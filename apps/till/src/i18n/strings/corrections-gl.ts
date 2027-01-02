@@ -338,7 +338,6 @@ export const galicianCorrections = {
   "invoice.cancellation_may_not_be_delivered": "Pode que a factura de anulación non se entregase",
   "invoice.cancellation_not_delivered": "Factura de anulación sen entregar",
   "invoice.check_print": "Comproba a impresión",
-  "invoice.confirm_handover": "Entreguei o orixinal ao cliente",
   "invoice.corrective_delivered": "Corrección da factura entregada",
   "invoice.corrective_may_not_be_delivered": "Pode que a corrección da factura non se entregase",
   "invoice.corrective_not_delivered": "Corrección da factura sen entregar",
@@ -384,8 +383,6 @@ export const galicianCorrections = {
   "invoice.email_send": "Envía por correo electrónico",
   "invoice.email_note":
     "Enviarémoslle o tícket a este enderezo. Pode pedir unha copia en papel en calquera momento.",
-  "invoice.handover_confirmed": "Entrega ao cliente confirmada",
-  "invoice.handover_failed": "Non se puido confirmar a entrega ao cliente.",
   "invoice.held_unsaved": "Aparcado sen os datos da factura completa",
   "invoice.held_unsaved_with_receipt_language":
     "Aparcado sen os datos da factura completa nin o idioma do tícket",
@@ -408,8 +405,7 @@ export const galicianCorrections = {
   "invoice.postal_code": "Código postal",
   "invoice.postal_code_invalid": "Introduce un código postal español de cinco cifras.",
   "invoice.print_auto_retry": "Non se puido imprimir. Queda pendente outro intento automático.",
-  "invoice.print_completed": "Rematou a impresión.",
-  "invoice.print_done": "Rematou a impresión. Entrega o orixinal ao cliente.",
+  "invoice.print_done": "Rematou a impresión.",
   "invoice.print_failed": "Non se puido imprimir.",
   "invoice.print_failed_check": "Non se puido imprimir, pero pode que a factura xa se entregase.",
   "invoice.print_failed_deleted":

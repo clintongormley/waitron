@@ -51,7 +51,6 @@ import { resendInvoicePrintJob } from "./invoice-print.js";
 import { enqueueReceiptAgain } from "./receipt-again.js";
 import { receiptVersionOf } from "./receipt-version.js";
 import {
-  confirmReceiptHandover,
   enqueueOriginalReceipt,
   requireReceiptBytes,
   resolveReceiptPrinter,
@@ -264,18 +263,6 @@ export function mountTransactionReceiptApi(
         );
       });
       return c.json(result);
-    }),
-  );
-  app.post("/api/transactions/:saleId/receipt-print/handover", (c) =>
-    run(c, log, async () => {
-      const session = await requireSession(deps, c);
-      await assertRequestDevice(deps, c, session);
-      const id = parsedId(c.req.param("saleId"));
-      const status = await withTransaction(deps.db, async (tx) => {
-        await invoiceState(tx, session, id);
-        return confirmReceiptHandover(tx, id, session.personId);
-      });
-      return c.json(status);
     }),
   );
 

@@ -6228,7 +6228,6 @@ export class TillApp extends TillStartup {
         @print-receipt=${() => void this.#documentDelivery.onPrintReceipt()}
         @retry-receipt=${() => void this.#documentDelivery.onPrintReceipt(true)}
         @refresh-receipt=${this.#documentDelivery.onRefreshReceipt}
-        @confirm-handover=${() => void this.#documentDelivery.confirmReceiptHandover()}
         @print-invoice=${() => void this.#documentDelivery.onPrintInvoice()}
         @receipt-instead=${() => void this.#documentDelivery.onReceiptInstead()}
         @email-invoice=${() => this.#documentDelivery.onEmailInvoice()}

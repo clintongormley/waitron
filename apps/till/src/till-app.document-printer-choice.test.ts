@@ -590,34 +590,6 @@ it.each(["en-GB", "es-ES"])(
   },
 );
 
-it("orderless handover targets the sale and ignores its answer after Back and reopening", async () => {
-  let confirm!: (value: unknown) => void;
-  const done = { status: "done", jobId: "original", canRetry: false };
-  const { el, api } = await orderless({
-    getTransactionReceiptPrint: vi.fn().mockResolvedValue(done),
-    getTransactionDeliveries: vi.fn().mockResolvedValue(delivered),
-    confirmTransactionReceiptHandover: vi.fn(
-      () =>
-        new Promise((resolve) => {
-          confirm = resolve;
-        }),
-    ),
-  });
-  await press(el, "confirm-handover");
-  expect(api.confirmTransactionReceiptHandover).toHaveBeenCalledWith("sale-history");
-  emit(ticket(el), "back-to-find-bill");
-  await expect.poll(() => ticket(el)).toBeNull();
-  emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-transaction-open", {
-    row: transactionRow({ saleId: "sale-new", workingOrderId: null }),
-  });
-  await flush(el);
-  confirm({ ...done, handover: { personId: "old", confirmedAt: "2026-11-12T12:00:00Z" } });
-  await flush(el);
-  expect(part(el, "confirm-handover")).not.toBeNull();
-  expect(api.printReceipt).not.toHaveBeenCalled();
-  expect(api.printTransactionInvoice).not.toHaveBeenCalled();
-});
-
 it("an orderless F2 retains the immediate Print the receipt and never reads Invoice delivery status", async () => {
   const { el, api } = await orderless({
     getTill: vi.fn().mockResolvedValue({
@@ -937,23 +909,6 @@ it("a delivered orderless R1's Reprint prints a copy of the sale and reads both 
   expect(api.reprintTransaction).toHaveBeenCalledExactlyOnceWith("sale-history", undefined, "bar");
   expect(api.getTransactionDeliveries).toHaveBeenCalledTimes(reads + 1);
   expect(api.getTransactionReceiptPrint).toHaveBeenCalledTimes(prints + 1);
-});
-
-it("a delivered orderless R1's handover is confirmed on the sale", async () => {
-  const { el, api } = await correctiveOrderless({
-    getTransactionReceiptPrint: vi
-      .fn()
-      .mockResolvedValue({ status: "done", jobId: "original", canRetry: false }),
-    getTransactionDeliveries: vi.fn().mockResolvedValue(delivered),
-    confirmTransactionReceiptHandover: vi.fn().mockResolvedValue({
-      status: "done",
-      jobId: "original",
-      canRetry: false,
-      handover: { personId: "staff", confirmedAt: "2026-11-12T12:00:00Z" },
-    }),
-  });
-  await press(el, "confirm-handover");
-  expect(api.confirmTransactionReceiptHandover).toHaveBeenCalledExactlyOnceWith("sale-history");
 });
 
 it.each(["R1", "R4"])(

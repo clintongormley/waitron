@@ -49,6 +49,7 @@ import {
   invoiceDeliveryClaimsDue,
 } from "./invoice-delivery.js";
 import { clearOldPrintPayloads } from "./housekeeping.js";
+import { readInvoiceDeliveries } from "./invoice-delivery-status.js";
 import { claimInvoicePrintJobs, resendInvoicePrintJob } from "./invoice-print.js";
 import { reportInvoicePagePrint } from "./invoice-page-print.js";
 import { mountPrintApi } from "./print-api.js";
@@ -1086,7 +1087,13 @@ describe("management invoice receipt resends", () => {
           await suite.db.select().from(invoiceDeliveries).where(eq(invoiceDeliveries.id, retry!.id))
         )[0],
       ).toEqual(before);
+      const delivery = () =>
+        withTransaction(suite.db, (tx) =>
+          readInvoiceDeliveries(tx, ctx.sale.saleId, { emailAvailable: false }),
+        );
+      expect(await delivery()).toMatchObject({ originalCompleted: false });
       expect((await ctx.result({ status: "done" }, jobId)).status).toBe(204);
+      expect(await delivery()).toMatchObject({ originalCompleted: true });
       expect(
         (
           await suite.db.select().from(invoiceDeliveries).where(eq(invoiceDeliveries.id, retry!.id))

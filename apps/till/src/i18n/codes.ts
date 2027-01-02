@@ -945,13 +945,6 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES-valencia": "No es pot emetre una factura completa per a este pagament.",
     "gl-ES": "Este pagamento non pode emitir unha factura completa.",
   },
-  "receipt.not_printed": {
-    "eu-ES": "Jatorrizkoa ez da oraindik inprimatzen amaitu.",
-    en: "The original has not finished printing.",
-    es: "El original aún no ha terminado de imprimirse.",
-    "ca-ES": "El tiquet original encara no s’ha acabat d’imprimir.",
-    "gl-ES": "O tícket orixinal aínda non se acabou de imprimir.",
-  },
   "receipt.no_printer": {
     "eu-ES": "Gailu honek ez du tiket-inprimagailurik esleituta eta aktibatuta.",
     en: "No receipt printer is assigned and switched on for this device.",

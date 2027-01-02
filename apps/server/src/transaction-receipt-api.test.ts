@@ -582,7 +582,7 @@ it("prints an orderless full invoice on its invoice printer named in upper case"
     kind: "document",
   });
 });
-it("keeps the original Invoice destination through status, retry and handover", async () => {
+it("keeps the original Invoice destination through status and retry", async () => {
   const sale = await projectionInvoice({
     counterpartyTaxId: "B00000000",
     counterpartyLegalName: "Stored recipient",
@@ -703,15 +703,6 @@ it("keeps the original Invoice destination through status, retry and handover", 
       .set({ status: "sent" })
       .where(eq(invoiceDeliveries.printJobId, resent.id));
   });
-  const handover = await send(
-    venue.app,
-    venue.cookie,
-    "POST",
-    `/api/transactions/${sale.id}/receipt-print/handover`,
-    {},
-  );
-  expect(handover.status, JSON.stringify(handover.json)).toBe(200);
-  expect(handover.json).toMatchObject({ status: "done", handover: { personId: venue.operatorId } });
   const copy = await send(
     venue.app,
     venue.cookie,
@@ -799,7 +790,6 @@ it("the new delivery paths refuse order-linked sales and simplified invoices wit
     ["POST", `deliveries/${randomUUID()}/retry`],
     ["GET", "receipt-print"],
     ["POST", "receipt-print/retry"],
-    ["POST", "receipt-print/handover"],
   ] as const) {
     const body =
       method === "GET"
@@ -850,7 +840,7 @@ it("refuses to email a receipt listed as not delivered that belongs to no bill, 
   ).toMatchObject(refused);
   expect(await rows()).toEqual(before);
 });
-it("orderless writes require device proof while reads and handover need no print capability", async () => {
+it("orderless writes require device proof while reads need no print capability", async () => {
   const id = (
     await projectionInvoice({ counterpartyTaxId: "B00000000", counterpartyLegalName: "Recipient" })
   ).id;
@@ -864,7 +854,6 @@ it("orderless writes require device proof while reads and handover need no print
     `deliveries/${randomUUID()}/to-receipt`,
     `deliveries/${randomUUID()}/retry`,
     "receipt-print/retry",
-    "receipt-print/handover",
   ]) {
     expect(
       await send(venue.app, noProof, "POST", `/api/transactions/${id}/${suffix}`, {}),
@@ -881,15 +870,6 @@ it("orderless writes require device proof while reads and handover need no print
   expect(
     (await send(venue.app, venue.cookie, "GET", `/api/transactions/${id}/receipt-print`)).status,
   ).toBe(200);
-  expect(
-    await send(
-      venue.app,
-      venue.cookie,
-      "POST",
-      `/api/transactions/${id}/receipt-print/handover`,
-      {},
-    ),
-  ).toMatchObject({ status: 409, json: { code: "receipt.not_printed" } });
   expect(await jobs()).toEqual(before);
 });
 async function serveZones(allowedZoneIds: string[]) {
@@ -950,7 +930,6 @@ it("orderless delivery checks its corrected invoice's zone before any status or 
     ["POST", `deliveries/${randomUUID()}/retry`],
     ["GET", "receipt-print"],
     ["POST", "receipt-print/retry"],
-    ["POST", "receipt-print/handover"],
   ] as const) {
     const answer = await send(
       venue.app,

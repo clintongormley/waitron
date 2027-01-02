@@ -73,7 +73,7 @@ When a reopened bill closes and Waitron cannot email, print or save its print jo
 lists its correction as not delivered (`apps/server/src/bill-reopen-close.ts`).
 `GET /api/sales/:id` still answers a reopened bill with its first document. Where the till reads it (among others, a
 bill found already paid, a reader card's payment found received by a later check, or a payment whose answer was lost),
-its window names the first document while the print state, Retry and handover are the latest version's. Answering with
+its window names the first document while the print state and Retry are the latest version's. Answering with
 the latest version must keep `newestVersion`, which closing as a deferred payment reads. A payment's own answer is
 already the latest version, and `settlement-document-dialog.ts` still gives a corrected full invoice (R1, R4) a
 receipt's title and print button, and does not refresh its delivery by itself.
@@ -499,7 +499,7 @@ and dated implementation receipts.
 The build covers a saved recipient's tax ID or foreign document (with its type and issuing
 country), name and address, a separate full-invoice
 series, taxpayer domicile, filed receipt data and replay, original/duplicate printing, delivery
-status and retry, staff handover confirmation, invoice lookup, and reporting. Paper and till
+status and retry, invoice lookup, and reporting. Paper and till
 omit the venue address when an F1 shows its filed taxpayer domicile; phone/email and the
 F2/absent-domicile controls remain. Refund on an F1 files an R1 (CORRECT-FULL-INVOICE PR 2a), by
 substitution while it leaves the invoice above zero, except in the cases the 2026-11-28 note above lists (A1642 PR 4), and by differences to zero, and a dish's money given back with Cancel and refund goes on that R1 too (PR 2b). Since A1643

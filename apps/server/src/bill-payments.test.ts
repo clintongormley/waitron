@@ -50,7 +50,6 @@ import {
 } from "@waitron/payments";
 import { createPrinter, MAX_DELIVERY_ATTEMPTS, resendPrintJob } from "@waitron/printing";
 import {
-  confirmReceiptHandover,
   enqueueOriginalReceipt,
   printerLookup,
   readOriginalReceiptPrint,
@@ -1735,7 +1734,7 @@ describe("the invoice at full payment", () => {
     },
   );
 
-  it("keeps an F1 handover confirmation after a later original resend completes", async () => {
+  it("names the later of two completed F1 original prints", async () => {
     const billId = await tabWith("Beer");
     await setOrderInvoiceChoice(suite.db, backend, venue.cfg, billId, {
       revision: 0,
@@ -1770,19 +1769,14 @@ describe("the invoice at full payment", () => {
     await inTx((tx) =>
       tx.update(printJobs).set({ status: "done" }).where(eq(printJobs.id, original!.id)),
     );
-    const confirmed = await inTx((tx) => confirmReceiptHandover(tx, sale!.id, OPERATOR));
-    expect(confirmed).toEqual({
-      status: "done",
-      jobId: original!.id,
-      canRetry: false,
-      handover: { personId: OPERATOR, confirmedAt: expect.any(String) },
-    });
+    const first = await inTx((tx) => readOriginalReceiptPrint(tx, sale!.id));
+    expect(first).toEqual({ status: "done", jobId: original!.id, canRetry: false });
     const resend = await inTx((tx) => insertReceiptAttempt(tx, original!.id));
     await inTx((tx) =>
       tx.update(printJobs).set({ status: "done" }).where(eq(printJobs.id, resend.jobId)),
     );
     const later = await inTx((tx) => readOriginalReceiptPrint(tx, sale!.id));
-    expect(later).toEqual({ ...confirmed, jobId: resend.jobId });
+    expect(later).toEqual({ ...first, jobId: resend.jobId });
     expect(await inTx((tx) => tx.select().from(sales).where(eq(sales.id, sale!.id)))).toEqual([
       sale,
     ]);
