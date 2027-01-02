@@ -16,6 +16,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedDevice, seedTaxpayer, seedVenue, seedZone } from "@waitron/db/testing/seed.js";
 import { hashDeviceToken } from "@waitron/identity";
 import { LiveEvents, changeSubscriber } from "./live-api.js";
+import { recordSighting } from "./device-session.js";
 import { mountDeviceLiveApi } from "./device-live-api.js";
 import { deviceCookieForTest } from "./testing/enrol.js";
 import { createHandoverGate } from "./handover-gate.js";
@@ -166,3 +167,38 @@ it.each(["dining_tables", "floor_zones"])(
     }
   },
 );
+
+it("a device listening to devices hears a rename but not another check-in", async () => {
+  const { app, bus, cookie, deviceId } = await fixture(
+    liveResourceTypesForModules([{ changes: CORE_CHANGE_SOURCES }]),
+  );
+  await installChangeFeed(suite.db, CORE_CHANGE_SOURCES);
+  // An earlier case may have left the feed installed, so the seeds above can still be queued.
+  await withTransaction(suite.db, () => {});
+  const unsubscribe = subscribeToChanges(changeSubscriber(bus, () => {}));
+  const response = await app.request(
+    '/api/live/events?resources=[{"type":"devices"},{"type":"printers"}]',
+    { headers: { cookie } },
+  );
+  const reader = response.body!.getReader();
+  const next = async () => new TextDecoder().decode((await reader.read()).value);
+  try {
+    expect(await next()).toBe("event: ready\ndata: {}\n\n");
+    await withTransaction(suite.db, (tx) =>
+      recordSighting(tx, deviceId, "2099-01-01T00:00:00.000Z"),
+    );
+    const [row] = await suite.db.select().from(devices).where(eq(devices.id, deviceId));
+    expect(row!.lastSeenAt).toBe("2099-01-01T00:00:00.000Z");
+    // Device events carry no id, so another type marks where the check-in's message would be.
+    bus.publish({ resources: [{ type: "printers", id: "control" }] });
+    expect(await next()).toBe('event: change\ndata: [{"type":"printers"}]\n\n');
+    await withTransaction(suite.db, async (tx) => {
+      await tx.update(devices).set({ label: "Renamed" }).where(eq(devices.id, deviceId));
+    });
+    expect(await next()).toBe('event: change\ndata: [{"type":"devices"}]\n\n');
+  } finally {
+    await reader.cancel();
+    unsubscribe();
+    bus.close();
+  }
+});

@@ -1614,7 +1614,6 @@ it("lists the profiles that offer a printer, following their changes but not a d
   const profilesField = q(el, "[data-test=printer-prints-receipt]")!;
   expect(text(el, "[data-test=printer-prints-receipt]")).toBe("Waitstaff, Counter");
   expect(profilesField.previousElementSibling!.textContent!.trim()).toBe(t("printers.use_receipt"));
-  // A device's heartbeat changes `devices`; the offers do not read it.
   liveData.invalidate([{ type: "devices", id: "seen" }]);
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(api.listPrinterProfiles).toHaveBeenCalledTimes(1);

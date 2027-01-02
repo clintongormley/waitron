@@ -785,20 +785,23 @@ describe("devices-screen", () => {
   });
 });
 
-it("refreshes displayed devices when their data changes elsewhere", async () => {
-  const liveData = new LiveData();
-  const api = Object.assign(stubApi(), { liveData });
-  const { el } = await mountWidget<HTMLElement & { api: DashboardApi }>(
-    "dashboard-devices-screen",
-    { api },
-  );
-  const rows = (): unknown[] => (el as unknown as Record<string, unknown[]>)["devices"]!;
-  await vi.waitFor(() => expect(rows()?.length).toBeGreaterThan(0));
-  vi.mocked(api.listDevices).mockResolvedValue([]);
-  liveData.invalidate([{ type: "devices", id: "changed-elsewhere" }]);
-  await vi.waitFor(() => expect(rows()).toEqual([]));
-  expect(api.listDevices).toHaveBeenCalledTimes(2);
-});
+it.each(["devices", "devices.seen"])(
+  "refreshes displayed devices when %s changes elsewhere",
+  async (type) => {
+    const liveData = new LiveData();
+    const api = Object.assign(stubApi(), { liveData });
+    const { el } = await mountWidget<HTMLElement & { api: DashboardApi }>(
+      "dashboard-devices-screen",
+      { api },
+    );
+    const rows = (): unknown[] => (el as unknown as Record<string, unknown[]>)["devices"]!;
+    await vi.waitFor(() => expect(rows()?.length).toBeGreaterThan(0));
+    vi.mocked(api.listDevices).mockResolvedValue([]);
+    liveData.invalidate([{ type, id: "changed-elsewhere" }]);
+    await vi.waitFor(() => expect(rows()).toEqual([]));
+    expect(api.listDevices).toHaveBeenCalledTimes(2);
+  },
+);
 
 describe("the device table", () => {
   type Menu = HTMLElement & { label: string; updateComplete: Promise<unknown> };

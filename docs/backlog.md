@@ -522,8 +522,8 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
   it open. Stop the drawer history holding up the tills, and a card payment stopping a close. Eight parts, in the
   [design](superpowers/specs/2027-01-01-a2780-simpler-drawer-and-floats-design.md). Settling for somebody else waits for a drawing the owner approves.
 
-- **A2796. Simpler devices, profiles and hardware choices, and eight faults (owner, 2027-01-01).** A device that checks in no longer makes every other screen reload. Waiter can be changed on a new venue, with
-  **Every department**. A default belt printer reaches the phone. A save sends only what changed, and saves all of it or nothing. Nine parts, in the
+- **A2796. Simpler devices, profiles and hardware choices, and eight faults (owner, 2027-01-01).** Waiter can be changed on a new venue, with
+  **Every department**. A default belt printer reaches the phone. A save sends only what changed, and saves all of it or nothing. Parts 2 to 9 are left, in the
   [design](superpowers/specs/2027-01-01-a2796-simpler-devices-and-profiles-design.md). Every department and the mark for a switched-off printer wait for a drawing the owner approves.
 
 - **Cash handed back for a voided cash sale is recorded nowhere** — OPEN (found 2026-09-24 by #605).

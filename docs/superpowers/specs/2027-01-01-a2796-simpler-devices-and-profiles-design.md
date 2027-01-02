@@ -36,6 +36,8 @@ Where this says "run", it was, with a control: `probe-profiles.test.ts` and `pro
 
 ## 1. A device that checks in doesn't make the others reload
 
+**As built, 2 January 2027.** Check-ins and battery reports send `devices.seen`, heard only by the Dashboard's `listDevices`. The finding below ("Run: …") describes the code before this.
+
 Run: saving the last-seen time, or the battery, sends the same `devices` change as a new name. Every till, phone and kitchen screen then reads its tables, orders, menus and hardware again (`box[0]`).
 
 Give `devices` a quiet message of its own, as `dining_tables` has in `packages/db/src/classification.ts`: `last_seen_at`, `battery_level`, `battery_charging` and `battery_reported_at`.
