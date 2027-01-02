@@ -231,19 +231,6 @@ export async function readTillSession(db: Database, c: Context) {
   };
 }
 
-export async function checkDeviceStillProven(
-  db: Database,
-  deviceId: string,
-  tokenHash: string | null,
-): Promise<void> {
-  const [row] = await db
-    .select({ tokenHash: devices.tokenHash })
-    .from(devices)
-    .where(and(eq(devices.id, deviceId), eq(devices.active, true)));
-  if (row === undefined || (tokenHash !== null && row.tokenHash !== tokenHash))
-    throw new AppError("device.unauthorized", {});
-}
-
 /**
  * Resolves the request's cookie to an OPEN shift session and the device it was opened on, or throws
  * `session.required`. The lookup is by the token's hash with `ended_at IS NULL`, so an unknown token
@@ -409,12 +396,9 @@ async function provesDevice(
   );
 }
 
-/** Inside a write's own transaction: `sessionId` is still `personId`'s open session on `deviceId`
- * (else `session.required`), and the device is still active and not deleted (else `device.unauthorized`). */
-export async function assertStillSignedIn(
-  tx: Transaction,
-  ids: { deviceId: string; sessionId: string; personId: string; visit?: boolean },
-): Promise<void> {
+type SignIn = { deviceId: string; sessionId: string; personId: string; visit?: boolean };
+
+async function assertOpenSession(tx: Transaction, ids: SignIn): Promise<void> {
   const [session] = await tx
     .select({ id: tillSessions.id })
     .from(tillSessions)
@@ -430,9 +414,28 @@ export async function assertStillSignedIn(
       ),
     );
   if (session === undefined) throw new AppError("session.required", {});
+}
+
+function activeDevice(deviceId: string) {
+  return and(eq(devices.id, deviceId), eq(devices.active, true), deviceNotDeleted());
+}
+
+export async function assertStillSignedIn(tx: Transaction, ids: SignIn): Promise<void> {
+  await assertOpenSession(tx, ids);
   const [device] = await tx
     .select({ id: devices.id })
     .from(devices)
-    .where(and(eq(devices.id, ids.deviceId), eq(devices.active, true), deviceNotDeleted()));
+    .where(activeDevice(ids.deviceId));
   if (device === undefined) throw new AppError("device.unauthorized", {});
+}
+
+// Equipment and profile changes report a removed device even when removal also ended the session.
+export async function requireSignedInDevice(tx: Transaction, ids: SignIn) {
+  const [device] = await tx
+    .select({ id: devices.id, label: devices.label, deviceProfileId: devices.deviceProfileId })
+    .from(devices)
+    .where(activeDevice(ids.deviceId));
+  if (device === undefined) throw new AppError("device.unauthorized", {});
+  await assertOpenSession(tx, ids);
+  return device;
 }

@@ -14,7 +14,7 @@ import {
   withTransaction,
 } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
-import { authorizeManager, profilesAdmitting, tillSessions, sightingDue } from "@waitron/identity";
+import { authorizeManager, profilesAdmitting, sightingDue } from "@waitron/identity";
 import {
   checkDevicePrinterChoice,
   choicesClearedOnProfile,
@@ -79,6 +79,7 @@ import { advanceTicketItem, type StationMoveResult } from "./working-order-kitch
 import {
   assertRequestDevice,
   assertStillSignedIn,
+  requireSignedInDevice,
   isUuid,
   requireSession,
   signedInPersonOn,
@@ -427,16 +428,10 @@ export function mountDeviceApi(root: Hono, deps: DeviceApiDeps, log: Logger): vo
     run(c, log, async () => {
       const session = await requireSession(deps, c);
       await assertRequestDevice(deps, c, session);
-      const { device, sessionId } = session;
+      const { device } = session;
       const choice = parseEquipmentChoice(await readJsonBody<Record<string, unknown>>(c));
       const equipment = await withTransaction(deps.db, async (tx) => {
-        // The device and the session may both have changed since requireSession's own transaction.
-        await assertDeviceStillProven(tx, { device, tokenHash: null });
-        const [open] = await tx
-          .select({ id: tillSessions.id })
-          .from(tillSessions)
-          .where(and(eq(tillSessions.id, sessionId), isNull(tillSessions.endedAt)));
-        if (open === undefined) throw new AppError("session.required", {});
+        await requireSignedInDevice(tx, session);
         await selectDeviceEquipment(tx, { deviceId: device.deviceId, ...choice });
         return {
           deviceId: device.deviceId,
