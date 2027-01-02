@@ -240,6 +240,8 @@ Nun perfil de cociña, abre **Pantalla de cociña**. Escolle o taboleiro e as es
 
 En **Impresoras e lectores de tarxetas**, marca os traballos que poida facer cada impresora para este perfil. A primeira impresora dispoñible que marques para un traballo queda como predeterminada. Se marcas varias, usa **Define como predeterminada** para escoller cal usan os puntos de venda que seguen este perfil. Selecciona a cabeceira dunha columna para ordenar a táboa. Escolle os lectores de tarxetas debaixo.
 
+Se non podes gardar o perfil porque se eliminou un lector, non se garda ningún cambio. Revisa os lectores seleccionados e volve gardar.
+
 Para imprimir os tíckets dunha estación, escolle a impresora en **Estacións de preparación**.
 
 Se ao mover ou eliminar unha zona un perfil de dispositivo quedaría sen lugar onde tomar pedidos, escolle outra zona permitida ou cambia o departamento do perfil e téntao de novo.

@@ -2404,6 +2404,57 @@ describe("Management API — who and where a device profile serves (W97)", () =>
     });
 
     const missing = randomUUID();
+    it("refuses a deleted reader on edit and keeps the saved list and name", async () => {
+      const [kept, deleted] = await suite.db
+        .insert(cardReaders)
+        .values(
+          [null, new Date().toISOString()].map((deletedAt) => ({
+            name: uniqueName("Reader"),
+            provider: "stripe",
+            providerRef: randomUUID(),
+            deletedAt,
+          })),
+        )
+        .returning({ id: cardReaders.id });
+      const name = uniqueName("Counter");
+      const created = await send(
+        "POST",
+        handheld(name, {
+          ...ordering,
+          readerIds: [kept!.id],
+          defaultReaderId: kept!.id,
+        }),
+      );
+      expect(created.status).toBe(201);
+      const { id } = created.body as Detail;
+      for (const bad of [deleted!.id, missing]) {
+        expect(
+          await send(
+            "PUT",
+            {
+              name: uniqueName("Patio"),
+              readerIds: [kept!.id, bad],
+              defaultReaderId: kept!.id,
+            },
+            id,
+          ),
+        ).toEqual({
+          status: 400,
+          body: { error: { code: "reader.not_found", params: { id: bad } } },
+        });
+      }
+      expect(
+        await suite.db
+          .select({ name: deviceProfiles.name, readers: deviceProfiles.cardReaders })
+          .from(deviceProfiles)
+          .where(eq(deviceProfiles.id, id)),
+      ).toEqual([{ name, readers: { ids: [kept!.id], defaultId: kept!.id } }]);
+      expect(await send("PUT", { ...clear, readerIds: [missing] }, randomUUID())).toMatchObject({
+        status: 404,
+        body: { error: { code: "device_profile.not_found" } },
+      });
+    });
+
     it.each([
       [{ readerIds: [] }, "management.request_invalid", { field: "defaultReaderId" }],
       [{ defaultReaderId: null }, "management.request_invalid", { field: "readerIds" }],

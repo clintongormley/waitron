@@ -372,6 +372,8 @@ usable printer you tick for a job becomes its default. When several printers are
 **Make default** to choose which one tills use when they follow this profile. Select a column
 heading to sort the table. Choose card readers below it.
 
+If Waitron refuses the save because a reader was deleted, none of your changes are saved. Review your reader choices and save again.
+
 To print station tickets, choose the printer in **Prep stations**.
 
 If moving or deleting a zone would leave a device profile with nowhere to take orders, choose

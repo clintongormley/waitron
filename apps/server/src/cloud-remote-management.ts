@@ -154,7 +154,7 @@ device-profiles/:id email/settings email/settings/daily-report email/settings/gu
 floor-plan-sets/:setId/zones/:zoneId/floor-plan menu-settings/default-color
 menus/:id/customer-settings menus/:id/customer-style menus/:id/home
 menus/:id/set-menu/items/:itemId/variants menus/:id/set-menu/lines menus/:id/structure
-modules/:id/state payments/device-profiles/:id/readers
+modules/:id/state
 payments/other-card-machines payments/providers/:id/state payments/readers/:id/profiles
 payments/settings payments/tip-sharing products/:id/editor
 products/availability products/takeaway-vat

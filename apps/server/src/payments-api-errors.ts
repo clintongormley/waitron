@@ -84,8 +84,6 @@ export const runBodyProvider = createErrorBoundary(
   { ...STATUS, "payment.provider_unknown": 400 },
   "payments.failed",
 );
-// A device's reader and a profile's reader list name their readers only in the body's `readerId`
-// and `readerIds`.
 export const runBodyReaders = createErrorBoundary(
   { ...STATUS, "reader.not_found": 400 },
   "payments.failed",
