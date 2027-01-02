@@ -71,6 +71,12 @@ Orders also refuses to print an ordinary full invoice while it waits on a switch
 switched off and delivers nothing; switching it on must also deliver what it files.
 When a reopened bill closes and Waitron cannot email, print or save its print job, it
 lists its correction as not delivered (`apps/server/src/bill-reopen-close.ts`).
+`GET /api/sales/:id` still answers a reopened bill with its first document. Where the till reads it (among others, a
+bill found already paid, a reader card's payment found received by a later check, or a payment whose answer was lost),
+its window names the first document while the print state, Retry and handover are the latest version's. Answering with
+the latest version must keep `newestVersion`, which closing as a deferred payment reads. A payment's own answer is
+already the latest version, and `settlement-document-dialog.ts` still gives a corrected full invoice (R1, R4) a
+receipt's title and print button, and does not refresh its delivery by itself.
 **Change customer** and **Make it a full invoice** no longer close a reopened bill: the new customer waits, and the close
 files and sends that customer's documents too, listing any it cannot send (A2369,
 `apps/server/src/waiting-customer-filing.ts`). The closing button's answer names only the document the customer keeps, so as the bill

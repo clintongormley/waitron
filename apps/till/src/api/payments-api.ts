@@ -252,9 +252,9 @@ export interface TillSaleResult extends ReceiptPresentation {
   /** The day of the sale (`YYYY-MM-DD`) when it is not its issue day. */
   saleDay?: string;
   /** On a corrective Find a bill lists as a cancellation, as the ticket read
-   * (`GET /api/transactions/:saleId/receipt`) says. Shown on
-   * screen only. */
+   * (`GET /api/transactions/:saleId/receipt`) says. Shown on screen only. */
   cancellation?: true;
+  earlierVersion?: true; // A reopened bill's first receipt or invoice, once replaced.
   /** On a bill payment's receipt recorded as not delivered or whose email failed or may have
    * arrived, or a correction or credit of a receipt with a recorded delivery or a print that gave
    * up, as the ticket read says: its delivery reads answer. Shown on screen only. */

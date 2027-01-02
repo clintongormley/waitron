@@ -49,6 +49,7 @@ import { canEmailInvoice } from "./invoice-email-contact.js";
 import { deliversAsFullInvoice } from "./invoice-selection.js";
 import { resendInvoicePrintJob } from "./invoice-print.js";
 import { enqueueReceiptAgain } from "./receipt-again.js";
+import { receiptVersionOf } from "./receipt-version.js";
 import {
   confirmReceiptHandover,
   enqueueOriginalReceipt,
@@ -353,6 +354,9 @@ export function mountTransactionReceiptApi(
           ...(takenOffBy === undefined ? {} : { takenOffBy }),
           ...((await cancelsWhatItCorrects(tx, id)) ? { cancellation: true } : {}),
           ...((await deliveryTracked(tx, id)) ? { deliveryTracked: true } : {}),
+          ...(workingOrderId !== null && (await receiptVersionOf(tx, workingOrderId, id)) !== id
+            ? { earlierVersion: true }
+            : {}),
         };
       });
       return c.json(result);
