@@ -183,7 +183,7 @@ function undated(): Promise<string> {
 
 /** No section commits independently: a rejected association rolls back the complete product.
  * `rateDay` gives the day a changed takeaway rate starts from, and is called only when one will be
- * written; `at` is the instant of the read answered after the save ({@link readProductEditor}). */
+ * written. The final read at `at` must include any course written by `saveCourse`. */
 export async function saveProductEditor(
   tx: Transaction,
   productId: string | null,

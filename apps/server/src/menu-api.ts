@@ -136,7 +136,7 @@ export function mountMenuApi(app: Hono, deps: MenuApiDeps, log: Logger): void {
     }),
   );
 
-  /** Screen the editor body's optional course; null clears it. */
+  /** Omission leaves the course untouched. A writer for null clears it. */
   const screenRouting = (body: Record<string, unknown>) => {
     const value = body.courseId;
     if (value !== undefined && value !== null && typeof value !== "string") {
