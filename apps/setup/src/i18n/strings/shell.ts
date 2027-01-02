@@ -671,10 +671,6 @@ export const shellValencia = {
     "El servidor no ha pogut preparar el disc per a la clau mestra perquè el servei de disc no estava disponible. Torna-ho a provar d’ací a un minut.",
   "shell.disk_master_key.retry":
     "El servidor no ha pogut preparar el disc per a la clau mestra. Torna-ho a provar d’ací a un minut.",
-  "shell.venue_error.import_hours":
-    "L’horari d’obertura {day} d’esta configuració no encaixa amb la nova hora de canvi de dia comercial. Tria una altra hora a «Hora de canvi de dia comercial».",
-  "shell.venue_error.import_week":
-    "L’horari d’obertura de {weekday} ({season}) d’esta configuració no encaixa amb la nova hora de canvi de dia comercial. Tria una altra hora a «Hora de canvi de dia comercial».",
   "shell.venue_error.other":
     "Este servidor no ha acceptat estes dades del local ({code}). Revisa-les i torna-ho a provar.",
   "shell.bucket.already_provisioning":

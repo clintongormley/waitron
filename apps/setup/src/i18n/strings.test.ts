@@ -271,8 +271,6 @@ it.each([
 );
 
 it.each([
-  ["shell.venue_error.import_hours", "d’esta configuració"],
-  ["shell.venue_error.import_week", "d’esta configuració"],
   ["shell.venue_error.other", "acceptat estes dades"],
   ["admin.cloud_expired", "Este servidor"],
   ["venue.error.registered_same_refused", "Introduïx"],
