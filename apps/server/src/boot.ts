@@ -812,7 +812,7 @@ async function bootServer(
     await emptyScratch(config.stateDir, log);
     if (config.node === undefined)
       try {
-        if (await createSetupOperationStore(config.stateDir).dropUnstartedRestoreOrJoin())
+        if (await createSetupOperationStore(config.stateDir).dropRestoreOrJoinAtFirstStep())
           log("info", "setup.leftover_operation_dropped");
       } catch (error) {
         const failure = { errorCode: codeOf(error), errno: errnoOf(error) ?? null };

@@ -141,7 +141,7 @@ describe("setup operation store", () => {
     const path = join(dir, "flows/setup/operation.json");
     await mkdir(dirname(path), { recursive: true });
     await writeFile(path, raw);
-    const dropped = await createSetupOperationStore(dir).dropUnstartedRestoreOrJoin();
+    const dropped = await createSetupOperationStore(dir).dropRestoreOrJoinAtFirstStep();
     const left = await readFile(path, "utf8").catch((error: NodeJS.ErrnoException) => error.code);
     return { dropped, left };
   };
@@ -175,6 +175,6 @@ describe("setup operation store", () => {
 
   it("has nothing to drop when no operation was saved", async () => {
     const store = createSetupOperationStore(await stateDir());
-    await expect(store.dropUnstartedRestoreOrJoin()).resolves.toBe(false);
+    await expect(store.dropRestoreOrJoinAtFirstStep()).resolves.toBe(false);
   });
 });

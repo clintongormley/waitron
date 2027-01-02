@@ -508,7 +508,7 @@ Screen: Setup wizard. Fix: [setup-state](#setup-state).
 See `shell.operation_conflict` in [the setup catalogue](../../apps/setup/src/i18n/strings/shell.ts)
 for the current wording (A2790).
 
-State: A saved setup-operation file is malformed, or kind/requestHash differs. Waiting cannot change a retained malformed file or reconcile a different request. A restore or join that stopped before its first write is one of these only if the next start in setup cannot delete its note, which it logs as `setup.leftover_operation_cleanup_failed`; otherwise that start drops it (A2337, A2817). Receipt: `packages/provisioning/src/setup-operation.ts:93`; `packages/provisioning/src/setup-operation.ts:123`; `apps/setup/src/setup-app.ts:2313`.
+State: A saved setup-operation file is malformed, or kind/requestHash differs. Waiting cannot change a retained malformed file or reconcile a different request. A restore the box stopped at its first step, or a join that stopped before its first write, is one of these only if the next start in setup cannot delete its note, which it logs as `setup.leftover_operation_cleanup_failed`; otherwise that start drops it (A2337, A2817). Receipt: `packages/provisioning/src/setup-operation.ts:93`; `packages/provisioning/src/setup-operation.ts:124`; `apps/setup/src/setup-app.ts:2255`.
 
 Route: Existing for a resumable request: resume the original. Missing for any other mismatch: a verified discard/recovery choice. Coordinate with A1042; do not delete retained setup data as an improvised remedy.
 
