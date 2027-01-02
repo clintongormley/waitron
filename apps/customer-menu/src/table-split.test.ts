@@ -525,10 +525,12 @@ it("sends an unanswered start again under the same id, and never as a second one
   let answer: (response: Response) => void = () => {};
   split.box.answer = () => new Promise((done) => (answer = done));
   await button("Continue").click();
+  expect(button("10%").query()).toBeNull();
   await split.step(1);
   expect(split.people()).toBe(4);
   answer(new Response(null, { status: 503 }));
   await expect.element(line("Request unsuccessful, please try again.")).toBeVisible();
+  expect(button("10%").query()).toBeNull();
   // The box kept the split, though its answer was lost.
   await split.poll({ split: four });
   await expect.element(heading("How many people?")).toBeVisible();
@@ -591,7 +593,11 @@ it("offers tips above Pay without changing the whole bill until a rate is chosen
   expect(ask.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(
     bar.getBoundingClientRect().top,
   );
-  await ask.click();
+  (ask.element() as HTMLElement).click();
+  await customer.updateComplete;
+  const rate = button("10%").element();
+  expect(getComputedStyle(rate).pointerEvents).toBe("none");
+  await expect.poll(() => getComputedStyle(rate).pointerEvents).toBe("auto");
   await expect.poll(() => button("No").element().matches(":focus")).toBe(true);
   expect(chosen()).toEqual(["No"]);
   expect(bar.querySelector(".tips")).toBeTruthy();
@@ -717,6 +723,18 @@ it.each([
         );
       })
       .toBe(true);
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    expect(button("Pay €120.00").element().getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      h - keyboard,
+    );
+    if (w === 844) {
+      vi.spyOn(viewport, "offsetTop", "get").mockReturnValue(keyboard);
+      viewport.dispatchEvent(new Event("scroll"));
+      window.scrollTo(0, 0);
+      const box = email.element().getBoundingClientRect();
+      expect(box.top).toBeGreaterThanOrEqual(keyboard);
+      expect(box.bottom).toBeLessThanOrEqual(bar.getBoundingClientRect().top);
+    }
   },
 );
 

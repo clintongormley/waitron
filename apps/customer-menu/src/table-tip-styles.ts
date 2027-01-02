@@ -25,7 +25,7 @@ export const tableTipStyles = css`
     margin-block-start: 0;
   }
   .detail .order-bar[data-keyboard-band] {
-    /* Below the space for Other and the email field, scroll the bar with the page. */
+    /* With too little height left, the bar scrolls with the page. */
     inset-block-end: min(
       var(--wt-keyboard-inset, 0px),
       calc((100dvb - var(--wt-keyboard-top, 0px) - var(--wt-keyboard-inset, 0px) - 16rem) * 999)
