@@ -37,7 +37,7 @@ modifiers/extras/:id/dependants modifiers/options
 modifiers/options/:id/dependants modules orders orders/:id orders/:id/money orders/printers
 orders/staff page-printers page-printers/:id/delete-impact page-printers/:id/test-page
 passkey/signals payments/abandoned-refunds payments/backup-audit payments/bill-payments
-payments/bill-refunds payments/device-profiles/:id/readers payments/devices/:id/reader
+payments/bill-refunds payments/device-profiles/:id/readers
 payments/held payments/other-card-machines payments/providers
 payments/providers/:id/available-readers payments/reader-holders payments/reader-profile-choices
 payments/readers payments/readers/:id/delete-impact payments/readers/:id/status payments/settings
@@ -154,7 +154,7 @@ device-profiles/:id email/settings email/settings/daily-report email/settings/gu
 floor-plan-sets/:setId/zones/:zoneId/floor-plan menu-settings/default-color
 menus/:id/customer-settings menus/:id/customer-style menus/:id/home
 menus/:id/set-menu/items/:itemId/variants menus/:id/set-menu/lines menus/:id/structure
-modules/:id/state payments/device-profiles/:id/readers payments/devices/:id/reader
+modules/:id/state payments/device-profiles/:id/readers
 payments/other-card-machines payments/providers/:id/state payments/readers/:id/profiles
 payments/settings payments/tip-sharing products/:id/editor
 products/availability products/takeaway-vat

@@ -156,6 +156,12 @@ const base: DeviceRow = {
   // The invoice choice travels only in `equipment`.
   equipment: [
     {
+      role: "card_terminal",
+      selection: "item",
+      chosenId: "r2",
+      resolved: { id: "r2", name: "Bar", available: true },
+    },
+    {
       role: "invoice",
       selection: "item",
       chosenId: "pr2",
@@ -262,8 +268,6 @@ function stubApi(overrides: Partial<DashboardApi> = {}): DashboardApi {
     getProfileReaders: vi
       .fn()
       .mockResolvedValue({ readerIds: ["r1", "r2"], defaultReaderId: null }),
-    getDeviceReader: vi.fn().mockResolvedValue({ readerId: "r2" }),
-    setDeviceReader: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   } as unknown as DashboardApi;
 }
@@ -387,7 +391,6 @@ describe("the Edit dialog's Save", () => {
     await press(el, "edit-save");
     await settle(el);
     expect(api.updateDevice).not.toHaveBeenCalled();
-    expect(api.setDeviceReader).not.toHaveBeenCalled();
     expect(q(el, "[data-test=edit-device-modal]")).not.toBeNull();
     await noComplaint(el);
   });
@@ -448,18 +451,16 @@ describe("the Edit dialog's Save", () => {
   );
 
   it.each([false, true])(
-    "can retry a refused reset after changing to a profile without card payments (reader loads late: %s)",
+    "can retry a refused change to a profile without card payments (reader loads late: %s)",
     async (loadsLate) => {
-      let finishReader!: (value: { readerId: string }) => void;
-      const pending = new Promise<{ readerId: string }>((resolve) => (finishReader = resolve));
+      let finishReader!: (value: []) => void;
+      const pending = new Promise<[]>((resolve) => (finishReader = resolve));
       const api = stubApi({
-        getDeviceReader: vi
-          .fn()
-          .mockReturnValue(loadsLate ? pending : Promise.resolve({ readerId: "r2" })),
+        listReaderHolders: vi.fn().mockReturnValue(loadsLate ? pending : Promise.resolve([])),
         listDeviceProfiles: vi
           .fn()
           .mockResolvedValue([profiles[0], { ...profiles[1], capabilities: ["print-receipt"] }]),
-        setDeviceReader: vi
+        updateDevice: vi
           .fn()
           .mockRejectedValueOnce({ code: "reader.payment_in_progress" })
           .mockResolvedValue(undefined),
@@ -467,13 +468,13 @@ describe("the Edit dialog's Save", () => {
       const { el } = await openEdit("t1", api, !loadsLate);
       await choose(el, "edit-profile", "pc");
       if (loadsLate) {
-        finishReader({ readerId: "r2" });
+        finishReader([]);
         await vi.waitFor(() => expect(api.getProfileReaders).toHaveBeenCalledWith("pc"));
       }
       expect(await state(el, "edit-save")).toEqual(ready);
       await press(el, "edit-save");
       await vi.waitFor(() =>
-        expect(api.setDeviceReader).toHaveBeenCalledExactlyOnceWith("t1", null),
+        expect(api.updateDevice).toHaveBeenCalledExactlyOnceWith("t1", { profileId: "pc" }),
       );
       const actions = q<HTMLElementTagNameMap["wt-form-actions"]>(el, "[data-test=edit-actions]")!;
       expect((await formMessageOf(actions))?.textContent?.trim()).toBe(
@@ -483,12 +484,8 @@ describe("the Edit dialog's Save", () => {
 
       await press(el, "edit-save");
       await vi.waitFor(() => expect(q(el, "[data-test=edit-device-modal]")).toBeNull());
-      expect(api.setDeviceReader).toHaveBeenCalledTimes(2);
-      expect(api.setDeviceReader).toHaveBeenLastCalledWith("t1", null);
-      expect(api.updateDevice).toHaveBeenCalledWith(
-        "t1",
-        expect.objectContaining({ profileId: "pc" }),
-      );
+      expect(api.updateDevice).toHaveBeenCalledTimes(2);
+      expect(api.updateDevice).toHaveBeenLastCalledWith("t1", { profileId: "pc" });
     },
   );
 
@@ -498,11 +495,10 @@ describe("the Edit dialog's Save", () => {
     action(el, "edit-save").click();
     await settle(el);
     expect(api.updateDevice).not.toHaveBeenCalled();
-    expect(api.setDeviceReader).not.toHaveBeenCalled();
     await noComplaint(el);
   });
 
-  it("a press after one edit sends that edit and every other field as it was read", async () => {
+  it("a press after one edit sends only that edit", async () => {
     const { el, api } = await openEdit();
     await typeName(el, "Till 2");
     await press(el, "edit-save");
@@ -510,12 +506,7 @@ describe("the Edit dialog's Save", () => {
     // The drawer and approvals are left out while unchanged, so the server keeps them.
     expect(api.updateDevice).toHaveBeenCalledExactlyOnceWith("t1", {
       name: "Till 2",
-      profileId: "pa",
-      receiptPrinterId: "pr3",
-      paymentSlipPrinterId: "pr2",
-      madeHereStationIds: ["s2"],
     });
-    expect(api.setDeviceReader).not.toHaveBeenCalled();
   });
 
   it.each([false, true])(
@@ -538,12 +529,7 @@ describe("the Edit dialog's Save", () => {
       await vi.waitFor(() => expect(q(el, "[data-test=edit-device-modal]")).toBeNull());
       expect(api.updateDevice).toHaveBeenCalledExactlyOnceWith("t1", {
         name: "Till 2",
-        profileId: "pa",
-        receiptPrinterId: "pr3",
-        paymentSlipPrinterId: "pr2",
-        madeHereStationIds: ["s2"],
       });
-      expect(api.setDeviceReader).not.toHaveBeenCalled();
     },
   );
 
@@ -570,7 +556,7 @@ describe("the Edit dialog's Save", () => {
     await choose(el, "edit-reader", "r1");
     await press(el, "edit-save");
     await vi.waitFor(() => expect(q(el, "[data-test=edit-device-modal]")).toBeNull());
-    expect(api.setDeviceReader).toHaveBeenCalledExactlyOnceWith("t1", "r1");
+    expect(api.updateDevice).toHaveBeenCalledExactlyOnceWith("t1", { cardReaderId: "r1" });
   });
 
   it("an edit made while the save is in flight keeps the dialog open, measured from what was sent", async () => {
@@ -598,19 +584,21 @@ describe("the Edit dialog's Save", () => {
     expect(await state(el, "edit-save")).toEqual(quiet);
   });
 
-  it("a refused reader keeps the dialog open with Save ready, and choosing the stored reader back quiets it", async () => {
+  it("a refused reader keeps the dialog open with Save ready, until both edits are reverted", async () => {
     const api = stubApi({
-      setDeviceReader: vi.fn().mockRejectedValue({ code: "reader.not_found" }),
+      updateDevice: vi.fn().mockRejectedValue({ code: "reader.not_found" }),
     });
     const { el } = await openEdit("t1", api);
     await typeName(el, "Till 2");
     await choose(el, "edit-reader", "r1");
     await press(el, "edit-save");
-    await vi.waitFor(() => expect(api.setDeviceReader).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(api.updateDevice).toHaveBeenCalledTimes(1));
     await settle(el);
     expect(q(el, "[data-test=edit-device-modal]")).not.toBeNull();
     expect(await state(el, "edit-save")).toEqual(ready);
     await choose(el, "edit-reader", "r2");
+    expect(await state(el, "edit-save")).toEqual(ready);
+    await typeName(el, "Till 1");
     expect(await state(el, "edit-save")).toEqual(quiet);
   });
 

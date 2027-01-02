@@ -420,14 +420,14 @@ export async function selectDeviceEquipment(
 }
 
 /** A refused equipment choice. */
-export type EquipmentRefusal =
+type EquipmentRefusal =
   | { refusal: "deleted" }
   | { refusal: "not_permitted" }
   | { refusal: "busy" }
   | { refusal: "held"; holderDeviceId: string };
 
 /** The error a refused choice of `selection` for `role` is answered with. */
-export async function equipmentRefusal(
+async function equipmentRefusal(
   tx: Transaction,
   role: EquipmentRole,
   selection: "default" | { id: string },

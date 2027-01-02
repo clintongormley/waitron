@@ -42,9 +42,7 @@ function isHeld(role: ProfilePrinterRole): boolean {
 type ChoiceColumn = (typeof COLUMN)[ProfilePrinterRole];
 
 /** A device's stored printer choice for each role; `null` is Use default. */
-export type DevicePrinterChoices = Record<ChoiceColumn, string | null>;
-
-type Choices = DevicePrinterChoices;
+type Choices = Record<ChoiceColumn, string | null>;
 
 export function chosenPrinterOf(device: Choices, role: ProfilePrinterRole): string | null {
   return device[COLUMN[role]];
@@ -314,7 +312,6 @@ export async function readPrinterRoles(
 }
 
 export type DevicePrinterChoiceInput = SelectDevicePrinterInput & {
-  /** The profile the choice is checked against, which may not yet be the device's. */
   profileId: string;
 };
 
@@ -549,18 +546,6 @@ function unlistedColumns(device: Choices, listed: StoredPrinterLists): Partial<C
     }
   }
   return cleared;
-}
-
-/**
- * The choice columns a device holding `stored` would put back on Use default on moving to
- * `profileId`, writing nothing: those of each choice that profile does not list.
- */
-export async function choicesClearedOnProfile(
-  tx: Transaction,
-  stored: Choices,
-  profileId: string,
-): Promise<Partial<Choices>> {
-  return unlistedColumns(stored, await listedAt(tx, profileId));
 }
 
 /** Returns the device's choices as they stand afterwards. */

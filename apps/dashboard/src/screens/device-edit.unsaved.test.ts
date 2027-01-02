@@ -24,7 +24,14 @@ const device: DeviceRow = {
   paymentSlipPrinterId: null,
   cashDrawerPrinterId: null,
   madeHereStationIds: ["s1"],
-  equipment: [],
+  equipment: [
+    {
+      role: "card_terminal",
+      selection: "item",
+      chosenId: "r1",
+      resolved: { id: "r1", name: "Counter", available: true },
+    },
+  ],
   enrolledAt: "2026-10-01T00:00:00.000Z",
   lastSeenAt: null,
   batteryLevel: null,
@@ -108,7 +115,6 @@ async function mount(overrides: Partial<DashboardApi> = {}) {
         deviceAddress: "https://waitron.local",
       }),
       joinRequests: async () => [],
-      getDeviceReader: async () => ({ readerId: "r1" }),
       listReaders: async () => [
         {
           id: "r1",
@@ -130,7 +136,6 @@ async function mount(overrides: Partial<DashboardApi> = {}) {
       listReaderHolders: async () => [],
       getProfileReaders: async () => ({ readerIds: ["r1", "r2"], defaultReaderId: null }),
       updateDevice: async () => {},
-      setDeviceReader: async () => {},
       ...overrides,
     } as DashboardApi,
   });
@@ -206,9 +211,8 @@ for (const [field, initial, edited] of [
   ["reader", "r1", "r2"],
 ] as const) {
   it(`device ${field} compares submitted values and clears a normalized revert`, async () => {
-    // A profile change puts the reader back to Use default, so this case stores none to keep.
     const { app, screen } = await mount(
-      field === "profile" ? { getDeviceReader: async () => ({ readerId: null }) } : {},
+      field === "profile" ? { listDevices: async () => [{ ...device, equipment: [] }] } : {},
     );
     expect(unload()).toBe(false);
     change(screen, field, edited);
@@ -220,15 +224,15 @@ for (const [field, initial, edited] of [
     expect(app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
   });
 }
-it("a profile change that resets a stored reader stays dirty until the reader is chosen again", async () => {
+it("a profile change keeps a listed reader and changing back restores a clean draft", async () => {
   const { screen } = await mount();
   change(screen, "profile", "p2");
   expect(unload()).toBe(true);
+  const choice = () => (q(screen, "[data-test=edit-reader]") as HTMLInputElement).value;
+  await expect.poll(choice).toBe("r1");
   change(screen, "profile", "p1");
   await screen.updateComplete;
-  expect((q(screen, "[data-test=edit-reader]") as HTMLInputElement).value).toBe("");
-  expect(unload()).toBe(true);
-  change(screen, "reader", "r1");
+  expect(choice()).toBe("r1");
   expect(unload()).toBe(false);
 });
 it("a saved cash drawer choice closes the dialog with nothing left to warn about", async () => {
@@ -245,12 +249,7 @@ it("a saved cash drawer choice closes the dialog with nothing left to warn about
     [
       "d1",
       {
-        name: "Counter",
-        profileId: "p1",
-        receiptPrinterId: null,
-        paymentSlipPrinterId: null,
         cashDrawerPrinterId: "printer3",
-        madeHereStationIds: ["s1"],
       },
     ],
   ]);
@@ -270,12 +269,7 @@ it("a saved invoice printer choice closes the dialog with nothing left to warn a
     [
       "d1",
       {
-        name: "Counter",
-        profileId: "p1",
-        receiptPrinterId: null,
-        paymentSlipPrinterId: null,
         invoicePrinterId: "printer4",
-        madeHereStationIds: ["s1"],
       },
     ],
   ]);
@@ -308,14 +302,12 @@ it("a failed device write keeps both device and reader changes", async () => {
   expect((q(screen, "[data-test=edit-name]") as HTMLInputElement).value).toBe("New counter");
   expect((q(screen, "[data-test=edit-reader]") as HTMLInputElement).value).toBe("r2");
 });
-it("device success commits before reader failure without committing the reader", async () => {
+it("a reader refusal keeps the name and reader unsaved", async () => {
   const sent: unknown[] = [];
   const { app, screen } = await mount({
     updateDevice: async (id, body) => {
       sent.push([id, body]);
-    },
-    setDeviceReader: async () => {
-      throw { code: "connection.failed" };
+      throw { code: "reader.payment_in_progress" };
     },
   });
   change(screen, "name", "New counter");
@@ -329,10 +321,7 @@ it("device success commits before reader failure without committing the reader",
       "d1",
       {
         name: "New counter",
-        profileId: "p1",
-        receiptPrinterId: null,
-        paymentSlipPrinterId: null,
-        madeHereStationIds: ["s1"],
+        cardReaderId: "r2",
       },
     ],
   ]);
@@ -340,9 +329,9 @@ it("device success commits before reader failure without committing the reader",
   await userEvent.keyboard("{Escape}");
   await choose(app, "keep");
   change(screen, "reader", "r1");
-  expect(unload()).toBe(false);
-  change(screen, "name", "Counter");
   expect(unload()).toBe(true);
+  change(screen, "name", "Counter");
+  expect(unload()).toBe(false);
 });
 it("successful writes clear drafts before a refused list refresh", async () => {
   let reads = 0;
@@ -436,10 +425,10 @@ it("losing reader permission removes only the reader draft", async () => {
   expect(unload()).toBe(true);
 });
 it("loaded reader defaults do not clear a device draft edited while the read was waiting", async () => {
-  let ready!: (value: { readerId: string }) => void;
+  let ready!: (value: []) => void;
   let called = false;
   const waiting = mount({
-    getDeviceReader: () =>
+    listReaderHolders: () =>
       new Promise((resolve) => {
         ready = resolve;
         called = true;
@@ -453,7 +442,7 @@ it("loaded reader defaults do not clear a device draft edited while the read was
     change(screen, "name", "New counter");
     expect(unload()).toBe(true);
   } finally {
-    ready({ readerId: "r1" });
+    ready([]);
     await waiting;
   }
   expect(unload()).toBe(true);
@@ -464,8 +453,8 @@ it("newer reader input remains dirty after the captured reader write succeeds", 
   let finish!: () => void;
   const sent: unknown[] = [];
   const { screen } = await mount({
-    setDeviceReader: async (id, readerId) => {
-      sent.push([id, readerId]);
+    updateDevice: async (id, body) => {
+      sent.push([id, body]);
       await new Promise<void>((resolve) => {
         finish = resolve;
       });
@@ -479,7 +468,7 @@ it("newer reader input remains dirty after the captured reader write succeeds", 
   await expect
     .poll(() => (q(screen, "[data-test=edit-cancel]") as HTMLButtonElement | null)?.disabled)
     .toBe(false);
-  expect(sent).toEqual([["d1", "r2"]]);
+  expect(sent).toEqual([["d1", { cardReaderId: "r2" }]]);
   expect(unload()).toBe(true);
   change(screen, "reader", "r2");
   expect(unload()).toBe(false);
@@ -558,31 +547,6 @@ it("successful device save finishes before a delayed native close report", async
   expect((q(screen, "[data-test=edit-name]") as HTMLInputElement).value).toBe("New bar");
   expect(unload()).toBe(true);
 });
-it("device save captures the reader selection before its first write awaits", async () => {
-  let finish!: () => void;
-  const readers: unknown[] = [];
-  const { screen } = await mount({
-    updateDevice: () =>
-      new Promise<void>((resolve) => {
-        finish = resolve;
-      }),
-    setDeviceReader: async (id, readerId) => {
-      readers.push([id, readerId]);
-    },
-  });
-  change(screen, "reader", "r2");
-  q(screen, "[data-test=edit-save]")!.click();
-  await screen.updateComplete;
-  change(screen, "reader", "r1");
-  finish();
-  await expect
-    .poll(() => (q(screen, "[data-test=edit-cancel]") as HTMLButtonElement | null)?.disabled)
-    .toBe(false);
-  expect(readers).toEqual([["d1", "r2"]]);
-  expect(unload()).toBe(true);
-  change(screen, "reader", "r2");
-  expect(unload()).toBe(false);
-});
 
 function approve(screen: DevicesScreen, checked: boolean) {
   const box = q(screen, 'input[name="approvedProfileIds"][value="p2"]') as HTMLInputElement;
@@ -604,14 +568,12 @@ it("W69 device approvals ask before closing and a reverted approval is clean", a
   await userEvent.keyboard("{Escape}");
   await expect.poll(() => modal(screen)).toBeNull();
 });
-it("W69 accepted approvals stay clean when the separate reader write fails", async () => {
+it("W69 approvals remain unsaved on a reader refusal", async () => {
   const writes: unknown[] = [];
   const { screen } = await mount({
     updateDevice: async (_id, body) => {
       writes.push(body);
-    },
-    setDeviceReader: async () => {
-      throw { code: "connection.failed" };
+      throw { code: "reader.payment_in_progress" };
     },
   });
   approve(screen, true);
@@ -624,21 +586,17 @@ it("W69 accepted approvals stay clean when the separate reader write fails", asy
     .toBe(true);
   expect(writes).toEqual([
     {
-      name: "Counter",
-      profileId: "p1",
-      receiptPrinterId: null,
-      paymentSlipPrinterId: null,
-      madeHereStationIds: ["s1"],
       approvedProfileIds: ["p2"],
+      cardReaderId: "r2",
     },
   ]);
   expect(unload()).toBe(true);
   change(screen, "reader", "r1");
-  expect(unload()).toBe(false);
-  approve(screen, false);
   expect(unload()).toBe(true);
-  approve(screen, true);
+  approve(screen, false);
   expect(unload()).toBe(false);
+  approve(screen, true);
+  expect(unload()).toBe(true);
 });
 it("W69 newer approval input stays dirty against the submitted approval set", async () => {
   let finish!: () => void;
@@ -671,9 +629,7 @@ it("W69 an unchanged approved set stays committed when the wire omits it", async
     listDevices: async () => [{ ...device, approvedProfileIds: ["p1", "p2"] }],
     updateDevice: async (_id, body) => {
       writes.push(body);
-    },
-    setDeviceReader: async () => {
-      throw { code: "connection.failed" };
+      throw { code: "reader.payment_in_progress" };
     },
   });
   change(screen, "name", "New counter");
@@ -687,23 +643,22 @@ it("W69 an unchanged approved set stays committed when the wire omits it", async
   expect(writes).toEqual([
     {
       name: "New counter",
-      profileId: "p1",
-      receiptPrinterId: null,
-      paymentSlipPrinterId: null,
-      madeHereStationIds: ["s1"],
+      cardReaderId: "r2",
     },
   ]);
   change(screen, "reader", "r1");
+  expect(unload()).toBe(true);
+  change(screen, "name", "Counter");
   expect(unload()).toBe(false);
   approve(screen, false);
   expect(unload()).toBe(true);
 });
 it("W100 a profile chosen while the reader is still loading keeps Use default and reads that profile's readers", async () => {
-  let ready!: (value: { readerId: string }) => void;
+  let ready!: (value: []) => void;
   let called = false;
   const listsRead: string[] = [];
   const waiting = mount({
-    getDeviceReader: () =>
+    listReaderHolders: () =>
       new Promise((resolve) => {
         ready = resolve;
         called = true;
@@ -722,7 +677,7 @@ it("W100 a profile chosen while the reader is still loading keeps Use default an
   try {
     change(screen, "profile", "p2");
   } finally {
-    ready({ readerId: "r1" });
+    ready([]);
     await waiting;
   }
   await screen.updateComplete;
@@ -734,7 +689,7 @@ it("W100 a profile chosen while the reader is still loading keeps Use default an
   await expect.poll(() => reader.options.map((option) => option.value)).toEqual(["", "r2"]);
   expect(unload()).toBe(true);
   change(screen, "profile", "p1");
-  expect(unload()).toBe(true);
-  change(screen, "reader", "r1");
+  await screen.updateComplete;
+  expect(reader.value).toBe("r1");
   expect(unload()).toBe(false);
 });

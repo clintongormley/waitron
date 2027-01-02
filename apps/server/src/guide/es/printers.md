@@ -101,8 +101,8 @@ Conserva su nombre y ajustes guardados. Vuelve a asignar sus dispositivos y perf
 
 En **Dispositivos**, haz clic en la fila del dispositivo para editarlo. Elige **Heredar** para
 seguir la configuración del perfil o elige un elemento para fijarlo en este dispositivo. En el
-móvil, cada fila indica las impresoras que usa el dispositivo. En la tabla ancha, una celda vacía
-para un tipo de equipamiento compatible indica que el dispositivo sigue el perfil.
+móvil, cada fila indica las impresoras que usa el dispositivo. En la tabla ancha, ↳ antes de un nombre
+indica que el equipamiento procede del perfil del dispositivo.
 
 Waitron te avisa cuando la batería de un dispositivo está baja. Si el porcentaje de batería en
 **Dispositivos** está en gris o no aparece, comprueba la carga en el propio dispositivo.

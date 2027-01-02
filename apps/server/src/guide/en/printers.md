@@ -93,8 +93,8 @@ name and settings. Assign its devices and device profiles again.
 
 In **Devices**, click the device's row to edit it.
 Choose **Inherit** to follow the profile's equipment, or choose a named item to set it on this
-device. On a phone, the device row lists the printers it uses. In the wide table, a blank equipment
-cell for a supported role means the device follows the profile.
+device. On a phone, the device row lists the printers it uses. In the wide table, ↳ before a name
+means the equipment comes from the device’s profile.
 
 Waitron alerts you when a device's battery is low. If the battery percentage in **Devices** is
 grey or missing, check its charge on the device itself.

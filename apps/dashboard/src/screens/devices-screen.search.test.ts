@@ -135,7 +135,7 @@ it("reader refusal still hides its field after the other editor reads settle", a
     path: "/devices/device/d1",
     profiles: [{ ...deviceProfile, capabilities: ["integrated-card-payment"] }],
     respond: (path) => {
-      if (!path.endsWith("/d1/reader")) return undefined;
+      if (!path.endsWith("/device-profiles/dp1/readers")) return undefined;
       refused = true;
       return Promise.resolve(
         new Response(JSON.stringify({ error: { code: "authorization.not_permitted" } }), {

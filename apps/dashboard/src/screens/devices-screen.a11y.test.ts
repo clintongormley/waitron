@@ -249,8 +249,6 @@ function stubApi(overrides: Partial<Record<keyof DashboardApi, unknown>> = {}): 
         usedBy: [{ name: "Front till", fromProfile: false }],
       },
     ]),
-    getDeviceReader: vi.fn().mockResolvedValue({ readerId: "r1" }),
-    setDeviceReader: vi.fn().mockResolvedValue(undefined),
     listReaderHolders: vi.fn().mockResolvedValue([]),
     getProfileReaders: vi.fn().mockResolvedValue({ readerIds: ["r1"], defaultReaderId: "r1" }),
     ...overrides,
@@ -612,7 +610,6 @@ describe.each(["light", "dark"] as const)("devices-screen a11y (%s theme)", (the
             listDevices: vi.fn().mockResolvedValue([till]),
             listDeviceProfiles: vi.fn().mockResolvedValue([equipped, ...deviceProfiles.slice(1)]),
             listPrinters: vi.fn().mockResolvedValue([printers[0], carried]),
-            getDeviceReader: vi.fn().mockResolvedValue({ readerId: null }),
             listReaderHolders: vi
               .fn()
               .mockResolvedValue([

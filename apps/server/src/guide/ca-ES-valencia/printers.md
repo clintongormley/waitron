@@ -113,8 +113,7 @@ de dispositiu.
 A **Dispositius**, fes clic a la fila del dispositiu per editar-lo. Tria **Hereta**
 per usar l’equipament del perfil o tria un element pel nom per assignar-lo
 al dispositiu. Al mòbil, la fila mostra les impressores que usa. A la taula
-ampla, una cel·la d’equipament buida per a una funció compatible indica que el
-dispositiu seguix el perfil.
+ampla, ↳ davant d’un nom indica que l’equipament prové del perfil del dispositiu.
 
 Waitron t’avisa si queda poca bateria. Si a **Dispositius** el percentatge ix
 en gris o no apareix, comprova la càrrega al dispositiu.

@@ -16,16 +16,11 @@ import {
 import type { Database, Transaction } from "@waitron/db";
 import { authorizeManager, profilesAdmitting, sightingDue } from "@waitron/identity";
 import {
-  checkDevicePrinterChoice,
-  choicesClearedOnProfile,
   chosenPrinterOf,
   kindOfFormFactor,
   listDevices,
-  settleDevicePrinters,
-  type DevicePrinterChoices,
   type ProfilePrinterRole,
 } from "@waitron/layouts";
-import { readerChoiceClearedOnProfile } from "@waitron/payments";
 import { refuseDeletedPrinters } from "@waitron/printing";
 import { kitchenNotices } from "@waitron/venue-service";
 import { createErrorBoundary } from "@waitron/server-kit";
@@ -58,9 +53,7 @@ import {
 import {
   readDeviceEquipment,
   readDevicesEquipment,
-  equipmentRefusal,
   selectDeviceEquipment,
-  type EquipmentRefusal,
   type RoleSummary,
 } from "./device-equipment.js";
 import { deleteDevice, readDeviceDeleteImpact } from "./device-delete.js";
@@ -89,6 +82,7 @@ import { releasePassItems, type PassActor } from "./pass-release.js";
 import type { AttendanceRecorder } from "./attendance-capture.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { mountDeviceStationReads } from "./device-station-reads.js";
+import { requireEconomicWrite, TradingAdmission } from "./trading-admission.js";
 import type { TradingContext } from "./trading-context.js";
 import type { Logger } from "./logger.js";
 import { listMadeHereStations, requireMadeHereStations } from "./made-here.js";
@@ -119,6 +113,7 @@ import {
 export interface DeviceApiDeps {
   db: Database;
   cfg: TradingContext;
+  admission?: TradingAdmission;
   secureCookies: boolean;
   /**
    * The venue-wide window during which a knock is admitted (`pairing-mode.ts`). REQUIRED, not optional:
@@ -730,6 +725,7 @@ export function mountDeviceApi(root: Hono, deps: DeviceApiDeps, log: Logger): vo
         paymentSlipPrinterId?: unknown;
         cashDrawerPrinterId?: unknown;
         invoicePrinterId?: unknown;
+        cardReaderId?: unknown;
         madeHereStationIds?: unknown;
         approvedProfileIds?: unknown;
       }>(c);
@@ -737,14 +733,10 @@ export function mountDeviceApi(root: Hono, deps: DeviceApiDeps, log: Logger): vo
         if (!isUuid(id)) throw new AppError("device.not_found", { deviceId: id });
         const [device] = await tx
           .select({
+            label: devices.label,
             active: devices.active,
             formFactor: deviceProfiles.formFactor,
             deviceProfileId: devices.deviceProfileId,
-            receiptPrinterId: devices.receiptPrinterId,
-            paymentSlipPrinterId: devices.paymentSlipPrinterId,
-            cashDrawerPrinterId: devices.cashDrawerPrinterId,
-            invoicePrinterId: devices.invoicePrinterId,
-            cardReaderId: devices.cardReaderId,
           })
           .from(devices)
           .innerJoin(deviceProfiles, deviceProfileJoin)
@@ -752,20 +744,21 @@ export function mountDeviceApi(root: Hono, deps: DeviceApiDeps, log: Logger): vo
         if (device === undefined || !device.active) {
           throw new AppError("device.not_found", { deviceId: id });
         }
-        const label = requireDeviceName(body.name);
-        const profileId = requireBodyUuid(body.profileId, "profileId");
+        const label = body.name === undefined ? device.label : requireDeviceName(body.name);
+        const profileId =
+          body.profileId === undefined
+            ? device.deviceProfileId
+            : requireBodyUuid(body.profileId, "profileId");
         const profile = await requireDeviceProfile(tx, profileId);
         const kitchen = profile.formFactor === "kds";
-        const chosen: Partial<Record<ProfilePrinterRole, string | null>> = kitchen
-          ? {}
-          : {
-              receipt: requireNullableBodyUuid(body.receiptPrinterId, "receiptPrinterId"),
-              payment_slip: requireNullableBodyUuid(
-                body.paymentSlipPrinterId,
-                "paymentSlipPrinterId",
-              ),
-            };
-        // Absent leaves the stored drawer and invoice choices alone.
+        const chosen: Partial<Record<ProfilePrinterRole, string | null>> = {};
+        if (!kitchen && body.receiptPrinterId !== undefined)
+          chosen.receipt = requireNullableBodyUuid(body.receiptPrinterId, "receiptPrinterId");
+        if (!kitchen && body.paymentSlipPrinterId !== undefined)
+          chosen.payment_slip = requireNullableBodyUuid(
+            body.paymentSlipPrinterId,
+            "paymentSlipPrinterId",
+          );
         if (!kitchen && body.cashDrawerPrinterId !== undefined) {
           chosen.cash_drawer = requireNullableBodyUuid(
             body.cashDrawerPrinterId,
@@ -788,47 +781,11 @@ export function mountDeviceApi(root: Hono, deps: DeviceApiDeps, log: Logger): vo
         ) {
           throw new AppError("management.request_invalid", { field: "approvedProfileIds" });
         }
-        // Before the unchanged-choice skip below, which would otherwise keep a deleted one.
-        await refuseDeletedPrinters(tx, Object.values(chosen));
         const switching = profileId !== device.deviceProfileId;
         if (switching) await assertNoPaymentInProgress(tx, id);
-        // Unlisted choices are cleared in this write, so settleDevice finds none left to clear.
-        const cleared: Partial<DevicePrinterChoices> & { cardReaderId?: null } = switching
-          ? {
-              ...(await choicesClearedOnProfile(tx, device, profileId)),
-              ...(await readerChoiceClearedOnProfile(tx, device.cardReaderId, profileId)),
-            }
-          : {};
-        // Only a choice that differs from what the device would keep is checked: a new choice must
-        // be switched on, and a device may still hold a listed one since switched off.
-        const kept = { ...device, ...cleared };
-        let columns = cleared;
-        let refused:
-          | {
-              role: ProfilePrinterRole;
-              selection: "default" | { id: string };
-              result: EquipmentRefusal;
-            }
-          | undefined;
-        for (const role of ["receipt", "payment_slip", "cash_drawer", "invoice"] as const) {
-          const printerId = chosen[role];
-          if (printerId === undefined || printerId === chosenPrinterOf(kept, role)) continue;
-          const selection = printerId === null ? "default" : { id: printerId };
-          const check = await checkDevicePrinterChoice(tx, {
-            deviceId: id,
-            profileId,
-            role,
-            selection,
-            via: "manage",
-          });
-          if (!check.ok) {
-            refused = { role, selection, result: check };
-            break;
-          }
-          columns = { ...columns, ...check.columns };
-        }
+        // The database accepts at most one station. Check before writing, but report a taken name first.
         let stationRefusal: AppError | undefined;
-        if (!refused && madeHere !== undefined) {
+        if (madeHere !== undefined) {
           try {
             await requireMadeHereStations(tx, madeHere as string[]);
           } catch (error) {
@@ -836,28 +793,54 @@ export function mountDeviceApi(root: Hono, deps: DeviceApiDeps, log: Logger): vo
             stationRefusal = error;
           }
         }
-        // Let the device write report a taken name before a station refusal.
         await updateDeviceSettings(
           tx,
           { id },
           { label, profileId },
-          refused
-            ? {}
-            : {
-                ...columns,
-                madeHereStationIds: stationRefusal ? undefined : (madeHere as string[] | undefined),
-              },
+          {
+            madeHereStationIds: stationRefusal ? undefined : (madeHere as string[] | undefined),
+          },
         );
-        if (refused) {
-          throw await equipmentRefusal(tx, refused.role, refused.selection, refused.result);
-        }
-        if (!switching && Object.keys(columns).length > 0) {
-          await settleDevicePrinters(tx, id, { acquire: true });
-        }
         if (stationRefusal) throw stationRefusal;
+        if (Object.keys(chosen).length > 0) {
+          const [kept] = await tx
+            .select({
+              receiptPrinterId: devices.receiptPrinterId,
+              paymentSlipPrinterId: devices.paymentSlipPrinterId,
+              cashDrawerPrinterId: devices.cashDrawerPrinterId,
+              invoicePrinterId: devices.invoicePrinterId,
+            })
+            .from(devices)
+            .where(eq(devices.id, id));
+          for (const role of ["receipt", "payment_slip", "cash_drawer", "invoice"] as const) {
+            const printerId = chosen[role];
+            if (printerId === undefined) continue;
+            if (printerId === chosenPrinterOf(kept!, role)) {
+              // A listed printer may be switched off, but a deleted one cannot be kept.
+              await refuseDeletedPrinters(tx, [printerId]);
+              continue;
+            }
+            await selectDeviceEquipment(tx, {
+              deviceId: id,
+              role,
+              selection: printerId === null ? "default" : { id: printerId },
+              via: "manage",
+            });
+          }
+        }
         await keepApprovedAfterSwitch(tx, id, device.deviceProfileId, profileId);
         if (approvedIds !== undefined) await approveDeviceProfiles(tx, id, approvedIds as string[]);
         if (switching) await endSessionsNotAdmitted(tx, id, profileId, device.formFactor);
+        if (body.cardReaderId !== undefined) {
+          await requireEconomicWrite(tx, deps.cfg, deps.admission ?? new TradingAdmission());
+          const readerId = requireNullableBodyUuid(body.cardReaderId, "cardReaderId");
+          await selectDeviceEquipment(tx, {
+            deviceId: id,
+            role: "card_terminal",
+            selection: readerId === null ? "default" : { id: readerId },
+            via: "manage",
+          });
+        }
       });
       return c.body(null, 204);
     }),
