@@ -1026,6 +1026,33 @@ describe("a guest's share on a phone", () => {
   const upright = [390, 844] as const;
   const sideways = [844, 390] as const;
 
+  it.each([
+    [640, 360, false],
+    [844, 390, true],
+    [1024, 768, false],
+    [1280, 800, true],
+  ] as const)(
+    "lines No tip up under Other amount at %i×%i, Change %s",
+    async (width, height, changes) => {
+      const el = await mountAt([width, height], { ...typed, changes });
+      await fitted();
+      const other = inner(el, "[data-guest-custom]").getBoundingClientRect();
+      const none = inner(el, "[data-guest-done]").getBoundingClientRect();
+      const rates = [...root(el).querySelectorAll("[data-guest-tip]")];
+      expect(new Set(rates.map((rate) => rate.getBoundingClientRect().top)).size).toBe(1);
+      expect(none.left).toBeGreaterThan(width / 2);
+      expect(none.left).toBeCloseTo(other.left, 0);
+      expect(none.right).toBeCloseTo(other.right, 0);
+      expect(none.top).toBeGreaterThanOrEqual(other.bottom);
+      expect(footTop(el) - other.bottom).toBeLessThanOrEqual(10);
+      if (changes) {
+        const back = inner(el, "[data-guest-tip-back]").getBoundingClientRect();
+        expect(back.right).toBeLessThan(none.left);
+        expect(back.top).toBe(none.top);
+      }
+    },
+  );
+
   it("keeps No tip as the only foot button on a phone held sideways", async () => {
     const el = await mountAt(sideways);
     expect(foot(el).map(([words]) => words)).toEqual([NO_TIP]);

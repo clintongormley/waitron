@@ -1,4 +1,4 @@
-import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
+import { css, html, nothing, type TemplateResult } from "lit";
 import type { GuestBillLabels } from "@waitron/country";
 import { formatMoney } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-amount-block.js";
@@ -8,7 +8,6 @@ import type { GuestTipPart } from "../state/agreed-tip.js";
 import { moneyPlus } from "../state/bill-payment.js";
 import type { GuestBillView } from "../state/guest-bill.js";
 import { chosenGuestTip, customGuestTip } from "../state/guest-tip.js";
-import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { dotPartStyles, dotParts } from "@waitron/ui/src/dot-parts.js";
 
 /** One guest's share of a bill: their place where it is split equally, or `items` where it is the
@@ -161,7 +160,7 @@ export const guestShareStyles = css`
      the line under the heading keeps to two lines, aligned to its bottom: the table's name takes a
      line of its own, cut to one line, and where the guest and the bill need both lines the name is
      pushed out of sight above them. */
-  @media not (${unsafeCSS(LANDSCAPE_PHONE)}) {
+  @media (orientation: portrait) {
     /* A crowded upright screen needs the single-line tiles to keep every choice above the foot. */
     [data-guest-share-step]:not([data-crowded]) {
       ${stackedRateStyles}
@@ -205,11 +204,34 @@ export const guestShareStyles = css`
   }
   /* Sideways, the share sits beside its tips: the percentages across, each over its amount, and
      Other amount in a row of its own, so that its words keep room beside a typed tip. */
-  @media ${unsafeCSS(LANDSCAPE_PHONE)} {
+  @media (orientation: landscape) {
     ${stackedRateStyles}
+    [data-guest-share-step] {
+      container-type: inline-size;
+      /* Large text needs room for three currency amounts without splitting their words. */
+      --wt-tip-column: clamp(50cqi, 21 * var(--wt-font-size-md), 60cqi);
+    }
+    [data-guest-share-step]::part(body) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+    }
     .share {
       display: grid;
-      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+      min-block-size: 100%;
+      grid-template-columns: minmax(0, 1fr) var(--wt-tip-column);
+    }
+    .share-tips {
+      align-self: end;
+    }
+    .share .tips {
+      padding-inline-start: var(--wt-space-1);
+    }
+    [data-guest-share-step] wt-foot-button-bar [data-guest-done] {
+      flex: 0 0 calc(var(--wt-tip-column) - var(--wt-space-4) - var(--wt-space-1));
+      margin-inline-start: auto;
+    }
+    [data-guest-share-step] wt-foot-button-bar [data-guest-tip-back] {
+      flex: 1 1 0;
     }
     .share wt-choice-tile::part(button) {
       --wt-share-tile-padding: var(--wt-space-2);

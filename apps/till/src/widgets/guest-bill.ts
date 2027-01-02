@@ -27,7 +27,7 @@ import {
   negateDecimal,
 } from "@waitron/shared";
 import { failedReadPanel, firstReadNoticeStyles } from "./first-read-notice.js";
-import { baseStyles } from "@waitron/ui";
+import { baseStyles, MediaQueryController } from "@waitron/ui";
 import { choiceChip, choiceChipStyles } from "@waitron/ui/src/components/choice-chip.js";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -216,6 +216,7 @@ export class TillGuestBill extends LitElement {
   #headingFocus = false;
   #focusedPart: Element | null = null;
   readonly #landscape = new SidewaysFoot(this, "data-guest-");
+  readonly #wide = new MediaQueryController(this, "(orientation: landscape)");
   readonly #compactKeys = compactKeys(this);
   readonly #fit = new PanelKeysFit(this, this.#compactKeys, {
     panel: "[data-guest-custom-step]",
@@ -552,8 +553,8 @@ export class TillGuestBill extends LitElement {
     const language = guestLanguage(view, this.picked);
     const words = guestBillLabelsFor(language);
     const labels = share === null ? words : shareLabels(words);
-    const sideways = this.#landscape.matches;
     const shareLayout = step === "share" || step === "tip";
+    const sideways = this.#landscape.matches || (shareLayout && this.#wide.matches);
     // Sideways, the heading scrolls away with the bill so the Total and the tiles keep the height.
     const heading = this.#heading(step, language, labels);
     const bodyLabel = {

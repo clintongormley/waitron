@@ -126,7 +126,7 @@ export const guestTipStyles = css`
   .tips + .tips {
     padding-block-start: calc(var(--wt-space-1) / 2);
   }
-  @media ${unsafeCSS(LANDSCAPE_PHONE)} {
+  @media (orientation: landscape) {
     .tips {
       grid-auto-flow: column;
       grid-auto-columns: minmax(0, 1fr);
