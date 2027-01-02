@@ -136,11 +136,12 @@ Pregunta a tu asesor si la ley pide una línea de privacidad en la propia factur
 ## Qué decir a los clientes que reservan o tienen alergias {#booking-notice}
 
 Una reserva en Waitron guarda el nombre del cliente y, si los da, un teléfono, una dirección de
-correo, el idioma del cliente, sus alergias y notas. Waitron todavía no escribe al cliente sobre la
-reserva. Es el personal quien toma la reserva, así que el aviso breve es lo que dice al tomarla, por
-teléfono o en persona. El pago que una empresa hace por su reserva antes del día recibe su propio
-ticket o factura completa, que Waitron envía por correo solo a la dirección que indica un encargado
-([Registrar el pago de una reserva](modules.md#booking-payment-record)).
+correo, el idioma del cliente, sus alergias y notas. Si el personal guarda una dirección de correo,
+Waitron escribe al cliente para confirmar la reserva, avisarle de un cambio o una cancelación y
+recordársela el día anterior. Es el personal quien toma la reserva, así que el aviso breve es lo que
+dice al tomarla, por teléfono o en persona. El pago que una empresa hace por su reserva antes del
+día recibe su propio ticket o factura completa, que Waitron envía por correo solo a la dirección que
+indica un encargado ([Registrar el pago de una reserva](modules.md#booking-payment-record)).
 
 Copia y adapta el párrafo siguiente:
 
@@ -409,7 +410,8 @@ el nombre y el NIF del proveedor son datos personales si el proveedor es autóno
   hora y el número de comensales, y qué persona del personal tomó la reserva. Los datos de alergias
   vinculados a un cliente son datos relativos a la salud; acuerda con tu asesor su base jurídica y su
   plazo de conservación antes de guardarlos, como en **Alergias** más abajo.
-- Destinatarios: _cualquiera con quien los compartas_.
+- Destinatarios: tu proveedor de correo, que entrega los correos que Waitron envía al cliente sobre
+  la reserva; _cualquier otro con quien los compartas_.
 - Plazo de conservación: _fijar con tu asesor_.
 - Seguridad: como en todas las entradas. Las notas son texto libre, así que pide al personal que
   escriba solo lo que necesita el servicio. En una caja, cualquiera que haya iniciado sesión puede

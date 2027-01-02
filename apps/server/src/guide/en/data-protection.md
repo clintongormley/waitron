@@ -127,9 +127,10 @@ Whether the law asks for a privacy line on the invoice itself is a question for 
 ## What to tell guests who book or have allergies {#booking-notice}
 
 A booking in Waitron holds the guest's name and, if given, a telephone number, an email address, the
-guest's language, their allergies and notes. Waitron does not yet write to the guest about the
-booking. Staff take the booking, so the short notice is what they say when they take it, by phone or
-in person. A payment a company makes for its booking before the day gets its own receipt or full
+guest's language, their allergies and notes. If staff save an email address, Waitron emails the
+guest to confirm the booking, to tell them about a change or cancellation, and to remind them the
+day before. Staff take the booking, so the short notice is what they say when they take it, by phone
+or in person. A payment a company makes for its booking before the day gets its own receipt or full
 invoice, which Waitron emails only to an address a manager enters ([Record a booking's
 payment](modules.md#booking-payment-record)).
 
@@ -382,7 +383,8 @@ supplier's name and tax number are personal data if the supplier is a sole trade
   and party size, and which member of staff took the booking. Allergy details linked to a guest are
   health data; agree their legal basis and retention with your adviser before saving them, as for
   **Allergies** below.
-- Who receives it: _anyone you share it with_.
+- Who receives it: your email provider, which delivers the emails Waitron sends the guest about the
+  booking; _anyone else you share it with_.
 - How long: _set with your adviser_.
 - Security: as for every entry. Notes are free text, so ask staff to write only what service needs.
   On a till, everybody who is signed in can see a booking's name, telephone and notes.

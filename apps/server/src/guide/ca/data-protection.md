@@ -129,10 +129,11 @@ Consulta amb l’assessor si la llei exigeix una línia sobre privacitat a la fa
 ## Què has de dir als clients que reserven o tenen al·lèrgies {#booking-notice}
 
 Una reserva a Waitron conté el nom del client i, si els facilita, el telèfon, l’adreça electrònica,
-l’idioma, les al·lèrgies i notes. Waitron encara no escriu al client sobre la reserva. El personal
-dona l’avís breu de paraula quan pren la reserva, per telèfon o en persona. Si una empresa paga la
-reserva abans del dia reservat, el pagament té un tiquet o una factura completa propis. Waitron
-només els envia a l’adreça que introdueix un encarregat ([Registra el pagament d’una
+l’idioma, les al·lèrgies i notes. Si el personal desa una adreça electrònica, Waitron escriu al
+client per confirmar la reserva, avisar-lo d’un canvi o una cancel·lació i recordar-la-hi el dia
+abans. El personal dona l’avís breu de paraula quan pren la reserva, per telèfon o en persona. Si
+una empresa paga la reserva abans del dia reservat, el pagament té un tiquet o una factura completa
+propis. Waitron només els envia a l’adreça que introdueix un encarregat ([Registra el pagament d’una
 reserva](modules.md#booking-payment-record)).
 
 Copia i adapta el paràgraf següent.
@@ -386,7 +387,8 @@ del proveïdor són dades personals si és autònom.
   nombre de comensals i qui ha pres la reserva. Les dades sobre al·lèrgies vinculades a un comensal
   són dades de salut. Abans de guardar-les, acorda amb l’assessor la base jurídica i el termini de
   conservació, com a **Al·lèrgies**, més avall.
-- Destinataris — _amb qui comparteixes les dades_.
+- Destinataris — el proveïdor de correu que lliura els correus que Waitron envia al client sobre la
+  reserva i _altres destinataris amb qui comparteixes les dades_.
 - Conservació — _acorda-la amb l’assessor_.
 - Seguretat — les mesures comunes a totes les entrades. Les notes són de text lliure. Demana al
   personal que hi escrigui només el necessari per al servei. A la caixa, tothom qui hi ha iniciat la

@@ -54,7 +54,7 @@ Consulta coa túa asesoría se a lei esixe unha mención á privacidade na propi
 
 ## Que contar a quen reserva ou ten alerxias {#booking-notice}
 
-En Waitron, unha reserva garda o nome do cliente e, se os facilita, un teléfono, un enderezo de correo, o seu idioma, as súas alerxias e notas. Waitron aínda non escribe a quen reserva para falar da reserva. O persoal dá o aviso breve de palabra cando toma a reserva, por teléfono ou en persoa. Se unha empresa paga a reserva antes do día reservado, ese pagamento ten o seu propio tícket ou factura completa. Waitron só o envía ao enderezo de correo que introduza un responsable ([Rexistra o pagamento dunha reserva](modules.md#booking-payment-record)).
+En Waitron, unha reserva garda o nome do cliente e, se os facilita, un teléfono, un enderezo de correo, o seu idioma, as súas alerxias e notas. Se o persoal garda un enderezo de correo, Waitron escribe a quen reserva para confirmar a reserva, avisar dun cambio ou dunha cancelación e lembrarlla o día anterior. O persoal dá o aviso breve de palabra cando toma a reserva, por teléfono ou en persoa. Se unha empresa paga a reserva antes do día reservado, ese pagamento ten o seu propio tícket ou factura completa. Waitron só o envía ao enderezo de correo que introduza un responsable ([Rexistra o pagamento dunha reserva](modules.md#booking-payment-record)).
 
 Copia e adapta o seguinte parágrafo:
 
@@ -186,7 +186,7 @@ Para comezar o rexistro, copia e adapta o seguinte parágrafo e despois cada ent
 - Finalidade: reservar unha mesa para un cliente.
 - Persoas: quen reserva.
 - Datos: nome; teléfono, enderezo de correo, idioma e alerxias se os facilita; notas, data, hora, número de comensais e quen tomou a reserva. Os datos de alerxias vinculados a un comensal son datos de saúde. Acorda coa asesoría a base xurídica e o prazo de conservación antes de gardalos, como en **Alerxias**, máis abaixo.
-- Destinatarios: _con quen compartas os datos_.
+- Destinatarios: o provedor de correo, que entrega os correos que Waitron envía a quen reserva sobre a reserva, e _calquera outra persoa con quen compartas os datos_.
 - Prazo: _acórdao coa túa asesoría_.
 - Seguridade: a común a todas as entradas. As notas son de texto libre. Pide ao persoal que escriba só o necesario para o servizo. No punto de venda, calquera que iniciase sesión pode ver o nome, o teléfono e as notas dunha reserva.
 
