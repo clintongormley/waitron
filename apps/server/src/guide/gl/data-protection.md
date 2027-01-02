@@ -159,6 +159,7 @@ Para comezar o rexistro, copia e adapta o seguinte parágrafo e despois cada ent
 - Finalidade: saber quen interveu en cada venda, cambio de pedido, anulación, devolución e apertura do caixón.
 - Persoas: persoal.
 - Datos: quen cobrou unha venda, cambiou un pedido, autorizou unha anulación, pediu ou autorizou unha devolución ou rexistrou o resultado, abriu o caixón, e cando. Tamén quen confirmou ou axustou o reloxo do servidor desde un punto de venda e quen rexistrou que o tipo de IVE dun produto para levar era incorrecto. Estes dous últimos rexistros gárdanse cada un nunha táboa cuxas filas non se poden cambiar nin borrar.
+  Por separado, o rexistro de actividade mostra quen cambiou un prezo nos últimos 30 días, cando o cambiou e os importes anterior e novo.
 - Destinatarios: _con quen compartas os datos_. **Descarga para a asesoría (XLSX)** en **Vendas e cobramentos** inclúe quen pediu e autorizou cada devolución completada dun pagamento dun tícket para o que non se presentou un tícket rectificativo nin unha factura rectificativa. **Descarga as correccións (XLSX)** en **Declaración do IVE (modelo 303)** indica quen rexistrou cada tipo de IVE incorrecto.
 - Prazo: _acórdao coa túa asesoría_. Waitron nunca cambia nin borra unha venda rexistrada.
 - Seguridade: a común a todas as entradas.

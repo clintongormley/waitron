@@ -358,6 +358,7 @@ autorizó las anulaciones, quién pidió o autorizó las devoluciones, y quién 
   confirmó o puso la hora del servidor desde una caja, y quién registró que el tipo de IVA para llevar
   de un producto estaba mal, cada uno guardado en una tabla cuyas filas no pueden modificarse ni
   borrarse.
+  Por separado, el registro de actividad muestra quién cambió un precio en los últimos 30 días, cuándo lo cambió y los importes anterior y nuevo.
 - Destinatarios: _cualquiera con quien los compartas_. **Descargar para tu gestor (XLSX)** en
   **Ventas y recaudación** incluye quién pidió y quién autorizó cada devolución completada
   del pago de un ticket sin que se emitiera un ticket rectificativo ni una factura rectificativa.

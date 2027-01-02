@@ -519,3 +519,12 @@ it("reports a full menu as changed after saving one of its set-menu lines", asyn
   );
   expect((await statuses())[f.full.id]?.state).toBe("changed");
 });
+
+it("keeps the deleted menu refusal when comparing set menu prices", async () => {
+  const { send, set } = await fixture();
+  const url = `${menus}/${set.id}`;
+  expect((await send("POST", url + "/delete", { replacements: {} })).status).toBe(204);
+  await refused(await send("PATCH", url, { name: "Other" }), 409, "menu.deleted", {
+    menuId: set.id,
+  });
+});

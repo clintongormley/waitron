@@ -334,6 +334,7 @@ voids, who asked for or authorised refunds, and who opened the cash drawer.
   outcome of a refund, who opened the cash drawer, and when; and who confirmed or
   set the box's clock from a till, and who recorded that a product's takeaway VAT rate was wrong,
   each kept in a table whose rows cannot be changed or deleted.
+  For price changes in the last 30 days, the activity log shows who changed the price, when they changed it and the old and new amounts.
 - Who receives it: _anyone you share it with_. **Download for accountant (XLSX)** in **Sales &
   takings** includes who asked for and authorised each completed refund of a receipt's payment that filed no
   corrective receipt or invoice. **Download corrections (XLSX)** on **VAT return (modelo 303)** names

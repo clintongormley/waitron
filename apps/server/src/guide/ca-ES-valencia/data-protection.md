@@ -339,6 +339,7 @@ anul·lacions, demana o autoritza reemborsaments i obri el calaix.
   quan. També qui ha confirmat o ajustat el rellotge del servidor des d’una caixa i qui ha registrat
   que el tipus d’IVA d’un producte per emportar era incorrecte. Cada acció es guarda en una taula que
   no permet modificar ni esborrar files.
+  A banda, el registre d’activitat mostra qui ha canviat un preu els últims 30 dies, quan l’ha canviat i els imports anterior i nou.
 - Destinataris — _amb qui compartixes les dades_. A **Vendes i cobraments**, **Descarrega per a la
   gestoria (XLSX)** inclou qui ha demanat i autoritzat cada reemborsament completat del pagament
   d’un tiquet sense emetre cap tiquet ni factura rectificatius. A **Declaració de l’IVA (model 303)**, **Descarrega les correccions (XLSX)** identifica qui ha registrat cada tipus incorrecte.

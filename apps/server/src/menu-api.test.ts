@@ -3110,6 +3110,20 @@ describe("mountMenuApi — products", () => {
     });
   });
 
+  it("logs a variant returning to the parent price from the family editor", async () => {
+    const app = mountApp("es-ES");
+    const { parentId, variantId } = await parentWithVariant(app);
+    const url = `/management-api/products/${parentId}/editor`;
+    const parent = (await (await send(app, "GET", url)).json()) as {
+      variants: { unitPrice: string | null }[];
+    };
+    parent.variants[0]!.unitPrice = null;
+    expect((await send(app, "PUT", url, { body: editorFields(parent) })).status).toBe(200);
+    expect(
+      await suite.db.select().from(activityLog).where(eq(activityLog.subjectId, variantId)),
+    ).toMatchObject([{ data: { from: "2.40", to: "2.00" } }]);
+  });
+
   it("saves the parent's page back unchanged after its variant's price was blanked", async () => {
     const app = mountApp("es-ES");
     const { parentId, variantId } = await parentWithVariant(app);

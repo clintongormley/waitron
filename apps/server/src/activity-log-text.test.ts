@@ -299,6 +299,17 @@ it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
       "UTC",
     );
     if (locale === "en-GB") {
+      const total = activityText(
+        {
+          ...entry,
+          kind: "menu.price_changed",
+          subjectKind: "menu",
+          data: { from: "10.00", to: "12.00", menuName: "Lunch" },
+        },
+        locale,
+        "UTC",
+      );
+      expect(total?.sentence).toBe("Changed the price of Lunch");
       expect.soft(dish?.sentence).toContain("Changed the surcharge for ");
       expect.soft(extra?.sentence).toContain("Changed the price of the extra ");
     }

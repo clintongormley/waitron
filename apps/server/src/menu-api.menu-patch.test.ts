@@ -113,7 +113,9 @@ async function created(app: Hono, path: string, body: unknown): Promise<string> 
 }
 
 /** A menu "Lunch" offering a product "Soup", not yet published. */
-async function lunchWithSoup(app: Hono): Promise<{ menuId: string; itemId: string }> {
+async function lunchWithSoup(
+  app: Hono,
+): Promise<{ menuId: string; itemId: string; productId: string }> {
   const menuId = await created(app, "/management-api/menus", { name: "Lunch" });
   const productId = await created(app, "/management-api/products/editor", {
     ...editorDefaults,
@@ -130,7 +132,11 @@ async function lunchWithSoup(app: Hono): Promise<{ menuId: string; itemId: strin
     prices: { status: number; body: { menuItemId: string; productId: string }[] };
   }>(await send(app, "GET", `/management-api/menus/${menuId}/read?part=prices`), 200);
   expect(prices.status).toBe(200);
-  return { menuId, itemId: prices.body.find((row) => row.productId === productId)!.menuItemId };
+  return {
+    menuId,
+    productId,
+    itemId: prices.body.find((row) => row.productId === productId)!.menuItemId,
+  };
 }
 
 async function publish(app: Hono, menuId: string): Promise<void> {
@@ -527,4 +533,71 @@ describe("reading and patching a menu's live version", () => {
     });
     expect(await publicationTables()).toEqual(before);
   });
+});
+
+it("keeps live dish, extra and variant prices separate in the log", async () => {
+  const app = mountApp();
+  const { menuId, productId } = await lunchWithSoup(app);
+  const { extraList } = await json<{ extraList: { id: string } }>(
+    await send(app, "POST", "/management-api/modifiers/extras", {
+      body: { name: "Sides", items: [{ productId, price: "1.00" }] },
+    }),
+    201,
+  );
+  const meal = await created(app, "/management-api/products/editor", {
+    ...editorDefaults,
+    name: "Meal",
+    unitPrice: "6.00",
+    modifiers: [{ kind: "extras", id: extraList.id }],
+    variants: [
+      {
+        name: "Large",
+        unitPrice: "7.00",
+        active: true,
+        available: true,
+        customerName: null,
+        kitchenName: null,
+        image: null,
+      },
+    ],
+  });
+  await json(
+    await send(app, "PUT", `/management-api/menus/${menuId}/structure`, {
+      body: {
+        rows: [productId, meal].map((id) => ({
+          id: crypto.randomUUID(),
+          kind: "product",
+          productId: id,
+        })),
+        prices: [],
+      },
+    }),
+    200,
+  );
+  await publish(app, menuId);
+  const { document } = await json<LiveMenu>(await live(app, menuId), 200);
+  const offers = Object.entries(document.offers);
+  const [menuItemId, offer] = offers.find(([, row]) => row.productId === meal)!;
+  const variantId = offer.variants[0]!.id;
+  await json(
+    await patch(app, menuId, {
+      changes: [
+        price(offers.find(([, row]) => row.productId === productId)![0], "4.50"),
+        {
+          target: { kind: "extra", listId: extraList.id, productId },
+          field: "price",
+          value: "1.50",
+        },
+        { target: { kind: "variant", menuItemId, variantId }, field: "price", value: "8.00" },
+      ],
+    }),
+    200,
+  );
+  expect(
+    (await suite.db.select().from(activityLog)).filter((row) => row.data.menuId === menuId),
+  ).toMatchObject([
+    { subjectId: productId, data: { from: "4.00", to: "4.50" } },
+    { subjectId: productId, data: { extraId: extraList.id, from: "1.00", to: "1.50" } },
+    { subjectId: variantId, data: { from: "7.00", to: "8.00" } },
+  ]);
 });

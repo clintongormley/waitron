@@ -225,7 +225,7 @@ export function mountMenuProductEditorRoutes(
             at,
             saveCourse,
           );
-          if (product.active) await recordPrices(tx, personId, prices, editorPrices(product));
+          await recordPrices(tx, personId, prices, editorPrices(product));
           const declarationMenus = await editorDeclarationMenus(tx, family, before);
           return { ...product, declarationMenus };
         }),
