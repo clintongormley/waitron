@@ -254,6 +254,39 @@ it("keeps a refused edit until Reload and closes if the booking has since gone",
   await expect.poll(() => closed).toBe(true);
 });
 
+it("keeps the edited date and says so when the box refuses Cancel holiday or Reload", async () => {
+  let refuseRead = true;
+  const { root, input } = await openEditor({
+    read: async (day?: string | null) => {
+      if (refuseRead && typeof day !== "string") throw new Error();
+      return { ...dates, preview: [released] };
+    },
+    save: async () => {
+      throw Object.assign(new Error(), { code: "absence.changed" });
+    },
+  });
+  input.value = "2027-08-08";
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  const save = root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-save]")!;
+  await expect.poll(() => save.disabled).toBe(false);
+  const footer = root.querySelector("wt-form-actions")!;
+  const refused = "Request unsuccessful, please try again.";
+
+  root.querySelector<HTMLElement>("[variant=danger]")!.click();
+  await expect.poll(() => footer.error).toBe(refused);
+  expect(root.querySelectorAll("wt-modal")).toHaveLength(1);
+  save.click();
+  await expect.poll(() => footer.error).toContain("Someone changed these dates");
+  footer.querySelector<HTMLElement>("[data-reload]")!.click();
+  await expect.poll(() => footer.error).toContain(refused);
+  expect(input.value).toBe("2027-08-08");
+
+  refuseRead = false;
+  footer.querySelector<HTMLElement>("[data-reload]")!.click();
+  await expect.poll(() => input.value).toBe(dates.endsOn);
+  expect(footer.error).toBe("");
+});
+
 it("keeps Save available with the original dates when the preview finds a cancellation", async () => {
   const draft = new LeaveDraft(dates, async () => {
     throw Object.assign(new Error(), { code: "absence.not_found" });
