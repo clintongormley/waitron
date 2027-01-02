@@ -317,6 +317,7 @@ export class TableCheckout {
   }
 
   private leaveSplit() {
+    this.revealed = undefined;
     this.failure = "";
     this.kind = undefined;
     this.split.reset();
@@ -432,7 +433,11 @@ export class TableCheckout {
         }
         this.bill = bill;
         if (this.kind === "split") {
-          if (this.form.value?.querySelector(":is(.tips, [data-tip], [class^=split]):focus-within"))
+          if (
+            this.form.value?.querySelector(
+              ":is(.tips, .order-bar wt-button[variant=secondary], [data-tip], [class^=split]):focus-within",
+            )
+          )
             requestAnimationFrame(() => {
               const next = ".split-tip wt-button, .tips *, [data-amount], .order-bar wt-button";
               if (!this.form.value?.matches(":focus-within"))

@@ -188,6 +188,7 @@ it("keeps Pay above the keyboard while the last guest types their email", async 
 });
 
 it.each([
+  ["Leave a tip?", none, { split: three }, button("Change tip"), true],
   ["5%", none, { split: three }, button("Change tip"), true],
   ["Change split", none, { split: three }, button("Change tip"), false],
   ["5%", null, { split: three }, button("Change tip"), false],
@@ -680,11 +681,17 @@ it("keeps No selected and focused when removing the table's tip in Change split"
 });
 
 it.each([
+  [360, 640, 336, 200],
   [844, 390, 210],
   [640, 360, 200],
 ])(
-  "keeps the receipt email clear of tips with a sideways keyboard at %i × %i",
-  async (w, h, keyboard) => {
+  "keeps the receipt email clear of tips with a short visible area at %i × %i",
+  async (w, h, keyboard, scale = 100) => {
+    const original = document.documentElement.style.fontSize;
+    document.documentElement.style.fontSize = scale + "%";
+    onTestFinished(() => {
+      document.documentElement.style.fontSize = original;
+    });
     const size = [innerWidth, innerHeight] as const;
     await page.viewport(w, h);
     onTestFinished(() => page.viewport(...size));
@@ -712,3 +719,11 @@ it.each([
       .toBe(true);
   },
 );
+
+it("asks again on Everything after leaving a split with choices open", async () => {
+  const split = await enterSplit({ owed: "90.00", split: none });
+  await button("Leave a tip?").click();
+  await split.poll({ split: null });
+  await button("Everything €90.00").click();
+  expect(button("Leave a tip?").query()).toBeTruthy();
+});
