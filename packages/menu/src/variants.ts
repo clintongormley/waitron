@@ -156,13 +156,14 @@ export async function setProductVariants(
   inputs: readonly VariantWrite[],
   fallbackLanguage: string,
 ): Promise<ProductVariant[]> {
-  return writeProductVariants(
+  await writeProductVariants(
     tx,
     productId,
     inputs,
     await readContentLanguages(tx, fallbackLanguage),
     true,
   );
+  return listProductVariants(tx, productId);
 }
 
 /**
@@ -175,7 +176,7 @@ export async function writeProductVariantsSkippingNameCheck(
   productId: string,
   inputs: readonly EditorVariantWrite[],
   config: ContentLanguages,
-): Promise<ProductVariant[]> {
+): Promise<void> {
   return writeProductVariants(tx, productId, inputs, config, false);
 }
 
@@ -185,7 +186,7 @@ async function writeProductVariants(
   inputs: readonly EditorVariantWrite[],
   config: ContentLanguages,
   checkNames: boolean,
-): Promise<ProductVariant[]> {
+): Promise<void> {
   const seen = new Set<string>();
   const checked: (EditorVariantWrite & { cents: number | null })[] = [];
   for (const [index, input] of inputs.entries()) {
@@ -288,7 +289,6 @@ async function writeProductVariants(
   }
   // An ordinary menu never prices a product sold through its variants (`menu_item.has_variants`).
   if (firstActive !== -1) await dropProductMenuPrices(tx, [productId]);
-  return listProductVariants(tx, productId);
 }
 
 /**

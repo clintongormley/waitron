@@ -191,6 +191,7 @@ export async function saveProductEditor(
   fallbackLanguage: string,
   rateDay: () => Promise<string> = undated,
   at?: Date,
+  saveCourse?: (tx: Transaction, productId: string) => Promise<void>,
 ): Promise<ProductEditorValue> {
   // An update reads the stored row first, because whether the body may leave inherited fields
   // blank depends on it; a create has no stored row and parses first.
@@ -323,6 +324,7 @@ export async function saveProductEditor(
     await writeProductModifiers(tx, productId, value.modifiers);
   }
   await settle?.();
+  await saveCourse?.(tx, productId);
   return readProductEditor(tx, productId, at);
 }
 

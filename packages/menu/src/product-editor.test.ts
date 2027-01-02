@@ -104,6 +104,16 @@ it("saves a new product through the editor with no menu", async () => {
   expect(await withTransaction(fx.db, (tx) => readProductEditor(tx, saved.id))).toEqual(saved);
 });
 
+it("uses at most eight product reads on an unchanged three-variant save", async () => {
+  await withTransaction(fx.db, async (tx) => {
+    const variants = [...input.variants, { ...input.variants[0]!, name: "Medium" }];
+    const saved = await saveProductEditor(tx, null, { ...input, unitId: null, variants }, "en");
+    const counted = countingReadsOf(tx, products);
+    expect(await saveProductEditor(counted.tx, saved.id, editorFields(saved), "en")).toEqual(saved);
+    expect(counted.reads()).toBeLessThanOrEqual(8);
+  });
+});
+
 it("round-trips cereal and nut kinds through the editor and stored published declaration", async () => {
   const allergens = {
     gluten: { kinds: ["wheat", "barley"] },

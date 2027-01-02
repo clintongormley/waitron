@@ -1122,9 +1122,10 @@ current product draft. See [Product categories](product-categories.md).
 Use `POST /management-api/products/editor` to create a product and
 `PUT /management-api/products/:id/editor` to change it. Send the course in the same request as `courseId`.
 
-**The course is saved with an active product.** `applyRouting` runs for an active editor result
-inside the same transaction the product write already opened (`apps/server/src/menu-products-routes.ts`),
-so a course id the venue does not have rolls the whole product back, and you can choose a course as you create the product.
+**The course is saved with the product.** Leave out `courseId` to keep the current course or
+send `null` to clear it. The server checks the field before saving. Inside the same transaction,
+`saveProductEditor` calls the server’s course writer before reading back the saved product.
+If the course does not exist, the whole save rolls back.
 
 The editor checks field names on the product itself and on each row in `variants`. An unknown
 name there returns `product.invalid` with the field path (for example, `variants.1.price`). Leave out

@@ -3301,6 +3301,17 @@ describe("mountMenuApi — products", () => {
     expect(await updated.json()).toMatchObject({ name: "Routed dish renamed", courseId });
     const read = await send(app, "GET", `/management-api/products/${productId}/editor`);
     expect(await read.json()).toMatchObject({ courseId });
+    const url = `/management-api/products/${productId}/editor`;
+    for (const [fields, expected] of [
+      [{ courseId }, courseId],
+      [{}, courseId],
+      [{ courseId: null }, null],
+    ] as const) {
+      const result = await send(app, "PUT", url, { body: await editorBody(app, fields) });
+      expect(result.status).toBe(200);
+      expect(await result.json()).toMatchObject({ courseId: expected });
+      expect(await (await send(app, "GET", url)).json()).toMatchObject({ courseId: expected });
+    }
   });
 
   it("rolls the whole product back when the save names an absent course", async () => {
@@ -6568,23 +6579,11 @@ describe("menu settings routes", () => {
   });
 
   it("answers the undated dine-in rate while the saved time zone is broken", async () => {
-    const setZone = (zone: string) =>
-      suite.db.execute(
-        sql`update settings set doc = json_set(doc, '$.timeZone', ${zone}) where module = 'business_day'`,
-      );
-    const [saved] = (
-      await suite.db.execute(
-        sql`select json_extract(doc, '$.timeZone') as zone from settings where module = 'business_day'`,
-      )
-    ).rows as { zone: string }[];
-    await setZone("Invalid/Zone");
-    try {
+    await withInvalidTimeZone(async () => {
       const loaded = await send(mountApp(), "GET", "/management-api/menu-settings");
       expect(loaded.status).toBe(200);
       expect(await loaded.json()).toMatchObject({ dineInVatRate: "10.00", takeawayVatToday: null });
-    } finally {
-      await setZone(saved!.zone);
-    }
+    });
   });
 
   it("refuses the retired new-product VAT class on the venue defaults and saves nothing", async () => {
@@ -6818,6 +6817,24 @@ describe("customer menu preview permissions", () => {
   });
 });
 
+async function withInvalidTimeZone(check: () => Promise<void>) {
+  const setZone = (zone: string) =>
+    suite.db.execute(
+      sql`update settings set doc = json_set(doc, '$.timeZone', ${zone}) where module = 'business_day'`,
+    );
+  const [saved] = (
+    await suite.db.execute(
+      sql`select json_extract(doc, '$.timeZone') as zone from settings where module = 'business_day'`,
+    )
+  ).rows as { zone: string }[];
+  await setZone("Invalid/Zone");
+  try {
+    await check();
+  } finally {
+    await setZone(saved!.zone);
+  }
+}
+
 describe("the product editor's save of a takeaway rate", () => {
   const day = "2026-03-17";
   const mountOn = (iso: string, clockUnconfirmed = false) => {
@@ -6902,6 +6919,22 @@ describe("the product editor's save of a takeaway rate", () => {
       [null, 2100],
       [day, 1000],
     ]);
+  });
+
+  it("looks up extra usage without resolving a dated rate", async () => {
+    const product = await createProduct();
+    const id = product.id as string;
+    const saved = await send(onDay, "PUT", editorPath(id), {
+      body: { ...editorFields(product), takeawayVatRate: "10.00" },
+    });
+    expect(saved.status).toBe(200);
+    await withInvalidTimeZone(async () => {
+      for (const key of [id, product.variants[0]!.id]) {
+        const usage = await send(onDay, "GET", `/management-api/products/${key}/extra-usage`);
+        expect(usage.status).toBe(200);
+        expect(await usage.json()).toEqual([]);
+      }
+    });
   });
 
   it("answers 409 product.takeaway_vat_changed for a change made against a rate that has moved", async () => {
@@ -6999,7 +7032,7 @@ describe("the product editor's save of a takeaway rate", () => {
       await customItemProduct(tx, 1000),
       await customItemProduct(tx, null),
     ]);
-    for (const productId of hidden)
+    for (const productId of [...hidden, crypto.randomUUID()])
       for (const path of [
         editorPath(productId),
         `/management-api/products/${productId}/extra-usage`,
