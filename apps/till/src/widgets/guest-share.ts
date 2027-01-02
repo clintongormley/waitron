@@ -192,6 +192,18 @@ export const guestShareStyles = css`
     [data-guest-share-step][data-tight] [data-guest-table] + .dot {
       display: none;
     }
+    .share-tip {
+      border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
+    }
+    .share-tips {
+      background: var(--wt-color-surface);
+    }
+    [data-guest-share-step] wt-foot-button-bar::part(footer) {
+      border-block-start: none;
+    }
+    [data-guest-share-step]:not([data-compact]) wt-foot-button-bar::part(footer) {
+      padding-block-start: 0;
+    }
     .share:not(.inline-bill) {
       display: flex;
       flex-direction: column;
@@ -217,6 +229,7 @@ export const guestShareStyles = css`
     }
     [data-guest-share-step][data-crowded] .share::after {
       content: "";
+      background: var(--wt-color-surface);
       flex: 1;
       max-block-size: var(--wt-space-2);
     }

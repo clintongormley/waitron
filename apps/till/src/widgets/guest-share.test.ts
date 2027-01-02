@@ -1059,6 +1059,15 @@ describe("a guest's share on a phone", () => {
     const rates = [...root(el).querySelectorAll("[data-guest-tip]")];
     expect(rates).toHaveLength(3);
     expect.soft(new Set(rates.map((rate) => rate.getBoundingClientRect().top)).size).toBe(1);
+    const choices = root(el).querySelector(".share-tips")!;
+    const footer = root(el)
+      .querySelector("wt-foot-button-bar")!
+      .shadowRoot!.querySelector("footer")!;
+    expect.soft(getComputedStyle(choices.querySelector("p")!).borderTopWidth).not.toBe("0px");
+    expect.soft(getComputedStyle(footer).borderTopWidth).toBe("0px");
+    expect(getComputedStyle(choices).backgroundColor).toBe(
+      getComputedStyle(footer).backgroundColor,
+    );
     const other = inner(el, "[data-guest-custom]").getBoundingClientRect();
     expect(footTop(el) - other.bottom).toBeGreaterThanOrEqual(0);
     expect(footTop(el) - other.bottom).toBeLessThanOrEqual(10);
