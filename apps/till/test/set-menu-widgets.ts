@@ -29,8 +29,6 @@ function dish(id: string, name: string, course: string, price: string): ServedSe
     description: null,
     category: null,
     allergens: null,
-    diet: null,
-    dietOverride: null,
     dietaryDeclarations: [],
     courseId: course,
     unit: {
@@ -110,8 +108,6 @@ export function splitSquid(allergens: {
     pricingUnit: "each",
     category: null,
     allergens: held,
-    diet: null,
-    dietOverride: null,
     dietaryDeclarations: [],
     courseId: null,
   });

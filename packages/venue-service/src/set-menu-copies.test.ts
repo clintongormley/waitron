@@ -68,7 +68,6 @@ it("serves a recorded copy at its own price with the allergens and diets publish
         await updateProduct(tx, id, {
           allergens: id === f.bravas ? allergens : { ...allergens, sulphites: {} },
           dietaryDeclarations: id === f.bravas ? [diet] : [diet, "kosher"],
-          dietOverride: { vegan: diet === "vegan" ? "yes" : "no" },
         });
     };
     await declare({ milk: {} }, "vegetarian");
@@ -81,22 +80,16 @@ it("serves a recorded copy at its own price with the allergens and diets publish
       const [item] = extras.kind === "extras" ? extras.items : [];
       return {
         price: copy!.terms.price,
-        dish: [offer.allergens, offer.dietaryDeclarations, offer.dietOverride, offer.diet!.vegan],
-        variant: [
-          variant!.allergens,
-          variant!.dietaryDeclarations,
-          variant!.dietOverride,
-          variant!.diet!.vegan,
-        ],
+        dish: [offer.allergens, offer.dietaryDeclarations],
+        variant: [variant!.allergens, variant!.dietaryDeclarations],
         extra: [item!.addAllergens, item!.suitableFor],
       };
     };
     const served = (allergens: ProductAllergens, diet: DietaryLabel) => {
-      const vegan = diet === "vegan" ? "yes" : "no";
       return {
         price: "14.00",
-        dish: [allergens, [diet], { vegan }, vegan],
-        variant: [{ ...allergens, sulphites: {} }, [diet, "kosher"], { vegan }, vegan],
+        dish: [allergens, [diet]],
+        variant: [{ ...allergens, sulphites: {} }, [diet, "kosher"]],
         extra: [{ ...allergens, sulphites: {} }, expandDietaryDeclarations([diet, "kosher"])],
       };
     };

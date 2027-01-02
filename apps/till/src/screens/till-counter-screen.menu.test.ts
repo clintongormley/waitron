@@ -4,7 +4,7 @@ import { heldSummary } from "../../test/till-app-shared.js";
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { formatMoney, UNDECLARED_DIET } from "@waitron/shared";
+import { formatMoney } from "@waitron/shared";
 import { WorkingOrderStore } from "../state/working-order.js";
 import {
   cleanupWidgets,
@@ -38,8 +38,8 @@ function dish(key: string, name: string, menuId: string, extra: Partial<TillProd
   } satisfies TillProduct;
 }
 
-const vegan = { diet: UNDECLARED_DIET, dietaryDeclarations: ["vegan"] };
-const meaty = { diet: UNDECLARED_DIET, dietaryDeclarations: ["no_fish"] };
+const vegan = { dietaryDeclarations: ["vegan"] };
+const meaty = { dietaryDeclarations: ["no_fish"] };
 
 const salad = dish("salad", "Salad", "lunch", vegan);
 const steak = dish("steak", "Steak", "lunch", meaty);

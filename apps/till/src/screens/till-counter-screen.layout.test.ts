@@ -931,10 +931,7 @@ describe.each(["light", "dark"] as const)("sale rail in %s theme", (theme) => {
           { ...menus[0]!, id: "dinner", name: "Dinner and special occasions", isDefault: false },
           { ...menus[0]!, id: "drinks-extra", name: "Drinks and cocktails", isDefault: false },
         ];
-        counter.products = [
-          { ...coffee, diet: { vegan: "yes", vegetarian: "yes", contains: [] } },
-          croquettesDish,
-        ];
+        counter.products = [{ ...coffee, dietaryDeclarations: ["vegan"] }, croquettesDish];
         const { el: shell, host } = await mountWidget<TillShell>(
           "till-shell",
           {

@@ -20,8 +20,6 @@ function variant(id: string, name: string): FrozenOfferVariant {
     unit: {} as FrozenOfferVariant["unit"],
     pricingUnit: {} as FrozenOfferVariant["pricingUnit"],
     allergens: null,
-    diet: null,
-    dietOverride: null,
     dietaryDeclarations: [],
   };
 }

@@ -3,8 +3,6 @@ import type {
   ProductOrdering,
   ProductAllergens,
   OfferedModifier,
-  DietProfile,
-  DietOverride,
   HardwareUnit,
   AccessibleMenu,
   LiveOffer,
@@ -99,22 +97,13 @@ export interface TillProduct {
   offeredModifiers?: OfferedModifier[];
   /** Includes sold-out extras so held picks can still refresh their allergen declarations. */
   modifierAvailability?: TillMenuOffer["offeredModifiers"];
-  diet?: DietProfile | null;
 
-  dietOverride?: DietOverride | null;
   dietaryDeclarations?: string[];
 }
 /** The product values a line is sold under, apart from its price and names. */
 export type TillSellingValues = Pick<
   TillProduct,
-  | "unit"
-  | "pricingUnit"
-  | "category"
-  | "allergens"
-  | "courseId"
-  | "diet"
-  | "dietOverride"
-  | "dietaryDeclarations"
+  "unit" | "pricingUnit" | "category" | "allergens" | "courseId" | "dietaryDeclarations"
 >;
 /** Exactly the {@link TillSellingValues} of `source`, so spreading them over a product replaces every
  * one of the product's — an absent value included — and nothing else. */
@@ -125,8 +114,6 @@ export function sellingValuesOf(source: TillSellingValues): TillSellingValues {
     category: source.category,
     allergens: source.allergens,
     courseId: source.courseId,
-    diet: source.diet,
-    dietOverride: source.dietOverride,
     dietaryDeclarations: source.dietaryDeclarations,
   };
 }
@@ -235,8 +222,6 @@ export function menuOfferToTillProduct(
     offeredModifiers: sellableModifiers(offer.offeredModifiers),
     modifierAvailability: offer.offeredModifiers,
     dietaryDeclarations: offer.dietaryDeclarations,
-    diet: offer.diet,
-    dietOverride: offer.dietOverride,
   };
 }
 

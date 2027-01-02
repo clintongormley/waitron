@@ -212,8 +212,6 @@ const zoneOffers = (id: string): ZoneOffers => ({
       },
       category: null,
       allergens: null,
-      diet: null,
-      dietOverride: null,
       dietaryDeclarations: [],
       courseId: null,
       offeredModifiers: [],

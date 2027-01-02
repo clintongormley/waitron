@@ -149,7 +149,7 @@ export function isBoxUnreachable(error: unknown): boolean {
   return error instanceof TypeError || (isRecord(error) && error.code === NO_BOX_ANSWERING);
 }
 
-export type { ContainsTag, DietLabel, DietOverride, DietProfile } from "@waitron/shared";
+export type { DietProfile } from "@waitron/shared";
 
 export type { MenuState, MenuUnavailable } from "@waitron/shared";
 

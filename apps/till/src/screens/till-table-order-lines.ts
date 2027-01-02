@@ -176,7 +176,7 @@ export class TableOrderLines {
     }
     return nutritionIcons(
       line.nutrition?.allergens,
-      nutritionDietLabels(undefined, line.nutrition?.dietaryDeclarations),
+      nutritionDietLabels(line.nutrition?.dietaryDeclarations),
     );
   }
 

@@ -984,7 +984,7 @@ export class TillBasket extends LitElement {
     if (recorded !== undefined)
       return nutritionIcons(
         recorded.nutrition?.allergens,
-        nutritionDietLabels(undefined, recorded.nutrition?.dietaryDeclarations),
+        nutritionDietLabels(recorded.nutrition?.dietaryDeclarations),
       );
     const own = unsentNutrition(line);
     return nutritionIcons(own.allergens, own.dietaryDeclarations);

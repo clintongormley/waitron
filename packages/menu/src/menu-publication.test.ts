@@ -806,8 +806,8 @@ async function liveAsCopy(
   return copy!.id;
 }
 
-describe("a live version from before the shared Home page order", () => {
-  it.each([4, 5, 7])("refuses format %i with the venue-reset code", async (format) => {
+describe("a live version with an obsolete document format", () => {
+  it.each([4, 5, 7, 9])("refuses format %i with the venue-reset code", async (format) => {
     const f = await menusFixture(fx.db);
     const versionId = await liveAsCopy(
       f.lunch,

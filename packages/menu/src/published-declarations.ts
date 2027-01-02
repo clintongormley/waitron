@@ -41,7 +41,6 @@ export function declarationsInDocument(
     productDeclarationValues({
       allergens: item.addAllergens,
       dietaryDeclarations: item.suitableFor,
-      dietOverride: null,
     })
   );
 }

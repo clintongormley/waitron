@@ -762,10 +762,6 @@ describe("zone-offer menu routes", () => {
           unitPrice: "1.50",
           category: "Drinks",
           allergens: { sulphites: {} },
-          // No override: vegan/vegetarian "unknown" — an unreviewed plate asserts no
-          // positive diet claim.
-          diet: { vegan: "unknown", vegetarian: "unknown", contains: [] },
-          dietOverride: null,
           dietaryDeclarations: [],
           courseId: null,
           // `offeredModifiers` is the extras-and-options walk the till draws from
@@ -781,9 +777,6 @@ describe("zone-offer menu routes", () => {
           unitPrice: "2.50",
           category: "Drinks",
           allergens: null,
-          // No override → the cautious "unknown" profile.
-          diet: { vegan: "unknown", vegetarian: "unknown", contains: [] },
-          dietOverride: null,
           dietaryDeclarations: [],
           courseId: null,
           offeredModifiers: [],

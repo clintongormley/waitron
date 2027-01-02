@@ -222,8 +222,6 @@ function product(
     available: true,
     ordering: "public",
     allergens: null,
-    diet: { vegan: "unknown", vegetarian: "unknown", contains: [] },
-    dietOverride: null,
     image: null,
     color: null,
     courseId: null,
@@ -7319,14 +7317,15 @@ describe("product-list filters (A463)", () => {
     expect(rowKeys(root)).toEqual(["c-declared"]);
   });
 
-  it("keeps products with dietary info, from their declarations or a diet override, or with none", async () => {
+  it("filters and displays only declared dietary labels", async () => {
     showColumns("dietary");
     setLocale("en");
+    const legacy = { ...product({ id: "c-empty", name: "C" }), dietOverride: { halal: "yes" } };
     const { el } = await mountWidget<ProductList>("dashboard-product-list", {
       products: [
         product({ id: "a-declared", name: "A", dietaryDeclarations: ["vegan"] }),
-        product({ id: "b-override", name: "B", dietOverride: { halal: "no" } }),
-        product({ id: "c-contains", name: "C", dietOverride: { addContains: ["meat"] } }),
+        product({ id: "b-declared", name: "B", dietaryDeclarations: ["halal"] }),
+        legacy,
         product({ id: "d-nothing", name: "D" }),
       ],
     });
@@ -7337,13 +7336,13 @@ describe("product-list filters (A463)", () => {
       ["none", "None"],
     ]);
     await choose(el, "dietary", "has");
-    expect(rowKeys(root)).toEqual(["a-declared", "b-override"]);
+    expect(rowKeys(root)).toEqual(["a-declared", "b-declared"]);
     await choose(el, "dietary", "none");
-    expect(rowKeys(root)).toEqual(["c-contains", "d-nothing"]);
+    expect(rowKeys(root)).toEqual(["c-empty", "d-nothing"]);
     expect(cellUnder(root, "d-nothing", "Dietary info").textContent!.trim()).toBe("");
     await choose(el, "dietary", "has");
     expect(cellUnder(root, "a-declared", "Dietary info").textContent!.trim()).toBe("Vegan");
-    expect(cellUnder(root, "b-override", "Dietary info").textContent!.trim()).toBe("Halal: No");
+    expect(cellUnder(root, "b-declared", "Dietary info").textContent!.trim()).toBe("Halal");
   });
 
   it("shows the new Available column despite a saved hidden Availability column", async () => {

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { asServedDiet, asServedAllergens } from "./as-served.js";
+import { unsentNutrition } from "../widgets/unsent-nutrition.js";
+import { asServedAllergens } from "./as-served.js";
 import type { OrderLine } from "./working-order.js";
-import type { DietOverride, OfferedExtraItem } from "../api/client.js";
+import type { OfferedExtraItem } from "../api/client.js";
 import type { TillProduct } from "../api/menu-api.js";
 
 function item(productId: string): OfferedExtraItem {
@@ -36,7 +37,7 @@ function item(productId: string): OfferedExtraItem {
   };
 }
 
-function product(override: DietOverride | null, items: OfferedExtraItem[]): TillProduct {
+function product(dietaryDeclarations: string[], items: OfferedExtraItem[]): TillProduct {
   return {
     id: "dish",
     name: "dish",
@@ -45,7 +46,7 @@ function product(override: DietOverride | null, items: OfferedExtraItem[]): Till
     unitPrice: "1.00",
     category: null,
     allergens: null,
-    dietOverride: override,
+    dietaryDeclarations,
     offeredModifiers: [
       {
         kind: "extras",
@@ -80,92 +81,30 @@ function line(prod: TillProduct, ...pickedProductIds: string[]): OrderLine {
   };
 }
 
-describe("asServedDiet — the dish's own diet, no modifier fold", () => {
-  it("shows the dish's own direct declarations, ignoring a selected invalidating extra", () => {
-    // A selected bacon extra must NOT change the DISH's own declared claims.
-    const prod = product(null, []);
-    prod.dietaryDeclarations = ["vegan", "halal"];
-    prod.offeredModifiers = [
-      {
-        kind: "extras",
-        id: "list",
-        name: "Extras",
-        customerName: { en: "Extras for the customer" },
-        kitchenName: "Extras KDS",
-        minPicks: 0,
-        maxPicks: null,
-        items: [{ ...item("bacon"), suitableFor: ["halal"] }],
-      },
-    ];
-    const own = { vegan: "yes", vegetarian: "yes", halal: "yes" };
-    expect(asServedDiet(line(prod))).toMatchObject(own);
-    expect(asServedDiet(line(prod, "bacon"))).toMatchObject(own);
+describe("unsent dish labels", () => {
+  it("keeps the dish's own declarations with or without a selected extra", () => {
+    const prod = product(["vegan", "halal"], [{ ...item("bacon"), suitableFor: ["halal"] }]);
+    const labels = ["vegan", "vegetarian", "halal", "no_meat", "no_fish"];
+    expect(unsentNutrition(line(prod)).dietaryDeclarations).toEqual(labels);
+    expect(unsentNutrition(line(prod, "bacon")).dietaryDeclarations).toEqual(labels);
   });
 
-  it("shows the dish's own diet, ignoring a no-cheese extra", () => {
-    // Base plant + dairy, reviewed ⇒ vegetarian but NOT vegan; the extra changes nothing.
-    const prod = product({ vegan: "no", vegetarian: "yes" }, [item("no-cheese")]);
-    expect(asServedDiet(line(prod)).vegan).toBe("no");
-    expect(asServedDiet(line(prod, "no-cheese")).vegan).toBe("no");
+  it("does not add vegan for a no-cheese extra", () => {
+    const prod = product(["vegetarian"], [item("no-cheese")]);
+    expect(unsentNutrition(line(prod, "no-cheese")).dietaryDeclarations).toEqual([
+      "vegetarian",
+      "no_meat",
+      "no_fish",
+    ]);
   });
 
-  it("shows the dish's own vegan diet, ignoring an add-meat extra", () => {
-    const prod = product({ vegan: "yes", vegetarian: "yes" }, [item("add-bacon")]);
-    const asServed = asServedDiet(line(prod, "add-bacon"));
-    expect(asServed.vegan).toBe("yes");
-    expect(asServed.vegetarian).toBe("yes");
-    expect(asServed.contains).toEqual([]);
-  });
-
-  it("a dish with no declaration and no override reads unknown", () => {
-    expect(asServedDiet(line(product(null, [])))).toEqual({
-      vegan: "unknown",
-      vegetarian: "unknown",
-      contains: [],
-    });
-  });
-
-  it("applies the dish's own staff override", () => {
-    // Base plant-only (would be vegan), but the owner forces vegan:"no" and sets halal.
-    const prod = product(
-      {
-        vegan: "no",
-        halal: "yes",
-      },
-      [],
-    );
-    const asServed = asServedDiet(line(prod));
-    expect(asServed.vegan).toBe("no");
-    expect(asServed.halal).toBe("yes");
-  });
-
-  it("a forced-vegan dish reads its own vegan:'yes'; a selected add-meat extra does not change it", () => {
-    // The owner forces vegan:"yes" on the DISH; the extra's meat does not cap it.
-    const prod = product({ vegan: "yes", vegetarian: "yes" }, [item("add-bacon")]);
-    prod.dietOverride = { vegan: "yes" };
-    expect(asServedDiet(line(prod)).vegan).toBe("yes");
-    const asServed = asServedDiet(line(prod, "add-bacon"));
-    expect(asServed.vegan).toBe("yes");
-    expect(asServed.contains).toEqual([]);
-  });
-
-  it("a line whose dish offers nothing at all still derives the dish's own diet", () => {
-    const prod: TillProduct = {
-      id: "dish",
-      name: "dish",
-      customerName: { en: "dish for the customer" },
-      pricingUnit: "each",
-      unitPrice: "1.00",
-      category: null,
-      allergens: null,
-      dietOverride: { vegan: "yes", vegetarian: "yes" },
-    };
-    expect(asServedDiet({ product: prod, quantity: "1" }).vegan).toBe("yes");
+  it("keeps a dish without labels unlabelled", () => {
+    expect(unsentNutrition(line(product([], []))).dietaryDeclarations).toEqual([]);
   });
 });
 
 it("shows the dish's own allergens, ignoring a selected extra that used to add one", () => {
-  const prod = product({ vegan: "yes", vegetarian: "yes" }, []);
+  const prod = product(["vegan"], []);
   prod.allergens = { gluten: { kinds: ["wheat" as const] } };
   prod.offeredModifiers = [
     {
@@ -183,7 +122,7 @@ it("shows the dish's own allergens, ignoring a selected extra that used to add o
 });
 
 it("the dish's own allergens and diet ignore a canonical extras selection", () => {
-  const prod = product({ vegan: "yes", vegetarian: "yes" }, []);
+  const prod = product(["vegan"], []);
   prod.allergens = {};
   prod.offeredModifiers = [
     {
@@ -199,15 +138,19 @@ it("the dish's own allergens and diet ignore a canonical extras selection", () =
   ];
   const selected = line(prod, "bacon");
   // The selected bacon extra's meat and milk are never folded into the dish's own figures.
-  expect(asServedDiet(selected).vegan).toBe("yes");
-  expect(asServedDiet(selected).contains).toEqual([]);
+  expect(unsentNutrition(selected).dietaryDeclarations).toEqual([
+    "vegan",
+    "vegetarian",
+    "no_meat",
+    "no_fish",
+  ]);
   expect(asServedAllergens(selected).allergens).toEqual({});
 });
 
 it.each(["answered here", "frozen by the server"] as const)(
   "the dish's own allergens and diet ignore an options answer (%s)",
   (source) => {
-    const prod = product({ vegan: "no", vegetarian: "yes" }, []);
+    const prod = product(["vegetarian"], []);
     prod.allergens = { milk: {} };
     prod.offeredModifiers = [
       {
@@ -251,25 +194,24 @@ it.each(["answered here", "frozen by the server"] as const)(
       allergens: { milk: {} },
       pending: false,
     });
-    expect(asServedDiet(selected)).toEqual({ vegan: "no", vegetarian: "yes", contains: [] });
+    expect(unsentNutrition(selected).dietaryDeclarations).toEqual([
+      "vegetarian",
+      "no_meat",
+      "no_fish",
+    ]);
   },
 );
 
 it("a dish declaring only kosher claims nothing about vegan, vegetarian or halal", () => {
-  const prod = product(null, []);
-  prod.dietaryDeclarations = ["kosher"];
-  expect(asServedDiet(line(prod))).toEqual({
-    vegan: "unknown",
-    vegetarian: "unknown",
-    contains: [],
-    kosher: "yes",
-  });
+  const prod = product(["kosher"], []);
+  delete prod.offeredModifiers;
+  expect(unsentNutrition(line(prod)).dietaryDeclarations).toEqual(["kosher"]);
 });
 
 it("an unreviewed dish's allergens read pending with nothing listed; a reviewed one does not", () => {
-  const unreviewed = product(null, []);
+  const unreviewed = product([], []);
   expect(asServedAllergens(line(unreviewed))).toEqual({ allergens: {}, pending: true });
-  const reviewed = product(null, []);
+  const reviewed = product([], []);
   reviewed.allergens = {};
   expect(asServedAllergens(line(reviewed))).toEqual({ allergens: {}, pending: false });
 });

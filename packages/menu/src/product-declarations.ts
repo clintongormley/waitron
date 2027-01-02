@@ -21,7 +21,6 @@ export async function readProductDeclarationValues(
       .select({
         id: products.id,
         allergens: effectiveProductColumns.allergens,
-        dietOverride: effectiveProductColumns.dietOverride,
         dietaryDeclarations: effectiveProductColumns.dietaryDeclarations,
       })
       .from(products)

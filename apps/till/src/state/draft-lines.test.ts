@@ -11,7 +11,7 @@ import {
 import { lineBlock } from "./menu-refresh.js";
 import { draftLayout, draftLinePrice } from "./draft-layout.js";
 import { productAsVariant } from "./order-line.js";
-import { asServedAllergens, asServedDiet } from "./as-served.js";
+import { asServedAllergens } from "./as-served.js";
 import { nutritionDietLabels } from "../diet-labels.js";
 import { WorkingOrderStore, type OrderLine } from "./working-order.js";
 import type { Place } from "./draft-place.js";
@@ -60,8 +60,6 @@ function offer(overrides: Partial<TillMenuOffer> & Pick<TillMenuOffer, "id" | "p
     unit: each,
     category: null,
     allergens: null,
-    diet: null,
-    dietOverride: null,
     dietaryDeclarations: [],
     courseId: null,
     offeredModifiers: [],
@@ -84,8 +82,6 @@ function variant(id: string, unitPrice: string): LiveVariant {
     pricingUnit: "each",
     category: null,
     allergens: null,
-    diet: null,
-    dietOverride: null,
     dietaryDeclarations: [],
     courseId: null,
   };
@@ -542,27 +538,23 @@ describe("fromDraftLine", () => {
     (_declared, allergens) => {
       const parent = {
         allergens,
-        diet: { vegan: "yes", vegetarian: "yes", contains: [] },
-        dietOverride: { vegan: "yes" },
         dietaryDeclarations: ["vegan"],
       } satisfies Partial<TillMenuOffer>;
       const dish = { ...burger, ...parent };
       const withoutVariant = new Map([[dish.id, { ...dish, variants: [] }]]);
       const line = fromDraftLine(saved(toDraftLineInput(burgerLine()), "2.000"), withoutVariant);
       const declared = () => {
-        const { allergens, diet, dietOverride, dietaryDeclarations } = line.product;
-        return { allergens, diet, dietOverride, dietaryDeclarations };
+        const { allergens, dietaryDeclarations } = line.product;
+        return { allergens, dietaryDeclarations };
       };
       const notReviewed = {
         allergens: null,
-        diet: undefined,
-        dietOverride: undefined,
         dietaryDeclarations: undefined,
       };
       expect(line.product.variantId).toBe("v-double");
       expect(declared()).toEqual(notReviewed);
       expect(asServedAllergens(line).pending).toBe(true);
-      expect(nutritionDietLabels(asServedDiet(line), line.product.dietaryDeclarations)).toEqual([]);
+      expect(nutritionDietLabels(line.product.dietaryDeclarations)).toEqual([]);
       expect(lineBlock(line, withoutVariant.get(dish.id))).toMatchObject({
         reason: "variant_removed",
       });
@@ -960,8 +952,6 @@ describe("a set-menu draft line whose own version is not the copy on sale", () =
     productId: "hake",
     menuId: "daily",
     allergens: {},
-    diet: { vegan: "yes", vegetarian: "yes", contains: [] },
-    dietOverride: { vegan: "yes" },
     dietaryDeclarations: ["vegan"],
     variants: [
       { ...variant("v-small", "5.00"), allergens: {}, dietaryDeclarations: ["vegan"] },
@@ -979,7 +969,7 @@ describe("a set-menu draft line whose own version is not the copy on sale", () =
   });
   const shown = (restored: OrderLine) => ({
     dish: restored.product.allergens,
-    labels: nutritionDietLabels(asServedDiet(restored), restored.product.dietaryDeclarations),
+    labels: nutritionDietLabels(restored.product.dietaryDeclarations),
     variants: restored.product.variants!.map(({ id, allergens }) => [id, allergens]),
     extras: [restored.product.offeredModifiers!, restored.product.modifierAvailability!].map(
       (lists) =>

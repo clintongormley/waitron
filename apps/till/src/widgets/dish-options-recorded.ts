@@ -139,7 +139,7 @@ export function renderPanelNutrition(
       : nothing;
   const locale = currentLocale();
   const allergens = nutrition.allergens;
-  const labels = nutritionDietLabels(undefined, nutrition.dietaryDeclarations);
+  const labels = nutritionDietLabels(nutrition.dietaryDeclarations);
   const heading = (text: string) =>
     html`<h3 class="choice-heading"><span class="choice-heading-name">${text}</span></h3>`;
   const chips = (names: readonly string[]) =>

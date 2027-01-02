@@ -67,8 +67,6 @@ function offer(menu: Menu): TillMenuOffer {
     unit,
     category: null,
     allergens: null,
-    diet: null,
-    dietOverride: null,
     dietaryDeclarations: [],
     courseId: null,
     offeredModifiers: [],

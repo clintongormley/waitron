@@ -13,7 +13,6 @@ it("reads each product's values now, a variant inheriting its parent's, past one
   const f = await menusFixture(fx.db);
   const row = {
     allergens: { milk: {} },
-    dietOverride: { vegetarian: "yes" as const },
     dietaryDeclarations: ["vegetarian" as const],
   };
   await app(async (tx) => {
@@ -31,7 +30,6 @@ it("reads each product's values now, a variant inheriting its parent's, past one
         f.soup,
         productDeclarationValues({
           allergens: { fish: {} },
-          dietOverride: null,
           dietaryDeclarations: [],
         }),
       ],

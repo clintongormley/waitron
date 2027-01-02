@@ -8,7 +8,7 @@ const home: MenuDocument["home"] = {
 };
 const doc = (partial: Partial<MenuDocument>): MenuDocument =>
   ({
-    format: 9,
+    format: 10,
     menuNames: {},
     menuId: "m",
     menuName: "M",

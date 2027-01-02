@@ -85,13 +85,6 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "La carta encara no s’ha publicat.",
     "eu-ES": "Karta hau ez da oraindik argitaratu.",
   },
-  "diet.invalid_contains_tag": {
-    "eu-ES": "Dieta-etiketa hau ez da baliozkoa.",
-    "ca-ES": "L’etiqueta de dieta no és vàlida.",
-    "gl-ES": "A etiqueta de contido alimentario non é válida.",
-    en: "Choose a valid dietary contains tag",
-    es: "Elige una etiqueta dietética válida",
-  },
   "box_network.not_saved": {
     "eu-ES": "Waitron zerbitzariak jada ez dauka sare hau gordeta.",
     en: "The box no longer has this network saved.",

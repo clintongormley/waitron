@@ -17,7 +17,7 @@ function section(id: string, members: DocumentMember[] = []): DocumentMember {
 
 function document(members: DocumentMember[]): MenuDocument {
   return {
-    format: 9,
+    format: 10,
     menuNames: {},
     menuId: "lunch",
     menuName: "Lunch",

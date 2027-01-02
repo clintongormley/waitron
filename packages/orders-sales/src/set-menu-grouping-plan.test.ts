@@ -47,8 +47,6 @@ function offer(productId: string, countsAsCourseId: string, unitPrice: string): 
     unit: portion,
     category: null,
     allergens: null,
-    diet: null,
-    dietOverride: null,
     dietaryDeclarations: [],
     offeredModifiers: [],
     variants: [],

@@ -77,18 +77,6 @@ export {
   type ProductAllergens,
 } from "@waitron/shared";
 export * from "./derivation.js";
-export {
-  validateContainsTag,
-  validateDietOverride,
-  UNDECLARED_DIET,
-  overlayDietProfile,
-  assertDietOverrideDisjoint,
-  CONTAINS_TAGS,
-  type ContainsTag,
-  type DietLabel,
-  type DietOverride,
-  type DietProfile,
-} from "@waitron/shared";
 export * from "./invoice-descriptions.js";
 export * from "./media.js";
 export {

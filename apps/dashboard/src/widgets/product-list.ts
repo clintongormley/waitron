@@ -126,22 +126,12 @@ function rowActive({ product, variant }: ProductRow): boolean {
   return product.active && (variant?.active ?? true);
 }
 
-const OVERRIDE_DIETS = ["vegan", "vegetarian", "halal", "kosher"] as const;
-
 function hasDietaryInfo(product: Product): boolean {
-  return (
-    product.dietaryDeclarations.length > 0 ||
-    OVERRIDE_DIETS.some((diet) => product.dietOverride?.[diet] !== undefined)
-  );
+  return product.dietaryDeclarations.length > 0;
 }
 
 function dietaryInfoText(product: Product): string {
-  const declared = product.dietaryDeclarations.map((label) => t(`editor.diet.${label}`));
-  const overridden = OVERRIDE_DIETS.flatMap((diet) => {
-    const answer = product.dietOverride?.[diet];
-    return answer === undefined ? [] : [`${t(`diet.${diet}`)}: ${t(`diet.${answer}`)}`];
-  });
-  return [...declared, ...overridden].join(", ");
+  return product.dietaryDeclarations.map((label) => t(`editor.diet.${label}`)).join(", ");
 }
 
 export function acceptsMenuDrop(

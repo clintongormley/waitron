@@ -103,8 +103,6 @@ function stubApi(overrides: Record<string, unknown> = {}): TillApi {
           pricingUnit: products[0]!.pricingUnit,
           category: "Other",
           allergens: products[0]!.allergens,
-          diet: null,
-          dietOverride: null,
           courseId: null,
           offeredModifiers: [],
           variants: [],

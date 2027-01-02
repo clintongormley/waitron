@@ -254,28 +254,27 @@ describe.each(["light", "dark"] as const)("till-basket a11y (%s theme)", (theme)
     await expectNoA11yViolations(host);
   });
 
-  it("a basket holding dishes that carry diet profiles has no violations", async () => {
+  it("a basket holding dishes that carry diet declarations has no violations", async () => {
     const store = new WorkingOrderStore();
     const salad: TillProduct = {
       ...coffee,
       id: "salad",
       name: "Salad",
       customerName: { es: "Salad for the customer" },
-      dietOverride: { vegan: "yes", vegetarian: "yes" },
+      dietaryDeclarations: ["vegan"],
     };
     const meat: TillProduct = {
       ...coffee,
       id: "meat",
       name: "Chop",
       customerName: { es: "Chop for the customer" },
-      dietOverride: { vegan: "no", vegetarian: "no", addContains: ["meat"] },
+      dietaryDeclarations: [],
     };
     const mystery: TillProduct = {
       ...coffee,
       id: "mystery",
       name: "Dish of the day",
       customerName: { es: "Dish of the day for the customer" },
-      dietOverride: null,
     };
     store.addProduct(salad, "1");
     store.addProduct(meat, "1");

@@ -2,7 +2,6 @@ import type { CalendarColour } from "../calendar-colours.js";
 import type { HardwareUnit } from "../hardware-unit.js";
 import type { PricingUnit } from "./pricing-unit.js";
 import type { ProductAllergens } from "./allergens.js";
-import type { DietOverride, DietProfile } from "./dietary.js";
 import type { DietaryLabel } from "./dietary-declarations.js";
 import type { ProductOrdering } from "./product-ordering.js";
 
@@ -131,10 +130,6 @@ export interface Product {
   available: boolean;
 
   allergens: ProductAllergens | null;
-
-  diet: DietProfile;
-
-  dietOverride: DietOverride | null;
 
   image: string | null;
   /** Its own tile colour, or null when it takes its category's. */

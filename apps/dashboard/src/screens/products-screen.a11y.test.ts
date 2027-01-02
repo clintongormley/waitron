@@ -46,8 +46,6 @@ const products: Product[] = [
     available: true,
     ordering: "public",
     allergens: null,
-    diet: { vegan: "unknown", vegetarian: "unknown", contains: [] },
-    dietOverride: null,
     image: null,
     color: null,
     variants: [],

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "8b39e959-e419-4f28-98d5-4ffb8350ca6b",
+  "id": "e03eb3ff-8af6-408a-b6cb-4ce44f7b7980",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -9278,13 +9278,6 @@
         },
         "allergens": {
           "name": "allergens",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "diet_override": {
-          "name": "diet_override",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

@@ -78,7 +78,6 @@ export const effectiveProductColumns = {
   courseId: inherited(products.courseId, parentProducts.courseId),
   image: inherited(products.image, parentProducts.image),
   allergens: inherited(products.allergens, parentProducts.allergens),
-  dietOverride: inherited(products.dietOverride, parentProducts.dietOverride),
   dietaryDeclarations: owned(products.dietaryDeclarations, parentProducts.dietaryDeclarations),
 };
 

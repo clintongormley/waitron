@@ -72,8 +72,7 @@ null. It refuses a variant that stores its own category or colour. The refusal i
 
 You store one allergen declaration. Saving sorts cereal and nut kinds and removes repeats;
 `null` means you have not reviewed it, while `{}` means you reviewed it and declared none.
-The diet profile is calculated when read from the declared override over unknown vegan and
-vegetarian values; it is not stored separately (`overlayDietProfile`). Deleting products, menus and photos
+The product’s diet labels come from `dietaryDeclarations`. Deleting products, menus and photos
 writes no deletion entry in `activity_log`. The staff personal-data download and the old box’s data workbook
 still include earlier activity while the box keeps it (`apps/server/src/personal-data-staff-actions.ts`
 and `apps/server/src/old-box-data-since.ts`).
@@ -766,9 +765,11 @@ Its extras and options
 lists are always its parent's. Its Name, customer-facing name and prep station name are never inherited: a blank customer or
 prep station name falls back to the variant's own staff name (_The three names_, above).
 
-A variant with no allergen declaration reads its parent's declaration. With no diet override,
-it reads its parent's override. Setting either keeps that declaration or override independent
-of later parent edits (`effectiveProductColumns`, `packages/menu/src/variant-fallback.ts`).
+A variant inherits allergens and diet labels separately. An empty allergen map (`{}`) means
+you reviewed the variant and declared no allergens, so it inherits none. When you remove
+its last diet label in the editor, the editor saves `null` and the variant uses its parent's labels again.
+An empty list (`[]`) stored on the variant means it has no labels of its own and inherits none
+(`effectiveProductColumns`, `packages/menu/src/variant-fallback.ts`).
 
 ### Price
 

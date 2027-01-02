@@ -2070,6 +2070,7 @@ for (const locale of ["en", "es"] as const) {
         },
         ...saleLines.foreignKeys.map((key) => ({ ...key, id: key.id + 1 })),
       ];
+      type HistoricalDiet = { dietDerivation?: unknown; diet?: unknown; dietOverride?: unknown };
       type Classed = {
         vatClass?: string;
         unit?: { hardwareUnit: string | null };
@@ -2088,24 +2089,27 @@ for (const locale of ["en", "es"] as const) {
             | { shortcuts: unknown[]; order: string };
           offers: Record<
             string,
-            Classed & {
-              color?: unknown;
-              dietDerivation?: unknown;
-              variants: (Classed & { dietDerivation?: unknown })[];
-              offeredModifiers: ({ kind: "extras"; items: Classed[] } | { kind: "options" })[];
-            }
+            Classed &
+              HistoricalDiet & {
+                color?: unknown;
+                variants: (Classed & HistoricalDiet)[];
+                offeredModifiers: ({ kind: "extras"; items: Classed[] } | { kind: "options" })[];
+              }
           >;
         };
-        document.format = 9;
+        document.format = 10;
         document.menuNames = menuNames.get(row.menu_id);
         if ("handheld" in document.home) {
           expect(document.home.handheld.order).toBe(document.home.till.order);
           document.home = { shortcuts: document.home.shortcuts, order: document.home.till.order };
         }
         for (const offer of Object.values(document.offers)) {
-          delete offer.dietDerivation;
           if (offer.color !== undefined) offer.color = namedDemoColour(offer.color);
-          for (const variant of offer.variants) delete variant.dietDerivation;
+          for (const dish of [offer, ...offer.variants]) {
+            delete dish.dietDerivation;
+            delete dish.diet;
+            delete dish.dietOverride;
+          }
           for (const copy of [
             offer,
             ...offer.variants,
@@ -3804,7 +3808,7 @@ for (const locale of ["en", "es"] as const) {
           madridWithPhotos(
             withPeriodSettings(madridWithFoldedTables(expected.seeded, [staffMenuFold])),
           ),
-          { products: ["catalogue_id", "name_key", "manual_allergens", "diet"] },
+          { products: ["catalogue_id", "name_key", "manual_allergens", "diet", "diet_override"] },
         );
         const counterName = locale === "en" ? "Downstairs bar" : "Bar de abajo";
         const seatingName = locale === "en" ? "Bar seating" : "Mesas del bar";
@@ -3904,7 +3908,7 @@ for (const locale of ["en", "es"] as const) {
       }
       expected[phase] = madridWithRenamedTables(expected[phase], { catalogues: "menus" });
       expected[phase] = madridWithDroppedColumns(expected[phase], {
-        products: ["catalogue_id", "name_key", "manual_allergens", "diet"],
+        products: ["catalogue_id", "name_key", "manual_allergens", "diet", "diet_override"],
       });
       phases[phase]!.menus = phases[phase]!.catalogues!;
       delete phases[phase]!.catalogues;

@@ -53,8 +53,6 @@ const PARENT_ALLERGENS = { sulphites: {} };
 // 175 ml's own value for every inherited field, each different from the parent's, so a read that
 // takes the parent's where the variant has its own fails.
 const W175_PUBLISHED_ALLERGENS = { milk: {} };
-const W175_DIET_OVERRIDE = { vegetarian: "yes" as const };
-const W175_DIET = { vegan: "unknown" as const, vegetarian: "yes" as const, contains: [] };
 
 interface Fixture {
   menuId: string;
@@ -114,7 +112,6 @@ beforeEach(async () => {
       unitPrice: "4.00",
       takeawayVatRate: "21.00",
       allergens: PARENT_ALLERGENS,
-      dietOverride: { vegan: "yes" },
       dietaryDeclarations: ["vegan"],
       image: libraryImageName("parent.jpg"),
     });
@@ -153,7 +150,6 @@ beforeEach(async () => {
         image: libraryImageName("large.jpg"),
         courseId: ownCourse!.id,
         allergens: W175_PUBLISHED_ALLERGENS,
-        dietOverride: W175_DIET_OVERRIDE,
         color: "red",
         variantOrder: 1,
       })
@@ -327,7 +323,6 @@ describe("listMenuOffers reads a variant's blanks from its parent", () => {
       unit: { id: f.glass },
       category: "Wines",
       allergens: PARENT_ALLERGENS,
-      dietOverride: { vegan: "yes" },
       dietaryDeclarations: ["vegan"],
       courseId: f.courseId,
     });
@@ -341,8 +336,6 @@ describe("listMenuOffers reads a variant's blanks from its parent", () => {
       unit: { id: f.glass },
       category: "Wines",
       allergens: W175_PUBLISHED_ALLERGENS,
-      diet: W175_DIET,
-      dietOverride: W175_DIET_OVERRIDE,
       dietaryDeclarations: ["vegetarian"],
       courseId: f.ownCourseId,
     });
@@ -667,7 +660,6 @@ describe("INHERITED_KEYS", () => {
         "color",
         "courseId",
         "description",
-        "dietOverride",
         "dietaryDeclarations",
         "image",
         "unitPrice",

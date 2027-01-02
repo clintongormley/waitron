@@ -105,8 +105,6 @@ function offer(id = "soup"): FrozenOffer {
     color: null,
     unit,
     allergens: null,
-    diet: null,
-    dietOverride: null,
     dietaryDeclarations: [],
     ordering: "public",
     placements: [["drinks"], ["favourites", "drinks"]],
@@ -131,7 +129,7 @@ function section(
 function document(): MenuDocument {
   const drinks = section("drinks", [{ kind: "product", menuItemId: "mi-soup", productId: "soup" }]);
   return {
-    format: 9,
+    format: 10,
     menuNames: {},
     menuId: "lunch",
     menuName: "Lunch",
@@ -452,8 +450,6 @@ function variant(id: string): FrozenOfferVariant {
     unit,
     pricingUnit: "each",
     allergens: null,
-    diet: null,
-    dietOverride: null,
     dietaryDeclarations: [],
   };
 }
@@ -1090,7 +1086,7 @@ describe("declaration changes", () => {
     ],
     [
       "variant's diet",
-      (doc: MenuDocument) => (hake(doc).variants[0]!.dietOverride = { vegan: "yes" }),
+      (doc: MenuDocument) => (hake(doc).variants[0]!.dietaryDeclarations = ["vegan"]),
       ["diet"],
     ],
     [
@@ -1113,7 +1109,7 @@ describe("declaration changes", () => {
     const live = withSetMenu(document()),
       proposed = withSetMenu(document());
     hake(proposed).allergens = { milk: {} };
-    hake(proposed).dietOverride = { vegan: "yes" };
+    hake(proposed).dietaryDeclarations = ["vegan"];
     hake(proposed).unitPrice = "3.00";
     expect(await changes(live, proposed)).toEqual([setMenuChange(["allergens", "diet", "dishes"])]);
   });

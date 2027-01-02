@@ -101,7 +101,7 @@ export type {
 
 /** A change here also needs a new `CONFIGURATION_FORMAT`
  * (`packages/provisioning/src/configuration-transfer.ts`). */
-export const MENU_DOCUMENT_FORMAT = 9;
+export const MENU_DOCUMENT_FORMAT = 10;
 
 export interface OmittedShortcut {
   ref: TileRef;
@@ -1104,7 +1104,7 @@ const PRODUCT_FACTS: readonly [ProductChangeField, readonly string[]][] = [
   ["image", ["image"]],
   ["unit", ["unit", "pricingUnit"]],
   ["allergens", ["allergens"]],
-  ["diet", ["diet", "dietOverride", "dietaryDeclarations"]],
+  ["diet", ["dietaryDeclarations"]],
 ];
 
 const EXTRA_FACTS: readonly [ProductChangeField, readonly string[]][] = [

@@ -59,8 +59,6 @@ function product(id: string, name: string, image: string | null = null): Product
     available: true,
     ordering: "public",
     allergens: null,
-    diet: { vegan: "unknown", vegetarian: "unknown", contains: [] },
-    dietOverride: null,
     image,
     color: null,
     variants: [],

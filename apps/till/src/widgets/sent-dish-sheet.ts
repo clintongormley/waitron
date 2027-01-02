@@ -255,7 +255,7 @@ export function dishFacts<E extends SheetExtra>(
     .nutrition=${
       {
         allergens,
-        diets: nutritionDietLabels(undefined, nutrition?.dietaryDeclarations),
+        diets: nutritionDietLabels(nutrition?.dietaryDeclarations),
         locale: currentLocale(),
         contains: t("allergens.contains"),
         dietary: t("product_info.dietary"),

@@ -646,8 +646,6 @@ describe("DashboardApi", () => {
       active: true,
       allergens: null,
 
-      diet: { vegan: "unknown", vegetarian: "unknown", contains: [] },
-      dietOverride: null,
       image: null,
     };
     const fetchImpl = vi

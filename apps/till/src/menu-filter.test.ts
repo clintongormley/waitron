@@ -11,7 +11,7 @@ import {
   shownMenu,
   visibleProducts,
 } from "./menu-filter.js";
-import { ALLERGEN_CODES, UNDECLARED_DIET } from "@waitron/shared";
+import { ALLERGEN_CODES } from "@waitron/shared";
 import type { TillProduct } from "./api/menu-api.js";
 
 function product(id: string, menuId?: string): TillProduct {
@@ -48,7 +48,7 @@ describe("filterProductsByMenu", () => {
 });
 
 function dietProduct(id: string, dietaryDeclarations: string[]): TillProduct {
-  return { ...product(id), diet: UNDECLARED_DIET, dietaryDeclarations };
+  return { ...product(id), dietaryDeclarations };
 }
 
 describe("filterProductsByDiet reads the dashboard's dietary declarations", () => {
@@ -71,8 +71,8 @@ describe("filterProductsByDiet reads the dashboard's dietary declarations", () =
     ).toEqual(ids);
   });
 
-  it("drops a null/absent diet from EVERY filter (nothing to assert)", () => {
-    const noDietProduct: TillProduct = { ...product("legacy"), diet: null };
+  it("excludes a dish without declarations from every diet filter", () => {
+    const noDietProduct: TillProduct = product("undeclared");
     for (const p of ["vegan", "vegetarian", "no-meat", "no-fish"] as const) {
       expect(filterProductsByDiet([noDietProduct], p)).toEqual([]);
     }
@@ -127,7 +127,7 @@ describe("defaultMenu and shownMenu", () => {
 
 describe("A738 menu filters", () => {
   it("A738 intersects included diets and excludes selected allergen kinds", () => {
-    const vegan = { diet: UNDECLARED_DIET, dietaryDeclarations: ["vegan"] };
+    const vegan = { dietaryDeclarations: ["vegan"] };
     const dishes: TillProduct[] = [
       {
         ...product("almond"),
@@ -147,17 +147,15 @@ describe("A738 menu filters", () => {
       },
       {
         ...product("fish"),
-        diet: UNDECLARED_DIET,
         dietaryDeclarations: ["no_meat"],
         allergens: {},
       },
       {
         ...product("meat"),
-        diet: UNDECLARED_DIET,
         dietaryDeclarations: ["no_fish"],
         allergens: {},
       },
-      { ...product("unknown"), diet: UNDECLARED_DIET, dietaryDeclarations: [], allergens: {} },
+      { ...product("unknown"), dietaryDeclarations: [], allergens: {} },
       { ...product("unreviewed-allergens"), ...vegan, allergens: null },
     ];
     expect(

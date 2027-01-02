@@ -206,7 +206,6 @@ it("records the published counter declaration when placed and leaves a replay un
     updatePublished(tx, v.productId("Burger"), {
       allergens: { eggs: {} },
       dietaryDeclarations: ["vegan"],
-      dietOverride: { vegan: "yes" },
     }),
   );
   await placeOrder({ ...v, admission: testTradingAdmission() }, v.cfg, id, OPERATOR);
@@ -217,7 +216,6 @@ it("records the published counter declaration when placed and leaves a replay un
   expect((await getPlacedCounterOrder({ db: suite.db }, id)).lines[0]!.product).toMatchObject({
     allergens: { milk: {} },
     dietaryDeclarations: ["vegetarian"],
-    dietOverride: null,
   });
   const withMissingDeclaration = randomUUID();
   await inTx(v, async (tx) => {
@@ -245,8 +243,6 @@ it("records the published counter declaration when placed and leaves a replay un
   ).toMatchObject({
     allergens: null,
     dietaryDeclarations: [],
-    dietOverride: null,
-    diet: { vegan: "unknown", vegetarian: "unknown", contains: [] },
   });
 });
 

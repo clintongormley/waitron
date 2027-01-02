@@ -211,8 +211,6 @@ function zoneOffers(
       unit: productUnit(product),
       category: product.category ?? "Other",
       allergens: product.allergens,
-      diet: null,
-      dietOverride: null,
       dietaryDeclarations: [],
       offeredModifiers: [],
       variants: [],

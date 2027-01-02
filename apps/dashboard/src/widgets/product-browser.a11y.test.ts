@@ -31,8 +31,6 @@ const product = (id: string, name: string, categoryId: string | null, active = t
   available: true,
   ordering: "public",
   allergens: null,
-  diet: { vegan: "unknown", vegetarian: "unknown", contains: [] },
-  dietOverride: null,
   image: null,
   color: null,
   variants: [],

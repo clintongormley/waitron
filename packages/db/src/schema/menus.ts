@@ -148,14 +148,6 @@ export const products = table(
     // Allergen declaration (EU 1169/2011 Annex II). NULL = not yet reviewed (a compliance gap the
     // till surfaces distinctly); {} = reviewed, contains none.
     allergens: json<AllergenMap>("allergens"),
-    dietOverride: json<{
-      vegan?: "yes" | "no";
-      vegetarian?: "yes" | "no";
-      halal?: "yes" | "no";
-      kosher?: "yes" | "no";
-      addContains?: string[];
-      removeContains?: string[];
-    }>("diet_override"),
     // Set only on a hidden product: docs/superpowers/specs/2026-11-21-counter-custom-item-design.md.
     customItemKey: label("custom_item_key"),
     createdAt: ts("created_at").notNull().$defaultFn(now),

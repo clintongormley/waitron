@@ -1,33 +1,24 @@
 import {
-  UNDECLARED_DIET,
-  overlayDietProfile,
   validateDietaryDeclarations,
   expandDietaryDeclarations,
   type ProductAllergens,
-  type DietOverride,
 } from "@waitron/shared";
 
 interface DeclarationRow {
   allergens: ProductAllergens | null;
-  dietOverride: unknown;
   dietaryDeclarations: unknown;
 }
 
 export type DeclarationValues = ReturnType<typeof productDeclarationValues>;
 
 export function productDeclarationValues(row?: DeclarationRow) {
-  const dietOverride = (row?.dietOverride ?? null) as DietOverride | null;
   return {
     allergens: row?.allergens ?? null,
-    dietOverride,
-    diet: overlayDietProfile(UNDECLARED_DIET, dietOverride),
     dietaryDeclarations: validateDietaryDeclarations(row?.dietaryDeclarations ?? []),
   };
 }
 
-export function extraDeclarationValues(
-  row?: Pick<DeclarationRow, "allergens" | "dietaryDeclarations">,
-) {
+export function extraDeclarationValues(row?: DeclarationRow) {
   return {
     addAllergens: row?.allergens ?? null,
     suitableFor: expandDietaryDeclarations(

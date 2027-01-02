@@ -43,8 +43,6 @@ function offer(
     unit: portion,
     category: null,
     allergens: null,
-    diet: null,
-    dietOverride: null,
     dietaryDeclarations: [],
     offeredModifiers: [],
     variants: [],
@@ -68,8 +66,6 @@ const glass: MenuOfferVariant = {
   pricingUnit: "each",
   category: null,
   allergens: null,
-  diet: null,
-  dietOverride: null,
   dietaryDeclarations: [],
   courseId: "sending-course",
 };

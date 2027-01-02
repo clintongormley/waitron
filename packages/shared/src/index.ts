@@ -466,18 +466,7 @@ export {
   type DietaryLabel,
   type DietarySuitability,
 } from "./menu-document/dietary-declarations.js";
-export {
-  validateContainsTag,
-  validateDietOverride,
-  UNDECLARED_DIET,
-  overlayDietProfile,
-  assertDietOverrideDisjoint,
-  CONTAINS_TAGS,
-  type ContainsTag,
-  type DietLabel,
-  type DietOverride,
-  type DietProfile,
-} from "./menu-document/dietary.js";
+export type { DietProfile } from "./menu-document/dietary.js";
 export type {
   ValueSource,
   Place,

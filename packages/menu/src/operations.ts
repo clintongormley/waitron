@@ -19,10 +19,6 @@ import {
   colorOrNull,
   validateAllergens,
   type ProductAllergens,
-  UNDECLARED_DIET,
-  overlayDietProfile,
-  validateDietOverride,
-  type DietOverride,
   validateDietaryDeclarations,
   type DietaryLabel,
   pricingUnitOf,
@@ -147,8 +143,6 @@ export interface CreateProductInput {
   takeawayVatRate?: string;
   /** Omitted leaves it null (unreviewed). */
   allergens?: ProductAllergens;
-  /** The staff diet override. Omitted or `null` leaves no override. */
-  dietOverride?: DietOverride | null;
   /** A stored photo reference (`<sha256>.<ext>`); omitted leaves it null (no picture). */
   image?: string;
   /** Omitted leaves it active. */
@@ -181,7 +175,6 @@ export interface UpdateProductInput {
   /** `null` clears the declaration back to unreviewed. */
   allergens?: ProductAllergens | null;
 
-  dietOverride?: DietOverride | null;
   image?: string | null;
   active?: boolean;
   /** `false` is "sold out for now". */
@@ -221,7 +214,6 @@ const PRODUCT_BASE_COLUMNS = {
   active: products.active,
   available: products.available,
   allergens: effective.allergens,
-  dietOverride: effective.dietOverride,
   image: effective.image,
   description: effective.description,
   kitchenName: products.kitchenName,
@@ -250,16 +242,6 @@ interface RawProduct {
   active: boolean;
   available: boolean;
   allergens: ProductAllergens | null;
-  // Looser than {@link DietOverride}; `toProduct` narrows it, relying on the write-side
-  // `validateDietOverride`.
-  dietOverride: {
-    vegan?: "yes" | "no";
-    vegetarian?: "yes" | "no";
-    halal?: "yes" | "no";
-    kosher?: "yes" | "no";
-    addContains?: string[];
-    removeContains?: string[];
-  } | null;
   image: string | null;
   courseId: string | null;
 }
@@ -273,14 +255,12 @@ function toProduct(
   return {
     ...row,
     unitPrice: centsToDecimal(row.unitPrice),
-    diet: overlayDietProfile(UNDECLARED_DIET, row.dietOverride as DietOverride | null),
     modifiers: [],
     unit,
     unitId: unit.id,
     pricingUnit: pricingUnitOf(unit.hardwareUnit),
     takeawayVatRate,
     dietaryDeclarations: validateDietaryDeclarations(row.dietaryDeclarations),
-    dietOverride: row.dietOverride as DietOverride | null,
     variants,
   };
 }
@@ -432,7 +412,6 @@ const offerLineColumns = {
   unit: SELLABLE_UNIT_COLUMNS,
   category: categories.name,
   allergens: effective.allergens,
-  dietOverride: effective.dietOverride,
   dietaryDeclarations: effective.dietaryDeclarations,
   courseId: effective.courseId,
 };
@@ -444,7 +423,6 @@ interface OfferLineRow {
   unit: StoredUnit | null;
   category: (typeof categories.$inferSelect)["name"] | null;
   allergens: ProductRow["allergens"];
-  dietOverride: ProductRow["dietOverride"];
   dietaryDeclarations: NonNullable<ProductRow["dietaryDeclarations"]>;
   courseId: ProductRow["courseId"];
 }
@@ -895,7 +873,6 @@ async function insertProduct(
   if (unitAction.kind === "keep") throw new AppError("product.invalid", { field: "unitId" });
   const selectedUnit = unitAction.kind === "set" ? unitAction.unit : null;
   const allergens = input.allergens === undefined ? null : validateAllergens(input.allergens);
-  const dietOverride = validateDietOverride(input.dietOverride ?? null);
   const values = {
     categoryId: input.categoryId,
     name: input.name,
@@ -908,7 +885,6 @@ async function insertProduct(
     available: input.available ?? true,
     ordering: input.ordering ?? "public",
     allergens: publishedAllergens(allergens),
-    dietOverride,
     image: input.image ?? null,
   };
   if (input.categoryId !== null) await readCategory(tx, input.categoryId);
@@ -1068,7 +1044,6 @@ async function patchProduct(
     await assertUpdatedNamesFree(tx, row, { name: patch.name, active: patch.active });
   const {
     allergens,
-    dietOverride,
     dietaryDeclarations,
     categoryId,
     color,
@@ -1092,7 +1067,6 @@ async function patchProduct(
   if (categoryId != null) await readCategory(tx, categoryId);
   if (categoryId !== undefined) assertColor();
   if (allergens != null) validateAllergens(allergens);
-  if (dietOverride !== undefined) validateDietOverride(dietOverride);
   const directDietary =
     dietaryDeclarations === undefined || dietaryDeclarations === null
       ? dietaryDeclarations
@@ -1107,7 +1081,6 @@ async function patchProduct(
         ? {}
         : { unitPrice: unitPrice === null ? null : stringToCents(unitPrice) }),
       ...(allergens !== undefined ? { allergens: publishedAllergens(allergens) } : {}),
-      ...(dietOverride !== undefined ? { dietOverride } : {}),
       ...(directDietary === undefined ? {} : { dietaryDeclarations: directDietary }),
       ...(categoryId === undefined ? {} : { categoryId }),
       ...(color === undefined ? {} : { color }),

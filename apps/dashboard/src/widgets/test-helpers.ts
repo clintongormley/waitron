@@ -451,7 +451,7 @@ export function menuDocument(
   };
   walk(members);
   return {
-    format: 9,
+    format: 10,
     menuNames: {},
     menuId: "menu-lunch",
     menuName,
@@ -489,8 +489,6 @@ function frozenOffer(
       hardwareUnit: null,
     },
     allergens: null,
-    diet: null,
-    dietOverride: null,
     dietaryDeclarations: [],
     image: null,
     description: null,

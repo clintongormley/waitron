@@ -181,7 +181,7 @@ const PRODUCT_KEYS = {
   color: ["color"],
   unit: ["unit", "pricingUnit"],
   allergens: ["allergens"],
-  diet: ["diet", "dietOverride", "dietaryDeclarations"],
+  diet: ["dietaryDeclarations"],
   ordering: ["ordering"],
 } as const;
 

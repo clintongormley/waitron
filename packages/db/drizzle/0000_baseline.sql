@@ -1458,7 +1458,6 @@ CREATE TABLE `products` (
 	`image` text,
 	`color` text,
 	`allergens` text,
-	`diet_override` text,
 	`custom_item_key` text,
 	`created_at` text NOT NULL,
 	`updated_at` text NOT NULL,

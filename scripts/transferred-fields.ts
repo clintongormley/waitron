@@ -97,7 +97,7 @@ export const MOVING_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   products: columns(`
     id parent_id variant_order category_id course_id name customer_name description
     kitchen_name dietary_declarations unit_id unit_price active available ordering image color
-    allergens diet_override created_at updated_at`),
+    allergens created_at updated_at`),
   roles: columns(`id built_in_key name name_folded permissions created_at`),
   routing_cell_periods: columns(`id cell_id period_id station_id no_preparation`),
   routing_cells: columns(`

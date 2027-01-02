@@ -64,6 +64,10 @@ it("refuses a blank unitPrice on a product with no parent, naming it", () => {
     expect.objectContaining({ code: "product.invalid", params: { field: "unitPrice" } }),
   );
 });
+it("ignores a retired diet override without changing the declared labels", () => {
+  const declared = { ...input, dietaryDeclarations: ["halal"] };
+  expect(parse({ ...declared, dietOverride: { vegan: "yes" } })).toEqual(declared);
+});
 it("refuses blank dietary declarations on a product with no parent, as any malformed list", () => {
   expect(() => parse({ ...input, dietaryDeclarations: null })).toThrow(
     expect.objectContaining({ code: "diet.declaration_invalid" }),
