@@ -1409,10 +1409,10 @@ What each element sends, and what its code does not show at a glance:
 - `wt-menu-row`: a leading `wt-icon` sits 14 px before the label. Use the `leading` slot for decorative content before the label, for example
   `wt-initials` in a person row. Use `description` for a short muted second line under the label.
   Set `required` to show the required star after the label. The caller handles validation.
-  Set `invalid` to turn the label and the line under a row inside your own button red. The mark is
-  only visual: that button carries `role="combobox"`, `aria-labelledby` naming the row,
-  `aria-expanded`, `aria-required` and `aria-invalid`, as in Finish table. `invalid` does nothing
-  on an `action` or `href` row.
+  Set `invalid` on a row inside your own button to turn its label and bottom line red. The mark is
+  only visual. Give the button `role="combobox"`, `aria-expanded`, `aria-labelledby` pointing at the
+  row, `aria-required` and `aria-invalid`, as in Finish table. `invalid` does nothing on an `action`
+  or `href` row.
   The action button contains the leading item, label, description and trailing indicator.
   A wrapped `value` aligns each line to the end of the row’s value area.
   `busy` does not disable the button; also set `disabled` where a tap must do nothing.

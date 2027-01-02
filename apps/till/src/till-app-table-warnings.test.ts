@@ -14,7 +14,9 @@ import type { TillFloorScreen } from "./screens/till-floor-screen.js";
 import type { TillApp } from "./till-app.js";
 import type { TableWarningAnswer } from "./state/warning-replies.js";
 import "./till-app.js";
+import { ServerRouter } from "./api/server-router.js";
 import {
+  flush,
   mountApp,
   openTable,
   resetAllergyFixture,
@@ -403,26 +405,34 @@ it.each([
   ["till", false],
   ["handheld", true],
 ] as const)(
-  "disables the order's warning answers on a %s while the box is offline, and sends one once it answers",
+  "disables the order's warning answers on a %s while the box is unreachable, and enables them before the tables are read again",
   async (_device, smallScreen) => {
     resetAllergyFixture();
     await pageAt(390, 844);
     const warning = { ...noOrderWarning(), kind: "quiet_table" as const };
     const checkQuietTable = vi.fn().mockResolvedValue(undefined);
-    let offline = false;
+    let reachable = true;
+    const read = vi.fn<() => Promise<TableState[]>>(async () => [
+      { ...table4, signals: [warning] },
+    ]);
     const { el } = await mountApp(
       {
         getTill: vi.fn().mockResolvedValue({ ...till("pos"), capabilities: ["take-orders"] }),
         checkQuietTable,
-        getTablesState: vi.fn(async () => {
-          if (offline) throw new TypeError("Failed to fetch");
-          return [{ ...table4, signals: [warning] }];
-        }),
+        getTablesState: read,
       },
       undefined,
       undefined,
       smallScreen,
     );
+    const router = new ServerRouter({
+      origin: location.origin,
+      fetchImpl: async () => {
+        if (!reachable) throw new TypeError("Failed to fetch");
+        return Response.json({ acceptingSales: true, term: 1 });
+      },
+    });
+    el.router = router;
     const order = await openTable(el);
     expect(order.embedded).toBe(smallScreen);
     await showView(order, "order");
@@ -436,16 +446,23 @@ it.each([
     const disabled = () => answers().map((button) => button.disabled);
     await expect.poll(disabled).toEqual([false, false]);
 
-    offline = true;
-    window.dispatchEvent(new Event("focus"));
-    await expect.poll(disabled).toEqual([true, true]);
+    reachable = false;
+    await router.probeNow();
+    await expect.poll(() => el.shadowRoot!.querySelector("wt-banner[data-no-box]")).not.toBeNull();
+    expect(disabled()).toEqual([true, true]);
     await userEvent.click(answers()[1]!, { force: true });
     expect(heard).not.toHaveBeenCalled();
     expect(checkQuietTable).not.toHaveBeenCalled();
 
-    offline = false;
+    read.mockRejectedValue(new TypeError("Failed to fetch"));
     window.dispatchEvent(new Event("focus"));
-    await expect.poll(disabled).toEqual([false, false]);
+    await flush(el);
+    const unanswered = deferred<TableState[]>();
+    read.mockReturnValue(unanswered.promise);
+    reachable = true;
+    await router.probeNow();
+    await expect.poll(() => el.shadowRoot!.querySelector("wt-banner[data-no-box]")).toBeNull();
+    expect(disabled()).toEqual([false, false]);
     await userEvent.click(answers()[1]!);
     expect(heard).toHaveBeenCalledOnce();
     expect(checkQuietTable).toHaveBeenCalledExactlyOnceWith("t4", "v1", warning.dueAt);

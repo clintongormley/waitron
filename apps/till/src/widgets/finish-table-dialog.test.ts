@@ -507,6 +507,16 @@ it("marks an empty reason in red without a sentence, and keeps the words of a re
   await expect.element(field()).toHaveAccessibleDescription("Reason unavailable");
   expect(root(el).querySelector("[role=alert]")!.textContent).toBe("Reason unavailable");
 });
+it("puts a refused reason's sentence 4 px under its row", async () => {
+  const el = await mount();
+  await reason(el);
+  el.refusal = "Reason unavailable";
+  el.refusalField = "reason";
+  await el.updateComplete;
+  const sentence = root(el).querySelector("[data-reason-error]")!.getBoundingClientRect();
+  const row = root(el).querySelector("wt-menu-row")!;
+  expect(sentence.top - row.getBoundingClientRect().bottom).toBeCloseTo(4, 0);
+});
 it("uses only an explicitly identified offered default reason", async () => {
   const el = await mount({ defaultReasonId: "house" });
   expect(root(el).querySelector("wt-menu-row")!.value).toBe("House");

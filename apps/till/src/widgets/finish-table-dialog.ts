@@ -148,6 +148,9 @@ export class TillFinishTableDialog extends LitElement {
         font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
         margin-block-start: calc(-1 * var(--wt-space-2));
       }
+      [data-reason-error] {
+        margin-block-start: calc(-1 * var(--wt-space-2));
+      }
       .name {
         font-size: calc((var(--wt-font-size-md) + 3 * var(--wt-font-size-lg)) / 4);
         font-weight: var(--wt-font-weight-bold);
