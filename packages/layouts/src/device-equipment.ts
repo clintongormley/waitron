@@ -9,7 +9,7 @@ import {
   printers,
 } from "@waitron/db";
 import type { StoredPrinterLists, Transaction } from "@waitron/db";
-import { and, eq, inArray, isNull, notInArray } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, notInArray } from "drizzle-orm";
 import { refuseDeletedPrinters } from "@waitron/printing";
 import { AppError, equipmentRole, equipmentChanges, checkEquipmentPick } from "@waitron/shared";
 import type { EquipmentRoleState, EquipmentVia } from "@waitron/shared";
