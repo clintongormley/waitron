@@ -1,3 +1,5 @@
+import "@waitron/dashboard-kit/src/testing/page-language.js";
+import { tableDefaultWords } from "@waitron/ui/src/i18n/table-strings.js";
 import { cdp, page, userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { registerIcons } from "@waitron/ui";
@@ -4123,13 +4125,19 @@ describe("search and the Available filter", () => {
     expect(shown(el)).toEqual([]);
   });
 
-  it("passes the table the filter labels the Products tree passes", async () => {
+  it("shows translated filter controls", async () => {
     const el = await mount();
     const tree = table(el);
-    expect(tree.filtersLabel).toBe(t("table.filters"));
-    expect(tree.filteredColumnLabel).toBe(t("table.filtered_column"));
-    expect(tree.filtersClearAllLabel).toBe(t("table.filters_clear_all"));
-    expect(tree.filtersCloseLabel).toBe(t("table.filters_close"));
+    const root = tree.shadowRoot!;
+    expect(root.querySelector(".filters-trigger")!.getAttribute("aria-label")).toBe(
+      tableDefaultWords(currentLocale()).filters,
+    );
+    expect(root.querySelector(".filters-clear-all")!.textContent!.trim()).toBe(
+      tableDefaultWords(currentLocale()).filtersClearAll,
+    );
+    expect(root.querySelector(".filters-close")!.textContent!.trim()).toBe(
+      tableDefaultWords(currentLocale()).filtersClose,
+    );
     expect(tree.filterSearchPlaceholder).toBe(t("categories.combobox_search"));
     expect(tree.filterNoResultsLabel).toBe(t("categories.combobox_no_results"));
   });

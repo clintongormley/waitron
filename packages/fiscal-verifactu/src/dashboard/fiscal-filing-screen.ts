@@ -47,7 +47,6 @@ import {
   currentLocale,
   signInInPlace,
   subscribeLocale,
-  t as tableText,
   type DashboardPermissionContinuation,
 } from "@waitron/dashboard-kit";
 import { formatMoney, localCalendarDate, subscribeLocalDay } from "@waitron/shared";
@@ -1305,16 +1304,6 @@ export class FiscalFilingScreen extends LitElement {
         data-test="case-table"
         aria-label=${t("fiscal_filing.cases")}
         viewKey="waitron.fiscal-filing.cases.table"
-        customiseColumnsLabel=${tableText("table.customise_columns")}
-        customiseLabel=${tableText("table.customise")}
-        restoreColumnsLabel=${tableText("table.restore_columns")}
-        doneLabel=${tableText("table.done")}
-        moveColumnLabel=${tableText("table.move_column")}
-        showColumnLabel=${tableText("table.show_column")}
-        hideColumnLabel=${tableText("table.hide_column")}
-        alwaysShownColumnLabel=${tableText("table.column_always_shown")}
-        lastShownColumnLabel=${tableText("table.column_last_shown")}
-        columnPositionLabel=${tableText("table.column_position")}
         emptyMessage=${t("fiscal_filing.cases.none")}
         .columns=${this.#columns()}
         .rows=${cases.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)}

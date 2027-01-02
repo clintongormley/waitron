@@ -1,3 +1,5 @@
+import "@waitron/dashboard-kit/src/testing/page-language.js";
+import { tableDefaultWords } from "@waitron/ui/src/i18n/table-strings.js";
 import { setHelpMode, type WtFormActions } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
 import { beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -341,7 +343,7 @@ describe("printers-screen", () => {
       };
       const root = table.shadowRoot!;
       expect(root.querySelector(".columns-trigger")?.getAttribute("aria-label")).toBe(
-        t("table.customise_columns"),
+        tableDefaultWords(currentLocale()).customiseColumns,
       );
       expect(
         [...root.querySelectorAll<HTMLInputElement>("input[data-column]")].map((box) => [

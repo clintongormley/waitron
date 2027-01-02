@@ -1,3 +1,5 @@
+import "@waitron/dashboard-kit/src/testing/page-language.js";
+import { tableDefaultWords } from "@waitron/ui/src/i18n/table-strings.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
@@ -666,14 +668,22 @@ async function usedByText(el: ModifiersScreen, testId: string, name: string): Pr
 
 describe("the column chooser", () => {
   it("words a column that is always shown, and the last one shown, in the dashboard's language", async () => {
+    const previous = currentLocale();
+    onTestFinished(() => setLocale(previous));
+    setLocale("es-ES");
+    await atWidth(1280);
     const el = await mount();
-    const found = table(el, "extra-lists") as Table & {
-      alwaysShownColumnLabel: string;
-      lastShownColumnLabel: string;
-    };
+    const found = table(el, "extra-lists");
+    await found.updateComplete;
+    const root = found.shadowRoot;
     expect(currentLocale()).toBe("es-ES");
-    expect(found.alwaysShownColumnLabel).toBe("Siempre visible");
-    expect(found.lastShownColumnLabel).toBe("Deja al menos una visible");
+    expect(root.querySelector(".column-state")!.textContent).toBe("Siempre visible");
+    const boxes = [...root.querySelectorAll<HTMLInputElement>("input[data-column]")];
+    for (const box of boxes.slice(1)) {
+      box.click();
+      await found.updateComplete;
+    }
+    expect(root.querySelector(".column-note")!.textContent).toBe("Deja al menos una visible");
   });
 
   for (const [testId, kind, detail, detailLabel] of [
@@ -687,7 +697,7 @@ describe("the column chooser", () => {
       await vi.waitFor(() => expect(found.shadowRoot.querySelector("tbody tr")).not.toBeNull());
       const root = found.shadowRoot;
       expect(root.querySelector(".columns-trigger")!.getAttribute("aria-label")).toBe(
-        t("table.customise_columns"),
+        tableDefaultWords(currentLocale()).customiseColumns,
       );
       const boxes = [...root.querySelectorAll<HTMLInputElement>("input[data-column]")];
       expect(boxes.map((box) => [box.dataset.column, box.checked])).toEqual([

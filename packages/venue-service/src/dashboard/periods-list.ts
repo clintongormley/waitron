@@ -4,7 +4,6 @@ import {
   isUnreachableReadError,
   panelReadFailure,
   readFailure,
-  t as tableText,
 } from "@waitron/dashboard-kit";
 import { parentLink, parentLinkStyles } from "@waitron/ui/src/parent-link.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
@@ -630,16 +629,6 @@ export class PeriodsList extends LitElement {
           lang=${formatLocale()}
           aria-label=${t("period.title")}
           viewKey="waitron.periods.table"
-          customiseColumnsLabel=${tableText("table.customise_columns")}
-          customiseLabel=${tableText("table.customise")}
-          restoreColumnsLabel=${tableText("table.restore_columns")}
-          doneLabel=${tableText("table.done")}
-          moveColumnLabel=${tableText("table.move_column")}
-          showColumnLabel=${tableText("table.show_column")}
-          hideColumnLabel=${tableText("table.hide_column")}
-          alwaysShownColumnLabel=${tableText("table.column_always_shown")}
-          lastShownColumnLabel=${tableText("table.column_last_shown")}
-          columnPositionLabel=${tableText("table.column_position")}
           .columns=${columns}
           .phoneRow=${(row: PeriodRow) => this.phoneRow(row)}
           .emptyMessage=${t("period.no_periods")}

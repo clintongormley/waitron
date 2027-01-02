@@ -1,3 +1,5 @@
+import "@waitron/dashboard-kit/src/testing/page-language.js";
+import { tableDefaultWords } from "@waitron/ui/src/i18n/table-strings.js";
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { pressOnBox } from "../testing/phone-press.js";
 import { NavigationGuard } from "@waitron/ui";
@@ -326,7 +328,7 @@ it("offers every column but the invoice number in a translated chooser, and reme
   const root = table(el).shadowRoot!;
 
   expect(root.querySelector(".columns-trigger")?.getAttribute("aria-label")).toBe(
-    es["table.customise_columns"],
+    tableDefaultWords("es-ES").customiseColumns,
   );
   expect(
     [...root.querySelectorAll<HTMLInputElement>("input[data-column]")].map((box) => [

@@ -1,13 +1,14 @@
 /** Weaker than a runtime check: reads literal wt-data-table tags, not rendered columns or tables
- * built dynamically. Browser tests check whether the declared columns actually offer a choice. */
+ * built dynamically. A viewKey alone cannot show whether the columns offer a choice. */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { tableWords } from "../packages/ui/src/i18n/table-strings.js";
 import ts from "typescript";
 import { expect, test } from "vitest";
 import { sourceFilesIn } from "./no-till-as-issuer.mjs";
 
 const root = join(import.meta.dirname, "..");
-type Table = { label: string; key: boolean; chooser: boolean };
+type Table = { label: string; key: boolean };
 function tablesIn(source: string): Table[] {
   const file = ts.createSourceFile("table.ts", source, ts.ScriptTarget.Latest, true);
   const tables: Table[] = [];
@@ -25,7 +26,7 @@ function tablesIn(source: string): Table[] {
       for (const tag of text.matchAll(/<wt-data-table\b[^>]*>/g)) {
         const attributes = new Map<string, string>();
         for (const attr of tag[0].matchAll(
-          /\s(aria-label|viewKey|customiseColumnsLabel)=("[^"]*"|'[^']*'|\$\{[^}]*\})/g,
+          /\s(aria-label|viewKey)=("[^"]*"|'[^']*'|\$\{[^}]*\})/g,
         )) {
           const from = tag.index! + attr.index! + attr[0].indexOf("=") + 1;
           attributes.set(attr[1]!, original.slice(from, from + attr[2]!.length));
@@ -33,7 +34,6 @@ function tablesIn(source: string): Table[] {
         tables.push({
           label: attributes.get("aria-label") ?? "",
           key: attributes.has("viewKey"),
-          chooser: attributes.has("customiseColumnsLabel"),
         });
       }
     }
@@ -44,22 +44,39 @@ function tablesIn(source: string): Table[] {
 }
 
 const compliant =
-  'html`<wt-data-table aria-label=${t("list")} .rows=${rows.filter(x => x > 0)} viewKey=${key} customiseColumnsLabel=${t("table.customise_columns")}></wt-data-table>`';
+  'html`<wt-data-table aria-label=${t("list")} .rows=${rows.filter(x => x > 0)} viewKey=${key}></wt-data-table>`';
 test("reads attributes after bindings, including a computed preference key", () => {
-  expect(tablesIn(compliant)).toEqual([{ label: '${t("list")}', key: true, chooser: true }]);
+  expect(tablesIn(compliant)).toEqual([{ label: '${t("list")}', key: true }]);
 });
-test.each(["viewKey", "customiseColumnsLabel"])(
-  "catches deletion of %s without blaming the next table",
-  (attribute) => {
-    const broken = compliant.replace(new RegExp(` ${attribute}=\\$\\{[^}]*\\}`), "");
-    expect(tablesIn(broken + "\n" + compliant)).toEqual([
-      {
-        label: '${t("list")}',
-        key: attribute !== "viewKey",
-        chooser: attribute !== "customiseColumnsLabel",
-      },
-      { label: '${t("list")}', key: true, chooser: true },
-    ]);
+test("catches a missing viewKey without blaming the next table", () => {
+  const broken = compliant.replace(" viewKey=${key}", "");
+  expect(tablesIn(broken + "\n" + compliant)).toEqual([
+    { label: '${t("list")}', key: false },
+    { label: '${t("list")}', key: true },
+  ]);
+});
+
+test.each(["en", "es", "ca", "gl", "eu"])(
+  "supplies the filter and column controls in %s",
+  (language) => {
+    for (const key of [
+      "filters",
+      "filteredColumn",
+      "filtersClearAll",
+      "filtersClose",
+      "customiseColumns",
+      "customise",
+      "restoreColumns",
+      "done",
+      "moveColumn",
+      "showColumn",
+      "hideColumn",
+      "alwaysShownColumn",
+      "lastShownColumn",
+      "columnPosition",
+    ] as const) {
+      expect(tableWords[language]?.[key], key).toMatch(/\S/);
+    }
   },
 );
 test("ignores comments and sees a nested template's table", () => {
@@ -67,7 +84,7 @@ test("ignores comments and sees a nested template's table", () => {
     tablesIn(
       '// <wt-data-table>\nhtml`<div>${ok ? html`<wt-data-table aria-label="picker">` : nothing}</div>`',
     ),
-  ).toEqual([{ label: '"picker"', key: false, chooser: false }]);
+  ).toEqual([{ label: '"picker"', key: false }]);
 });
 
 type Reason = "dialog" | "picker" | "owner decision" | "nothing to offer";
@@ -87,18 +104,10 @@ const allowed = new Map<string, Reason>([
     "nothing to offer",
   ],
   [
-    'apps/dashboard/src/screens/dashboard-sales-screen.ts | ${t("sales.vat_title")}',
-    "nothing to offer",
-  ],
-  [
     'apps/dashboard/src/screens/content-languages-screen.ts | ${t("content_languages.enabled")}',
     "nothing to offer",
   ],
   ['apps/dashboard/src/screens/devices-screen.ts | ${t("devices.waiting_title")}', "picker"],
-  [
-    "apps/dashboard/src/screens/modifiers-screen.ts | ${this.#usedByHeading(viewing)}",
-    "nothing to offer",
-  ],
   ['apps/dashboard/src/screens/printers-screen.ts | ${t("printers.discovered_title")}', "picker"],
   ['apps/dashboard/src/screens/servers-screen.ts | ${t("servers.title")}', "owner decision"],
   [
@@ -118,10 +127,6 @@ const allowed = new Map<string, Reason>([
     "nothing to offer",
   ],
   [
-    'packages/venue-service/src/dashboard/departments-list.ts | ${t("nav.departments_zones")}',
-    "owner decision",
-  ],
-  [
     "packages/venue-service/src/dashboard/floor-plans-screen.ts | ${department.name}",
     "nothing to offer",
   ],
@@ -134,7 +139,7 @@ const allowed = new Map<string, Reason>([
 ]);
 function missingIn(path: string, source: string): string[] {
   return tablesIn(source)
-    .filter((table) => !allowed.has(`${path} | ${table.label}`) && (!table.key || !table.chooser))
+    .filter((table) => !allowed.has(`${path} | ${table.label}`) && !table.key)
     .map((table) => `${path} | ${table.label}`);
 }
 test("allows only the named table, leaving its main-table neighbour checked", () => {

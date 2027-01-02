@@ -11138,3 +11138,32 @@ test("keeps the rows within the table and spaced from a Filters panel beside the
     await page.viewport(previousWidth, previousHeight);
   }
 });
+
+test("filter and column controls follow the page language unless overridden", async () => {
+  const pageRoot = document.documentElement;
+  const previous = pageRoot.lang;
+  onTestFinished(() => {
+    pageRoot.lang = previous;
+  });
+  pageRoot.lang = "es-ES";
+  const el = await tableS({
+    columns: [
+      withStatus[0]!,
+      { ...withStatus[1]!, choosable: "shown" },
+      { key: "extra", label: "Extra", cell: () => "", choosable: "hidden" },
+    ],
+  });
+  const root = el.shadowRoot!;
+  const label = (selector: string) => root.querySelector(selector)!.getAttribute("aria-label");
+  expect(label(".filters-trigger")).toBe("Filtros");
+  expect(label(".columns-trigger")).toBe("Personalizar columnas");
+  el.chooseFilter("status", ["active"]);
+  await el.updateComplete;
+  expect(label("th[data-filtered]")).toBe("Status: Filtrada");
+  el.filtersLabel = "Narrow results";
+  await el.updateComplete;
+  pageRoot.lang = "gl-ES";
+  await vi.waitFor(() => expect(label(".columns-trigger")).toBe("Personaliza as columnas"));
+  expect(label(".filters-trigger")).toBe("Narrow results 1");
+  expect(root.querySelector(".filters-close")!.textContent!.trim()).toBe("Pecha os filtros");
+});

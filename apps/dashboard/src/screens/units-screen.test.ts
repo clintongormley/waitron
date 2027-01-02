@@ -1,3 +1,5 @@
+import "@waitron/dashboard-kit/src/testing/page-language.js";
+import { tableDefaultWords } from "@waitron/ui/src/i18n/table-strings.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { LiveData, tableNoMatches } from "@waitron/dashboard-kit";
 import { page, userEvent } from "vitest/browser";
@@ -521,7 +523,7 @@ describe("units-screen", () => {
     await table.updateComplete;
     const root = table.shadowRoot!;
     expect(root.querySelector(".columns-trigger")!.getAttribute("aria-label")).toBe(
-      t("table.customise_columns"),
+      tableDefaultWords(currentLocale()).customiseColumns,
     );
     const boxes = [...root.querySelectorAll<HTMLInputElement>("input[data-column]")];
     expect(boxes.map((box) => [box.dataset.column, box.checked])).toEqual([

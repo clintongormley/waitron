@@ -1,3 +1,5 @@
+import "@waitron/dashboard-kit/src/testing/page-language.js";
+import { tableDefaultWords } from "@waitron/ui/src/i18n/table-strings.js";
 // Folder Rename checks the menu link and dismissal.
 // itemEditLink tests cover Ctrl-, Cmd- and middle-click.
 import { useLocale } from "../testing/locale-setup.js";
@@ -489,7 +491,7 @@ describe("product-list", () => {
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
     const root = await tableRoot(el);
     expect(root.querySelector(".columns-trigger")?.getAttribute("aria-label")).toBe(
-      t("table.customise_columns"),
+      tableDefaultWords(currentLocale()).customiseColumns,
     );
     expect(
       [...root.querySelectorAll<HTMLInputElement>("input[data-column]")].map((box) => [

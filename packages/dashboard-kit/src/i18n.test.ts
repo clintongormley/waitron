@@ -97,16 +97,6 @@ it("uses Galician module words and falls back per missing key", () => {
   expect(wordsLocale("preview.second", "gl-ES")).toBe("en");
 });
 
-it("provides shared table controls in Basque without a dashboard catalogue", () => {
-  expect(t("table.filters", "eu-ES")).toBe("Iragazkiak");
-  expect(t("table.customise_columns", "eu-ES")).toBe("Pertsonalizatu zutabeak");
-});
-
-it("provides shared table controls in Galician without a dashboard catalogue", () => {
-  expect(t("table.filters", "gl-ES")).toBe("Filtros");
-  expect(t("table.customise_columns", "gl-ES")).toBe("Personaliza as columnas");
-});
-
 it("defaults t to the active locale, which setLocale swaps", () => {
   expect(currentLocale()).toBe("es-ES");
   expect(t("x.hi")).toBe("Hola");

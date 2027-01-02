@@ -67,10 +67,7 @@ import { RESET_BOX, RECOVERY_RESET } from "../packages/shared/src/i18n/reset-box
 import { AGENCY_TEST_STRINGS } from "../packages/fiscal-verifactu/src/dashboard/agency-test.js";
 import { GO_LIVE_CAUSE_STRINGS } from "../packages/fiscal-verifactu/src/dashboard/go-live-cause.js";
 import { EXPORT_GUIDE_STRINGS } from "../packages/fiscal-verifactu/src/dashboard/export-guides.js";
-import {
-  SETTINGS_OUT_OF_DATE,
-  TABLE_CUSTOMISATION_STRINGS,
-} from "../packages/dashboard-kit/src/strings.js";
+import { SETTINGS_OUT_OF_DATE } from "../packages/dashboard-kit/src/strings.js";
 import {
   actionChoice,
   ADJUSTMENTS_CODE_MESSAGES,
@@ -1195,7 +1192,7 @@ const topics: {
   {
     name: "Galician Dashboard",
     english: dashboardEnglish,
-    base: { ...TABLE_CUSTOMISATION_STRINGS["gl-ES"], ...dashboardGalician },
+    base: dashboardGalician,
   },
   {
     name: "Galician Dashboard refusals",
@@ -2066,8 +2063,8 @@ const topics: {
   },
   {
     name: "Basque shared table and search controls",
-    english: { ...tableWords.en, ...searchWords.en, ...TABLE_CUSTOMISATION_STRINGS.en },
-    base: { ...tableWords.eu, ...searchWords.eu, ...TABLE_CUSTOMISATION_STRINGS["eu-ES"] },
+    english: { ...tableWords.en, ...searchWords.en },
+    base: { ...tableWords.eu, ...searchWords.eu },
   },
   {
     name: "Basque dashboard Adjustments",
@@ -2712,8 +2709,8 @@ const topics: {
   },
   {
     name: "Catalan dashboard table customisation",
-    english: TABLE_CUSTOMISATION_STRINGS.en,
-    base: TABLE_CUSTOMISATION_STRINGS["ca-ES"],
+    english: tableWords.en!,
+    base: tableWords.ca!,
   },
   {
     name: "Catalan and Valencian dashboard Servers",
@@ -4867,14 +4864,7 @@ it.each([...new Set([...SUPPORTED_LOCALE_CODES, "ca-ES", "ca-ES-valencia", "gl-E
         check(
           app + "." + key,
           source!,
-          staffCatalogueText(
-            locale,
-            (tag) =>
-              catalogue[tag]?.[key] ??
-              (app === "dashboard"
-                ? (TABLE_CUSTOMISATION_STRINGS as Record<string, Strings>)[tag]?.[key]
-                : undefined),
-          ),
+          staffCatalogueText(locale, (tag) => catalogue[tag]?.[key]),
         );
       }
     }

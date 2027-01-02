@@ -10,7 +10,6 @@ import {
   codeOf,
   currentLocale,
   isUnreachableReadError,
-  t as tableText,
   tableNoMatches,
 } from "@waitron/dashboard-kit";
 import { compareNamedLabels, type DeleteImpact } from "@waitron/shared";
@@ -495,20 +494,6 @@ export class StaffRolesScreen extends LitElement {
         ?hidden=${!staffRoles && failure && !visible}
         wrap-to-fit
         viewKey="waitron.staff-roles.table"
-        customiseColumnsLabel=${tableText("table.customise_columns")}
-        customiseLabel=${tableText("table.customise")}
-        restoreColumnsLabel=${tableText("table.restore_columns")}
-        doneLabel=${tableText("table.done")}
-        moveColumnLabel=${tableText("table.move_column")}
-        showColumnLabel=${tableText("table.show_column")}
-        hideColumnLabel=${tableText("table.hide_column")}
-        alwaysShownColumnLabel=${tableText("table.column_always_shown")}
-        lastShownColumnLabel=${tableText("table.column_last_shown")}
-        columnPositionLabel=${tableText("table.column_position")}
-        filtersLabel=${tableText("table.filters")}
-        filteredColumnLabel=${tableText("table.filtered_column")}
-        filtersClearAllLabel=${tableText("table.filters_clear_all")}
-        filtersCloseLabel=${tableText("table.filters_close")}
         filterSearchPlaceholder=${t("staffing.role.search")}
         filterNoResultsLabel=${t("staffing.role.no_results")}
         noMatchesMessage=${tableNoMatches()}

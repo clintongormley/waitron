@@ -336,16 +336,6 @@ export class HandoverIntervalsScreen extends LitElement {
           : html`<wt-data-table
               aria-label=${t("handover_intervals.title")}
               viewKey="waitron.handover-intervals.table"
-              customiseColumnsLabel=${t("table.customise_columns")}
-              customiseLabel=${t("table.customise")}
-              restoreColumnsLabel=${t("table.restore_columns")}
-              doneLabel=${t("table.done")}
-              moveColumnLabel=${t("table.move_column")}
-              showColumnLabel=${t("table.show_column")}
-              hideColumnLabel=${t("table.hide_column")}
-              alwaysShownColumnLabel=${t("table.column_always_shown")}
-              lastShownColumnLabel=${t("table.column_last_shown")}
-              columnPositionLabel=${t("table.column_position")}
               .rows=${this.rows}
               .columns=${this.#columns()}
               .rowKey=${(row: HandoverInterval) => row.operationId}
@@ -381,16 +371,6 @@ export class HandoverIntervalsScreen extends LitElement {
             ? nothing
             : html`<wt-data-table
                 aria-label=${t("returned_invoices.title")}
-                customiseColumnsLabel=${t("table.customise_columns")}
-                customiseLabel=${t("table.customise")}
-                restoreColumnsLabel=${t("table.restore_columns")}
-                doneLabel=${t("table.done")}
-                moveColumnLabel=${t("table.move_column")}
-                showColumnLabel=${t("table.show_column")}
-                hideColumnLabel=${t("table.hide_column")}
-                alwaysShownColumnLabel=${t("table.column_always_shown")}
-                lastShownColumnLabel=${t("table.column_last_shown")}
-                columnPositionLabel=${t("table.column_position")}
                 viewKey="waitron.returned-invoices.table"
                 searchable
                 searchLabel=${t("returned_invoices.search")}

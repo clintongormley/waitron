@@ -1,9 +1,9 @@
+import { tableDefaultWords } from "@waitron/ui/src/i18n/table-strings.js";
 import { formatDayLength } from "@waitron/shared";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { RuleFigures } from "@waitron/country";
 import {
-  t as tableText,
   codeMessage,
   invalidFieldsMessage,
   codeOf,
@@ -510,7 +510,7 @@ export class RuleProfileWindow extends LitElement {
           variant=${state.variant}
           ?disabled=${state.unchanged || (!figures && this.innerFeedback.attempted)}
           @click=${() => finish(false)}
-          >${tableText("table.done")}</wt-button
+          >${tableDefaultWords(currentLocale()).done}</wt-button
         >
       </wt-form-actions></wt-modal
     >`;

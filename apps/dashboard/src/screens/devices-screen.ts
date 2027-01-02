@@ -1779,20 +1779,6 @@ export class DevicesScreen extends LitElement {
       searchLabel=${t("devices.search")}
       data-test="devices-table"
       viewKey="waitron.devices.table"
-      customiseColumnsLabel=${t("table.customise_columns")}
-      customiseLabel=${t("table.customise")}
-      restoreColumnsLabel=${t("table.restore_columns")}
-      doneLabel=${t("table.done")}
-      moveColumnLabel=${t("table.move_column")}
-      showColumnLabel=${t("table.show_column")}
-      hideColumnLabel=${t("table.hide_column")}
-      alwaysShownColumnLabel=${t("table.column_always_shown")}
-      lastShownColumnLabel=${t("table.column_last_shown")}
-      columnPositionLabel=${t("table.column_position")}
-      filtersLabel=${t("table.filters")}
-      filteredColumnLabel=${t("table.filtered_column")}
-      filtersClearAllLabel=${t("table.filters_clear_all")}
-      filtersCloseLabel=${t("table.filters_close")}
       aria-label=${t("devices.title")}
       .loading=${
         (!this.devicesRead && !this.#queries.failing("listDevices")) ||

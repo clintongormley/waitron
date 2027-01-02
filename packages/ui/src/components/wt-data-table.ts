@@ -853,22 +853,22 @@ export class WtDataTable<Row = unknown> extends LitElement {
   @property() filterSearchPlaceholder = "";
   /** What a column filter's open list says when its search matches no option; empty means the filter list's own words for the page language. */
   @property() filterNoResultsLabel = "";
-  @property() filtersLabel = "Filters";
-  @property() filteredColumnLabel = "Filtered";
-  @property() filtersClearAllLabel = "Clear all";
-  @property() filtersCloseLabel = "Close filters";
-  @property() customiseColumnsLabel = "Customise columns";
-  @property() customiseLabel = "Customise";
-  @property() restoreColumnsLabel = "Restore defaults";
-  @property() doneLabel = "Done";
-  @property() moveColumnLabel = "Move";
-  @property() showColumnLabel = "Show";
-  @property() hideColumnLabel = "Hide";
-  @property() columnPositionLabel = "{position} of {total}";
+  @property() filtersLabel?: string;
+  @property() filteredColumnLabel?: string;
+  @property() filtersClearAllLabel?: string;
+  @property() filtersCloseLabel?: string;
+  @property() customiseColumnsLabel?: string;
+  @property() customiseLabel?: string;
+  @property() restoreColumnsLabel?: string;
+  @property() doneLabel?: string;
+  @property() moveColumnLabel?: string;
+  @property() showColumnLabel?: string;
+  @property() hideColumnLabel?: string;
+  @property() columnPositionLabel?: string;
   /** Stands in the Customise dialog where a column that cannot be hidden would have its eye. */
-  @property() alwaysShownColumnLabel = "Always shown";
+  @property() alwaysShownColumnLabel?: string;
   /** Under the one shown column the person could otherwise hide, saying why its eye is refused. */
-  @property() lastShownColumnLabel = "Keep at least one shown";
+  @property() lastShownColumnLabel?: string;
   /** The tab remembers sort and filter choices, and local storage remembers column visibility and
    * order under this key. Search text is never persisted. */
   @property() viewKey?: string;
@@ -1541,7 +1541,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
     const keys = movable.map((column) => column.key);
     this.columnOrder = mergeColumnOrder(this.columnOrder, keys);
     if (focusedHandle) void this.updateComplete.then(() => focusedHandle.focus());
-    this.columnMoveAnnouncement = `${moving!.label}, ${this.columnPositionLabel.replace("{position}", String(to + 2)).replace("{total}", String(this.columns.length))}`;
+    this.columnMoveAnnouncement = `${moving!.label}, ${(this.columnPositionLabel ?? this.#text().columnPosition).replace("{position}", String(to + 2)).replace("{total}", String(this.columns.length))}`;
     if (this.viewKey) {
       try {
         localStorage.setItem(`${this.viewKey}:column-order`, JSON.stringify(this.columnOrder));
@@ -2671,7 +2671,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
               ?data-filtered=${filtered}
               aria-label=${
                 filtered
-                  ? `${column.label}: ${this.filteredColumnLabel}`
+                  ? `${column.label}: ${this.filteredColumnLabel ?? this.#text().filteredColumn}`
                   : column.help
                     ? column.label
                     : nothing
@@ -2866,10 +2866,11 @@ export class WtDataTable<Row = unknown> extends LitElement {
   }
 
   #renderFiltersTrigger(activeCount: number) {
+    const label = this.filtersLabel ?? this.#text().filters;
     return html`<button
       type="button"
       class="filters-trigger icon-button"
-      aria-label=${activeCount ? `${this.filtersLabel} ${activeCount}` : this.filtersLabel}
+      aria-label=${activeCount ? `${label} ${activeCount}` : label}
       aria-expanded=${this.filtersOpen}
       aria-controls="filters-panel"
       popovertarget="filters-panel"
@@ -2880,7 +2881,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
       @blur=${trackIconTooltip}
     >
       <wt-icon name="table-filter"></wt-icon>
-      <span class="icon-tooltip" aria-hidden="true">${this.filtersLabel}</span>
+      <span class="icon-tooltip" aria-hidden="true">${label}</span>
       ${
         activeCount
           ? html`<wt-count-badge
@@ -2940,17 +2941,17 @@ export class WtDataTable<Row = unknown> extends LitElement {
       ?hidden=${side && !this.filtersOpen}
       ?data-side=${side}
       role="group"
-      aria-label=${this.filtersLabel}
+      aria-label=${this.filtersLabel ?? this.#text().filters}
       @beforetoggle=${placed}
       @keydown=${this.#filtersKeydown}
     >
-      <h2>${this.filtersLabel}</h2>
+      <h2>${this.filtersLabel ?? this.#text().filters}</h2>
       <div class="filters-panel-header">
         <button type="button" class="filters-clear-all" @click=${this.#clearAllFilters}>
-          ${this.filtersClearAllLabel}
+          ${this.filtersClearAllLabel ?? this.#text().filtersClearAll}
         </button>
         <button type="button" class="filters-close" @click=${this.#closeFilters}>
-          ${this.filtersCloseLabel}
+          ${this.filtersCloseLabel ?? this.#text().filtersClose}
         </button>
       </div>
       <div class="table-filters">
@@ -3084,7 +3085,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
         type="button"
         class="columns-trigger icon-button"
         aria-expanded=${this.chooserOpen}
-        aria-label=${this.customiseColumnsLabel}
+        aria-label=${this.customiseColumnsLabel ?? this.#text().customiseColumns}
         @pointerenter=${trackIconTooltip}
         @pointerleave=${trackIconTooltip}
         @focus=${trackIconTooltip}
@@ -3093,11 +3094,13 @@ export class WtDataTable<Row = unknown> extends LitElement {
         @keydown=${this.#chooserKeydown}
       >
         <wt-icon name="table-customise"></wt-icon>
-        <span class="icon-tooltip" aria-hidden="true">${this.customiseColumnsLabel}</span>
+        <span class="icon-tooltip" aria-hidden="true"
+          >${this.customiseColumnsLabel ?? this.#text().customiseColumns}</span
+        >
       </button>
       <wt-dialog
         class="columns-panel"
-        heading=${this.customiseLabel}
+        heading=${this.customiseLabel ?? this.#text().customise}
         .open=${this.chooserOpen}
         @wt-close=${this.#closeChooser}
         @keydown=${this.#chooserKeydown}
@@ -3126,7 +3129,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
                     : html`<button
                         type="button"
                         data-reorder=${column.key}
-                        aria-label=${`${this.moveColumnLabel} ${column.label}`}
+                        aria-label=${`${this.moveColumnLabel ?? this.#text().moveColumn} ${column.label}`}
                         @keydown=${(event: KeyboardEvent) => {
                           const delta =
                             event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
@@ -3145,20 +3148,22 @@ export class WtDataTable<Row = unknown> extends LitElement {
                   ${
                     lastShown
                       ? html`<span class="column-note" id=${note}
-                          >${this.lastShownColumnLabel}</span
+                          >${this.lastShownColumnLabel ?? this.#text().lastShownColumn}</span
                         >`
                       : nothing
                   }
                 </span>
                 ${
                   alwaysShown
-                    ? html`<span class="column-state">${this.alwaysShownColumnLabel}</span>`
+                    ? html`<span class="column-state"
+                        >${this.alwaysShownColumnLabel ?? this.#text().alwaysShownColumn}</span
+                      >`
                     : html`<label class="eye-toggle">
                         <input
                           type="checkbox"
                           name=${`${column.key}-column`}
                           data-column=${column.key}
-                          aria-label=${`${isShown ? this.hideColumnLabel : this.showColumnLabel} ${column.label}`}
+                          aria-label=${`${isShown ? (this.hideColumnLabel ?? this.#text().hideColumn) : (this.showColumnLabel ?? this.#text().showColumn)} ${column.label}`}
                           aria-describedby=${lastShown ? note : nothing}
                           .checked=${isShown}
                           ?disabled=${lastShown}
@@ -3184,9 +3189,11 @@ export class WtDataTable<Row = unknown> extends LitElement {
           data-restore-columns
           @click=${this.#restoreColumnDefaults}
         >
-          ${this.restoreColumnsLabel}
+          ${this.restoreColumnsLabel ?? this.#text().restoreColumns}
         </wt-button>
-        <wt-button slot="footer" @click=${this.#closeChooser}> ${this.doneLabel} </wt-button>
+        <wt-button slot="footer" @click=${this.#closeChooser}>
+          ${this.doneLabel ?? this.#text().done}
+        </wt-button>
       </wt-dialog>`;
   }
 

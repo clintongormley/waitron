@@ -22,7 +22,7 @@ it("puts the date chip first on dashboard tables that use the shared Filters pan
 
   const misplaced = dashboardFiles.filter((file) => {
     const source = readFileSync(join(root, file), "utf8");
-    if (!source.includes("<wt-data-table") || !/filtersLabel=|slot="filters-start"/.test(source)) {
+    if (!source.includes("<wt-data-table")) {
       return false;
     }
     return [...source.matchAll(/<wt-date-range-filter\b[\s\S]*?(?=<\/wt-date-range-filter)/g)].some(

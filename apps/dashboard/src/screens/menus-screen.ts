@@ -2153,16 +2153,6 @@ export class MenusScreen extends LitElement {
           .readError=${readError}
           top-aligned
           viewKey="waitron.menus.list.table"
-          customiseColumnsLabel=${t("table.customise_columns")}
-          customiseLabel=${t("table.customise")}
-          restoreColumnsLabel=${t("table.restore_columns")}
-          doneLabel=${t("table.done")}
-          moveColumnLabel=${t("table.move_column")}
-          showColumnLabel=${t("table.show_column")}
-          hideColumnLabel=${t("table.hide_column")}
-          alwaysShownColumnLabel=${t("table.column_always_shown")}
-          lastShownColumnLabel=${t("table.column_last_shown")}
-          columnPositionLabel=${t("table.column_position")}
           sortKey="name"
           sortDirection="ascending"
           .rows=${this.#rows}
@@ -2176,10 +2166,6 @@ export class MenusScreen extends LitElement {
           .rowClick=${(menu: MenuRow) => this.#open(menu.id)}
           .rowClickLabel=${(menu: MenuRow) => `${t("menus.open")}: ${menu.name}`}
           .emptyMessage=${t("menus.empty")}
-          filtersLabel=${t("table.filters")}
-          filteredColumnLabel=${t("table.filtered_column")}
-          filtersClearAllLabel=${t("table.filters_clear_all")}
-          filtersCloseLabel=${t("table.filters_close")}
           @wt-filter-change=${() => void this.#syncStatusFilter()}
           >${loaded && this.#rows.length === 0 && !this.statusFiltered ? this.#renderAddMenu("empty-action") : nothing}${this.#memberRefusals.render(this.memberError, t("action.close"), "row-refusal")}${this.#menuLinkRefusals.render(notice ?? (this.memberError ? null : (this.patchNotice?.() ?? null)), t("action.close"), "row-refusal", true, notice ? "error" : "warning")}</wt-data-table
         >

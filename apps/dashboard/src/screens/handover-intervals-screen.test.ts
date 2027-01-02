@@ -1,5 +1,6 @@
+import "@waitron/dashboard-kit/src/testing/page-language.js";
+import { tableDefaultWords } from "@waitron/ui/src/i18n/table-strings.js";
 import { tableSearchInput } from "@waitron/ui/src/test-helpers.js";
-import { TABLE_CUSTOMISATION_STRINGS } from "@waitron/dashboard-kit/src/strings.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { formatVenueZone, LiveData } from "@waitron/dashboard-kit";
 import type {
@@ -404,14 +405,12 @@ it.each([
     );
     const root = el.shadowRoot!.querySelectorAll("wt-data-table")[index]!.shadowRoot!;
     const chooser = root.querySelector<HTMLElement>(".columns-trigger");
-    expect(chooser?.getAttribute("aria-label")).toBe(
-      TABLE_CUSTOMISATION_STRINGS.es["table.customise_columns"],
-    );
+    expect(chooser?.getAttribute("aria-label")).toBe(tableDefaultWords("es-ES").customiseColumns);
     await userEvent.click(chooser!);
     expect(root.querySelector(`input[data-column="${hidden}"]`)).toHaveProperty("checked", false);
     expect(root.querySelector("wt-dialog")).toHaveProperty(
       "heading",
-      TABLE_CUSTOMISATION_STRINGS.es["table.customise"],
+      tableDefaultWords("es-ES").customise,
     );
   } finally {
     localStorage.removeItem(`${key}:columns`);

@@ -913,16 +913,6 @@ export class SalesScreen extends LitElement {
         data-test="tender-table"
         aria-label=${t("sales.tender_title")}
         viewKey="waitron.sales.tender"
-        customiseColumnsLabel=${t("table.customise_columns")}
-        customiseLabel=${t("table.customise")}
-        restoreColumnsLabel=${t("table.restore_columns")}
-        doneLabel=${t("table.done")}
-        moveColumnLabel=${t("table.move_column")}
-        showColumnLabel=${t("table.show_column")}
-        hideColumnLabel=${t("table.hide_column")}
-        alwaysShownColumnLabel=${t("table.column_always_shown")}
-        lastShownColumnLabel=${t("table.column_last_shown")}
-        columnPositionLabel=${t("table.column_position")}
         .rows=${rows}
         .columns=${columns}
         .rowKey=${(row: TenderRow) => row.key}

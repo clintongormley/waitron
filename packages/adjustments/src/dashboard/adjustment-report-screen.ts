@@ -903,16 +903,6 @@ export class AdjustmentReportScreen extends LitElement {
         viewKey=${`waitron.adjustments.report.${test}`}
         report
         wrap-to-fit
-        customiseColumnsLabel=${t("adjustments.customise_columns")}
-        customiseLabel=${t("adjustments.customise")}
-        restoreColumnsLabel=${t("adjustments.restore_columns")}
-        doneLabel=${t("adjustments.done")}
-        moveColumnLabel=${t("adjustments.move_column")}
-        showColumnLabel=${t("adjustments.show_column")}
-        hideColumnLabel=${t("adjustments.hide_column")}
-        alwaysShownColumnLabel=${t("adjustments.column_always_shown")}
-        lastShownColumnLabel=${t("adjustments.column_last_shown")}
-        columnPositionLabel=${t("adjustments.column_position")}
         .rows=${lines}
         .columns=${columns}
         .rowKey=${(row: Row) => row.key}
@@ -970,16 +960,6 @@ export class AdjustmentReportScreen extends LitElement {
         data-test="people"
         aria-label=${t("adjustment_report.people")}
         viewKey="waitron.adjustments.report.people"
-        customiseColumnsLabel=${t("adjustments.customise_columns")}
-        customiseLabel=${t("adjustments.customise")}
-        restoreColumnsLabel=${t("adjustments.restore_columns")}
-        doneLabel=${t("adjustments.done")}
-        moveColumnLabel=${t("adjustments.move_column")}
-        showColumnLabel=${t("adjustments.show_column")}
-        hideColumnLabel=${t("adjustments.hide_column")}
-        alwaysShownColumnLabel=${t("adjustments.column_always_shown")}
-        lastShownColumnLabel=${t("adjustments.column_last_shown")}
-        columnPositionLabel=${t("adjustments.column_position")}
         .rows=${personRows(report)}
         .columns=${this.#personColumns()}
         .rowKey=${(row: PersonRow) => row.key}
@@ -1115,16 +1095,6 @@ export class AdjustmentReportScreen extends LitElement {
               data-test="entries"
               aria-label=${heading}
               viewKey="waitron.adjustments.report.entries"
-              customiseColumnsLabel=${t("adjustments.customise_columns")}
-              customiseLabel=${t("adjustments.customise")}
-              restoreColumnsLabel=${t("adjustments.restore_columns")}
-              doneLabel=${t("adjustments.done")}
-              moveColumnLabel=${t("adjustments.move_column")}
-              showColumnLabel=${t("adjustments.show_column")}
-              hideColumnLabel=${t("adjustments.hide_column")}
-              alwaysShownColumnLabel=${t("adjustments.column_always_shown")}
-              lastShownColumnLabel=${t("adjustments.column_last_shown")}
-              columnPositionLabel=${t("adjustments.column_position")}
               .rows=${this.entries ?? []}
               .columns=${this.#entryColumns()}
               .rowKey=${(entry: AdjustmentEntry) => entry.id}

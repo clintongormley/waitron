@@ -4,7 +4,6 @@ import {
   staffCatalogueText,
   type RegionalStaffText,
 } from "@waitron/shared";
-import { TABLE_CUSTOMISATION_STRINGS } from "./strings.js";
 
 // The dashboard's shared i18n resolver: module-level locale state, a pub/sub for live switches, and a
 // mutable catalogue registry a module fills at load — so a module UI can contribute its own strings
@@ -13,13 +12,7 @@ import { TABLE_CUSTOMISATION_STRINGS } from "./strings.js";
 type Strings = Record<string, string>;
 type Catalogue = Record<"en" | "es", Strings> & Partial<Record<keyof RegionalStaffText, Strings>>;
 
-const catalogues: Record<string, Strings> = {
-  en: { ...TABLE_CUSTOMISATION_STRINGS.en },
-  es: { ...TABLE_CUSTOMISATION_STRINGS.es },
-  "ca-ES": { ...TABLE_CUSTOMISATION_STRINGS["ca-ES"] },
-  "eu-ES": { ...TABLE_CUSTOMISATION_STRINGS["eu-ES"] },
-  "gl-ES": { ...TABLE_CUSTOMISATION_STRINGS["gl-ES"] },
-};
+const catalogues: Record<string, Strings> = { en: {}, es: {} };
 
 let locale: string = FALLBACK_LOCALE;
 

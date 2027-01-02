@@ -1,3 +1,5 @@
+import "@waitron/dashboard-kit/src/testing/page-language.js";
+import { tableDefaultWords } from "@waitron/ui/src/i18n/table-strings.js";
 import { useLocale } from "../testing/locale-setup.js";
 import { decodeQrImage } from "../testing/decode-qr.js";
 import { LiveData } from "@waitron/dashboard-kit";
@@ -522,7 +524,9 @@ describe("devices-screen", () => {
         search!.value = "";
         search!.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
         await table.updateComplete;
-        await page.getByRole("button", { name: t("table.filters"), exact: true }).click();
+        await page
+          .getByRole("button", { name: tableDefaultWords(currentLocale()).filters, exact: true })
+          .click();
         const profile = dq(table.shadowRoot!, 'wt-combobox[name="profile-filter"]');
         expect(profile).not.toBeNull();
         await chooseOption(profile!, "dp1");
@@ -933,10 +937,14 @@ describe("the device table", () => {
     await userEvent.fill(tableSearchInput(table().shadowRoot!), "");
     await expect.poll(() => table().shownKeys()).toHaveLength(2);
     await expect
-      .element(page.getByRole("button", { name: t("table.filters"), exact: true }))
+      .element(
+        page.getByRole("button", { name: tableDefaultWords(currentLocale()).filters, exact: true }),
+      )
       .toBeVisible();
     await expect
-      .element(page.getByRole("button", { name: t("table.customise_columns") }))
+      .element(
+        page.getByRole("button", { name: tableDefaultWords(currentLocale()).customiseColumns }),
+      )
       .toBeVisible();
     expect(tableSearchInput(table().shadowRoot!)).toBeVisible();
   });
@@ -954,10 +962,14 @@ describe("the device table", () => {
       api: stubApi(),
     });
     await expect
-      .element(page.getByRole("button", { name: t("table.filters"), exact: true }))
+      .element(
+        page.getByRole("button", { name: tableDefaultWords(currentLocale()).filters, exact: true }),
+      )
       .toBeVisible();
     expect(tableSearchInput(devicesTable(el).shadowRoot!)).toBeVisible();
-    const chooser = page.getByRole("button", { name: t("table.customise_columns") });
+    const chooser = page.getByRole("button", {
+      name: tableDefaultWords(currentLocale()).customiseColumns,
+    });
     await expect.element(chooser).not.toBeInTheDocument();
     await expect.element(page.getByText("Grill display")).toBeVisible();
     await page.viewport(1280, 900);
@@ -968,6 +980,7 @@ describe("the device table", () => {
   });
 
   it("is a remembered table of name, profile, what it shows, battery and last seen, with its menu pinned last", async () => {
+    await wideDeviceTable();
     const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", {
       api: stubApi({ listDevices: vi.fn().mockResolvedValue([...devices, till]) }),
     });
@@ -975,7 +988,9 @@ describe("the device table", () => {
     const table = devicesTable(el);
     expect(table.getAttribute("viewKey")).toBe("waitron.devices.table");
     expect(table.getAttribute("aria-label")).toBe(t("devices.title"));
-    expect(table.getAttribute("customiseColumnsLabel")).toBe(t("table.customise_columns"));
+    expect(table.shadowRoot!.querySelector(".columns-trigger")!.getAttribute("aria-label")).toBe(
+      tableDefaultWords(currentLocale()).customiseColumns,
+    );
     expect(table.columns.map((c) => [c.key, c.label])).toEqual([
       ["name", t("devices.name")],
       ["profile", t("devices.device_profile")],
