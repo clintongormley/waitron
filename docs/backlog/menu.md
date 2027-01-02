@@ -154,16 +154,6 @@ The remaining storage, input-validation and shared-form limits.
   [integration contract](../developers/modifiers.md).
   [Detail](menu.md#extras-and-options--deliberate-limits-and-what-is-left-open)
 
-## A1517. Allergen points to revisit before go-live
-
-The customer menu's allergen work is in its
-[design](../superpowers/specs/2026-11-24-customer-menu-design.md).
-
-The [11 November proposal](../superpowers/specs/2026-11-11-a1517-allergen-proposal.md) records the
-original checks and their limits. The owner accepted its recommendations at 22:01; the
-[recorded decisions](../superpowers/specs/2026-11-11-a1517-allergen-proposal.md#owner-decisions-2026-11-11)
-retain the earlier scope and the six follow-ups.
-
 ## Decisions and deliberate limits
 
 - **Split table shows the selected rows and moves guest counts without a price preview.** On 11 December
