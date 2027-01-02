@@ -147,6 +147,29 @@ describe("device-profile store against a real migrated database", () => {
     }
   });
 
+  it("returns the stored empty printer lists when creating a kitchen profile", async () => {
+    await seedTaxpayer(suite.db);
+    const session = await seedSession("manager");
+    const office = await insertA4Printer(suite.db);
+    const created = await inTx((tx) =>
+      createDeviceProfile(tx, {
+        managementSessionId: session,
+        name: "Kitchen",
+        formFactor: "kds",
+        capabilities: ["prepare-orders"],
+        printerLists: {
+          ...NO_DRAWERS_OR_DEFAULTS,
+          receiptPrinterIds: [],
+          paymentSlipPrinterIds: [],
+          invoicePrinterIds: [office],
+          invoicePrinterDefaultId: office,
+        },
+      }),
+    );
+    expect(created).toMatchObject({ invoicePrinterIds: [], invoicePrinterDefaultId: null });
+    expect(await inTx((tx) => getDeviceProfileWithPrinters(tx, created.id))).toEqual(created);
+  });
+
   it("changing an unused profile to kitchen clears omitted printer settings", async () => {
     await seedTaxpayer(suite.db);
     const session = await seedSession("manager");

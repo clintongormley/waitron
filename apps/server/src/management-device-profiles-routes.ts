@@ -1,4 +1,4 @@
-import { type Transaction, printers, withTransaction } from "@waitron/db";
+import { type Transaction, withTransaction } from "@waitron/db";
 import {
   type ProfileAdmission,
   readProfileAdmissions,
@@ -18,8 +18,6 @@ import {
   updateDeviceProfile,
   deleteDeviceProfile,
 } from "@waitron/layouts";
-// Error declaration for the `printer.not_found` code in `requireListedPrinters`.
-import "@waitron/printing";
 import {
   requireBodyUuid,
   requireNullableBodyUuid,
@@ -29,7 +27,6 @@ import {
   readJsonBody,
 } from "@waitron/server-kit";
 import { isUuid, AppError, int4InRange } from "@waitron/shared";
-import { and, inArray, isNull } from "drizzle-orm";
 import type { Hono, Context } from "hono";
 import { parseProfileKitchenScreens } from "./device.js";
 import type { ManagementApiDeps } from "./management-api-deps.js";
@@ -170,46 +167,6 @@ async function withProfileAccess(
     };
   });
 }
-/**
- * Refuses a listed or default printer that does not exist or is deleted, after the manager gate so
- * a session without `venue.configure` learns nothing about printer ids. Only the invoice list and
- * default may name a page printer. The store's own writes authorize again.
- */
-async function requireListedPrinters(
-  tx: Transaction,
-  sessionId: string,
-  lists: Partial<ProfilePrinterLists>,
-): Promise<void> {
-  const defaultInvoicePrinter = lists.invoicePrinterDefaultId;
-  const invoiceIds = [
-    ...new Set([
-      ...(lists.invoicePrinterIds ?? []),
-      ...(defaultInvoicePrinter == null ? [] : [defaultInvoicePrinter]),
-    ]),
-  ];
-  const ids = [
-    ...new Set([
-      ...(lists.receiptPrinterIds ?? []),
-      ...(lists.paymentSlipPrinterIds ?? []),
-      ...(lists.cashDrawerPrinterIds ?? []),
-      ...PRINTER_DEFAULT_FIELDS.filter((field) => field !== "invoicePrinterDefaultId").flatMap(
-        (field) => lists[field] ?? [],
-      ),
-    ]),
-  ];
-  if (ids.length === 0 && invoiceIds.length === 0) return;
-  await authorizeManager(tx, { managementSessionId: sessionId, permission: "venue.configure" });
-  const all = [...new Set([...ids, ...invoiceIds])];
-  // The invoice list may include both kinds.
-  const found = await tx
-    .select({ id: printers.id, kind: printers.kind })
-    .from(printers)
-    .where(and(inArray(printers.id, all), isNull(printers.deletedAt)));
-  const kinds = new Map(found.map((row) => [row.id, row.kind]));
-  const missing =
-    ids.find((id) => kinds.get(id) !== "receipt") ?? invoiceIds.find((id) => !kinds.has(id));
-  if (missing !== undefined) throw new AppError("printer.not_found", { id: missing });
-}
 
 export function mountManagementDeviceProfileRoutes(
   app: Hono,
@@ -288,7 +245,6 @@ export function mountManagementDeviceProfileRoutes(
           if (source.formFactor !== formFactor)
             throw new AppError("management.request_invalid", { field: "formFactor" });
         }
-        await requireListedPrinters(tx, sessionId, lists);
         const created = await createDeviceProfile(tx, {
           managementSessionId: sessionId,
           name,
@@ -342,7 +298,6 @@ export function mountManagementDeviceProfileRoutes(
         if (before === undefined) throw new AppError("device_profile.not_found", {});
         if (before.formFactor !== formFactor)
           throw new AppError("management.request_invalid", { field: "formFactor" });
-        await requireListedPrinters(tx, sessionId, lists);
         const printerLists =
           Object.keys(lists).length === 0
             ? undefined

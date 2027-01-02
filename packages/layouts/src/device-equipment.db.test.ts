@@ -158,7 +158,7 @@ describe("which printer each of a device's roles resolves to", () => {
     away = await seedPrinter("Other venue");
   });
 
-  it("taking one portable printer from a saved kitchen device releases its other printer too", async () => {
+  it("saving kitchen lists releases both portable printers before another till takes one", async () => {
     const second = await seedPrinter("Second carried printer", { portable: true });
     await suite.db
       .update(devices)
@@ -174,6 +174,17 @@ describe("which printer each of a device's roles resolves to", () => {
       .where(eq(devices.id, a));
     await holdPrinterForTest(suite.db, p1, a);
     await holdPrinterForTest(suite.db, second, a);
+    await inTx((tx) =>
+      setProfilePrinterLists(
+        tx,
+        profile,
+        lists({
+          receiptPrinterIds: [p1],
+          paymentSlipPrinterIds: [second],
+        }),
+      ),
+    );
+    expect(await holders()).toEqual([]);
     const [ordering] = await seedDeviceProfiles(suite.db, {
       name: "Replacement till",
       formFactor: "pos",
@@ -185,7 +196,7 @@ describe("which printer each of a device's roles resolves to", () => {
     );
     expect(await choose(next.deviceId, "receipt", { id: p1 }, "scan", true)).toEqual({
       ok: true,
-      previousHolderDeviceId: a,
+      previousHolderDeviceId: null,
     });
     expect(await holders()).toEqual([[p1, next.deviceId]]);
     expect(await columns(a)).toEqual({ receipt: null, slip: null, drawer: null });
@@ -200,12 +211,6 @@ describe("which printer each of a device's roles resolves to", () => {
       .update(deviceProfiles)
       .set({ formFactor: "kds" })
       .where(eq(deviceProfiles.id, profile));
-    await setPrinterListsForTest(suite.db, profile, {
-      receipt: { ids: [p1], defaultId: p1 },
-      payment_slip: { ids: [f1], defaultId: f1 },
-      cash_drawer: { ids: [drawer], defaultId: drawer },
-      invoice: { ids: [f2], defaultId: f2 },
-    });
     await suite.db
       .update(devices)
       .set({
@@ -215,6 +220,22 @@ describe("which printer each of a device's roles resolves to", () => {
         invoicePrinterId: f2,
       })
       .where(eq(devices.id, a));
+    await inTx((tx) =>
+      setProfilePrinterLists(
+        tx,
+        profile,
+        lists({
+          receiptPrinterIds: [p1],
+          receiptPrinterDefaultId: p1,
+          paymentSlipPrinterIds: [f1],
+          paymentSlipPrinterDefaultId: f1,
+          cashDrawerPrinterIds: [drawer],
+          cashDrawerPrinterDefaultId: drawer,
+          invoicePrinterIds: [f2],
+          invoicePrinterDefaultId: f2,
+        }),
+      ),
+    );
     const emptyRoles = (["receipt", "payment_slip", "cash_drawer", "invoice"] as const).map(
       (role) => ({
         role,
@@ -239,6 +260,7 @@ describe("which printer each of a device's roles resolves to", () => {
     for (const role of ["receipt", "payment_slip", "cash_drawer", "invoice"] as const) {
       expect(await resolve(a, role)).toBeNull();
       expect((await inTx((tx) => resolveDevicePrinterIds(tx, [a], role))).get(a)).toBeNull();
+      expect(await choose(a, role, "default")).toEqual({ ok: false, refusal: "not_permitted" });
       expect(await choose(a, role, { id: p1 })).toEqual({ ok: false, refusal: "not_permitted" });
     }
     await holdPrinterForTest(suite.db, p1, a);

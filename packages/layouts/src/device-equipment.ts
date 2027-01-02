@@ -9,7 +9,7 @@ import {
   printers,
 } from "@waitron/db";
 import type { StoredPrinterLists, Transaction } from "@waitron/db";
-import { and, eq, inArray, isNull, ne, notInArray } from "drizzle-orm";
+import { and, eq, inArray, isNull, notInArray } from "drizzle-orm";
 import { refuseDeletedPrinters } from "@waitron/printing";
 import { AppError, equipmentRole, equipmentChanges, checkEquipmentPick } from "@waitron/shared";
 import type { EquipmentRoleState, EquipmentVia } from "@waitron/shared";
@@ -73,7 +73,6 @@ type DeviceState = {
   device: {
     id: string;
     profileId: string;
-    formFactor: string;
     receiptPrinterId: string | null;
     paymentSlipPrinterId: string | null;
     cashDrawerPrinterId: string | null;
@@ -145,11 +144,13 @@ async function readStatesWith(
     .innerJoin(deviceProfiles, eq(deviceProfiles.id, devices.deviceProfileId))
     .where(inArray(devices.id, [...deviceIds]));
   if (deviceRows.length === 0) return { states: new Map(), printers: new Map(), listed: [] };
-  const byProfile = new Map(
-    deviceRows
-      .filter((device) => device.formFactor !== "kds")
-      .map((device) => [device.profileId, device.printerLists]),
-  );
+  // Device choices can name a printer even when the kitchen profile has no list.
+  for (const device of deviceRows) {
+    if (device.formFactor === "kds") {
+      for (const role of ROLES) device[COLUMN[role]] = null;
+    }
+  }
+  const byProfile = new Map(deviceRows.map((device) => [device.profileId, device.printerLists]));
   const offers = [...byProfile].flatMap(([profileId, lists]) =>
     ROLES.flatMap((role) => {
       const list = lists[role];
@@ -160,7 +161,6 @@ async function readStatesWith(
   );
   const usedIds = new Set(
     deviceRows
-      .filter((device) => device.formFactor !== "kds")
       .flatMap((device) => ROLES.map((role) => chosenPrinterOf(device, role)))
       .filter((id): id is string => id !== null),
   );
@@ -223,15 +223,6 @@ async function readState(tx: Transaction, deviceId: string): Promise<DeviceState
 }
 
 function roleState(state: DeviceState, role: ProfilePrinterRole): PrinterRoleState {
-  if (state.device.formFactor === "kds")
-    return {
-      role,
-      chosenId: null,
-      chosenHolderDeviceId: null,
-      defaultId: null,
-      defaultHolderDeviceId: null,
-      resolvedId: null,
-    };
   const held = isHeld(role);
   return {
     role,
@@ -430,11 +421,6 @@ export async function settleDevicePrinters(
 ): Promise<void> {
   const state = await readState(tx, deviceId);
   if (state === undefined) return;
-  if (state.device.formFactor === "kds") {
-    await clearUnlisted(tx, state.device, {});
-    await releaseDevicePrinters(tx, deviceId);
-    return;
-  }
   const used: string[] = [];
   for (const role of HELD_ROLES) {
     const { clear, keep, take } = equipmentChanges(
@@ -526,7 +512,7 @@ async function listedAt(tx: Transaction, profileId: string): Promise<StoredPrint
   const [profile] = await tx
     .select({ lists: deviceProfiles.printerLists })
     .from(deviceProfiles)
-    .where(and(eq(deviceProfiles.id, profileId), ne(deviceProfiles.formFactor, "kds")));
+    .where(eq(deviceProfiles.id, profileId));
   return profile?.lists ?? {};
 }
 
