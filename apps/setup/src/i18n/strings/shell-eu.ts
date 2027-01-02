@@ -84,7 +84,7 @@ export const shellEu: Record<keyof typeof shellEn, string> = {
   "shell.provision.usb_demo_refused":
     "Erakustaldia ez dago erabilgarri Waitronen USB memoriatik instalatutako zerbitzari batean. Kargatu berriro orria eta hautatu beste aukera bat.",
   "shell.provision.throwaway_refused":
-    "Zerbitzari hau benetako salmentetarako prestatuta dago. «Erakustaldia» eta «Prestatu zure jatetxea» ez daude erabilgarri. Kargatu berriro orria eta hautatu beste aukera bat.",
+    "Zerbitzari hau benetako salmentetarako prestatuta dago. «Erakustaldia» eta «Prestatu zure lokala» ez daude erabilgarri. Kargatu berriro orria eta hautatu beste aukera bat.",
   "shell.disk_master_key.unavailable":
     "Zerbitzari honek ezin izan du diskoa gako nagusirako prestatu, disko-zerbitzua ez zegoelako erabilgarri. Saiatu berriro minutu bat barru.",
   "shell.disk_master_key.retry":

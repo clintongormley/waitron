@@ -27,7 +27,7 @@ it("names the time in the page's date format, without the ISO time", () => {
   const liveSince = new Date(2026, 11, 12, 20, 14).toISOString();
   const { text: sentence, time } = drawn(liveSince);
   expect(sentence).toBe(
-    `A box of this restaurant was still running on ${localTime(liveSince, "absolute")}.`,
+    `A box of this venue was still running on ${localTime(liveSince, "absolute")}.`,
   );
   expect(sentence).not.toMatch(/T\d/);
   expect(sentence).toContain("12 Dec 2026 20:14");
@@ -37,15 +37,15 @@ it("names the time in the page's date format, without the ISO time", () => {
 
 it("keeps a time it cannot read as the box sent it", () => {
   const { text: sentence, time } = drawn("not a time");
-  expect(sentence).toBe("A box of this restaurant was still running on not a time.");
+  expect(sentence).toBe("A box of this venue was still running on not a time.");
   expect(time).toBeNull();
 });
 
-it("names a box of the restaurant in Spanish", () => {
+it("names a box of the venue in Spanish", () => {
   setLocale("es-ES");
   const liveSince = "2026-09-29T10:15:00.000Z";
   expect(drawn(liveSince).text).toBe(
-    `Un servidor de este restaurante seguía en marcha el ${localTime(liveSince, "absolute")}.`,
+    `Un servidor de este local seguía en marcha el ${localTime(liveSince, "absolute")}.`,
   );
 });
 
@@ -59,12 +59,12 @@ it("writes the time the old server wrote in the wizard's language", () => {
 it.each([
   ["ca-ES", "aquest"],
   ["ca-ES-valencia", "este"],
-])("introduces the date with a complete sentence in %s", (locale, restaurant) => {
+])("introduces the date with a complete sentence in %s", (locale, demonstrative) => {
   const iso = "2026-12-01T10:00:00.000Z";
   setLocale(locale);
   const { text: sentence, time } = drawn(iso);
   expect(sentence).toBe(
-    `Un servidor d’${restaurant} restaurant encara funcionava el ${localTime(iso, "absolute")}.`,
+    `Un servidor d’${demonstrative} local encara funcionava el ${localTime(iso, "absolute")}.`,
   );
   expect(time!.dateTime).toBe(iso);
   expect(time!.textContent).toBe(localTime(iso, "absolute"));

@@ -54,19 +54,19 @@ Si este servidor va fer vendes entre el moment en què l’altre va prendre el r
 la còpia de l’altre servidor no les inclou. Després de la restauració només queden a la còpia de la base de dades
 antiga que Waitron aparta. Conserva-la si hi pot haver vendes d’aquell període. Si l’esborres, les perdràs.
 
-## Si s’interromp la configuració o Waitron no pot obrir les dades del teu restaurant {#interrupted-setup}
+## Si s’interromp la configuració o Waitron no pot obrir les dades del teu local {#interrupted-setup}
 
-Si la pàgina oferix **Restaura la configuració**, conserves la carta, les factures i totes les vendes, fins i tot les posteriors a l’última còpia de seguretat. Introduïx la clau mestra del paquet de recuperació amb què es va protegir la configuració. Comprova que cap altre servidor registra vendes d’este restaurant, marca la casella i tria **Restaura la configuració**.
+Si la pàgina oferix **Restaura la configuració**, conserves la carta, les factures i totes les vendes, fins i tot les posteriors a l’última còpia de seguretat. Introduïx la clau mestra del paquet de recuperació amb què es va protegir la configuració. Comprova que cap altre servidor registra vendes d’este local, marca la casella i tria **Restaura la configuració**.
 
 Si Waitron no s’ha iniciat i veus **Obri la configuració**, tria esta opció per a vore les dos opcions de recuperació. Si t’ho demana, introduïx el correu i la contrasenya d’un administrador o la clau mestra. **Enrere** torna a la pàgina anterior sense moure cap fitxer.
 
 Si la pàgina oferix **Recupera una còpia de seguretat** i **Torna a configurar**, tria **Recupera una còpia de seguretat** i tingues a mà la clau mestra de la còpia. Pots perdre les vendes posteriors a la còpia. Si no tens cap còpia, tria **Torna a configurar** per introduir les dades des de zero.
 
-Totes dues opcions aparten els fitxers anteriors al servidor. Si el servidor està configurat per a practicar però conté vendes reals, o a l’inrevés, introduïx el correu i la contrasenya d’un administrador o la clau mestra. Si la pàgina indica que s’ha interromput la configuració inicial o que Waitron no pot obrir les dades del restaurant, no necessites contrasenya. Si tries **Recupera una còpia de seguretat**, veuràs les opcions de recuperació quan es reinicie el servidor. Si hi ha un altre servidor amb Waitron en marxa, tria **Afig este servidor com a reserva** per a obrir la pàgina d’incorporació després del reinici. Tria **Configura este com a servidor Waitron principal** només si el servidor de substitució, si n’hi ha, està apagat definitivament.
+Totes dues opcions aparten els fitxers anteriors al servidor. Si el servidor està configurat per a practicar però conté vendes reals, o a l’inrevés, introduïx el correu i la contrasenya d’un administrador o la clau mestra. Si la pàgina indica que s’ha interromput la configuració inicial o que Waitron no pot obrir les dades d’este local, no necessites contrasenya. Si tries **Recupera una còpia de seguretat**, veuràs les opcions de recuperació quan es reinicie el servidor. Si hi ha un altre servidor amb Waitron en marxa, tria **Afig este servidor com a reserva** per a obrir la pàgina d’incorporació després del reinici. Tria **Configura este com a servidor Waitron principal** només si el servidor de substitució, si n’hi ha, està apagat definitivament.
 
 Torna a carregar la pestanya que has fet servir per configurar el servidor. Si veus **Para la configuració**, tria **Cancel·la** perquè l’altra persona puga continuar. Si l’atures, s’acaba la seua configuració i el servidor es reinicia. Tria **Torna a connectar** quan arranque.
 
-Si la configuració s’ha aturat abans d’acabar, tria **Torna a començar**. Després del reinici podràs configurar un restaurant nou o restaurar una còpia.
+Si la configuració s’ha aturat abans d’acabar, tria **Torna a començar**. Després del reinici podràs configurar un local nou o restaurar una còpia.
 
 Si la pàgina diu **La nova configuració d’este servidor no ha acabat**,
 tria **Recupera una còpia de seguretat**. Tria **Torna a configurar** només si no tens cap còpia.
@@ -99,7 +99,7 @@ mateix contribuent.
 ## Tria la còpia {#source}
 
 En un servidor nou no cal instal·lar el certificat. Accepta l’avís del navegador i tria **Unix-te o
-recupera** a la primera pantalla. A «Unix-te a un restaurant existent o recupera’l», tria segons on tens la còpia.
+recupera** a la primera pantalla. A «Unix-te a un local existent o recupera’l», tria segons on tens la còpia.
 
 Per a una còpia programada o la còpia en directe al teu emmagatzematge, tria **Restaura des de la meua ubicació de la còpia de seguretat**.
 Ompli **Nom del contenidor**, **Regió** i **Carpeta** i introduïx les dues claus d’accés del proveïdor. Si no fas
@@ -142,7 +142,7 @@ Comprova la data i l’hora de la còpia seleccionada. Escriu la **Clau mestra**
 canviar de còpia després de triar **Revisa la còpia**. Si la pàgina mostra «Vols restaurar esta còpia de seguretat?»,
 tria **Enrere** fins que veges la llista. Selecciona l’altra còpia, escriu-ne la clau mestra i torna a triar **Revisa la còpia**.
 
-Amb **Afig un servidor de reserva**, este servidor s’unix al principal i manté una còpia de les dades del restaurant. Una
+Amb **Afig un servidor de reserva**, este servidor s’unix al principal i manté una còpia de les dades del local. Una
 vegada incorporat, pot prendre el relleu. Consulta [Traspassa el local a un servidor de reserva](servers.md#hand-over)
 i [Si falla el servidor principal, comença ací](servers.md#emergency). Un servidor nou no es pot unir a un principal
 que ja no hi és. En este cas, tria una opció de restauració.
@@ -153,7 +153,7 @@ per obrir la còpia de seguretat.
 Si restaures des d’una memòria USB o una unitat, mantín la pàgina oberta mentre el servidor copia el fitxer. Si es tanca abans
 d’acabar, el servidor deixa de copiar i no restaura res. Torna a obrir la pàgina i repetix la restauració.
 
-Tria **Revisa la còpia**. Si t’ho demana, tria **Configura este com a servidor Waitron principal** només si el servidor anterior, el que el va substituir i els de reserva estan apagats definitivament. Si un altre servidor continua gestionant el restaurant, tria **Afig este servidor com a reserva** per unir-t’hi. Si la pàgina indica que un servidor continuava en marxa, comprova de nou quin servidor continua en marxa abans de triar.
+Tria **Revisa la còpia**. Si t’ho demana, tria **Configura este com a servidor Waitron principal** només si el servidor anterior, el que el va substituir i els de reserva estan apagats definitivament. Si un altre servidor continua gestionant el local, tria **Afig este servidor com a reserva** per unir-t’hi. Si la pàgina indica que un servidor continuava en marxa, comprova de nou quin servidor continua en marxa abans de triar.
 
 Comprova el local, l’empresa, la data i l’hora de la còpia i el **Mode** abans de continuar.
 El servidor restaurat funcionarà en el mode indicat, **En servei** o **Preparació o demostració**. A **Més sobre esta
@@ -181,7 +181,7 @@ Tria **Restaura la còpia**.
 Si veus «El servidor anterior ha tingut activitat fa poc i pot ser que encara funcione» en revisar una còpia en directe de Cloud, assegura’t que el servidor anterior estiga apagat, espera 11 minuts i torna a triar **Revisa la còpia**.
 
 Si veus «Este servidor no pot restaurar esta còpia», **Tria una altra còpia** et torna a
-«Unix-te a un restaurant existent o recupera’l». Per a una còpia de Waitron Cloud, et torna a la llista de
+«Unix-te a un local existent o recupera’l». Per a una còpia de Waitron Cloud, et torna a la llista de
 còpies.
 
 Conserva els paquets de recuperació anteriors. Potser et caldrà una de les claus mestres per obrir una còpia.
@@ -311,8 +311,8 @@ Fins que prems el botó de restauració, la pàgina només conserva el que has i
 fitxer, les dades de la ubicació o la clau, es descarta el resultat de les comprovacions. Si tornes a carregar la
 pàgina, veuràs la primera pantalla.
 
-Tria **Unix-te o recupera** o, a «Configura este servidor», **Unix-te a un restaurant o recupera’l** (**Recupera un
-restaurant** si la pàgina ha trobat un altre servidor de Waitron) i torna a començar la restauració. Si el servidor la
+Tria **Unix-te o recupera** o, a «Configura este servidor», **Unix-te a un local o recupera’l** (**Recupera un
+local** si la pàgina ha trobat un altre servidor de Waitron) i torna a començar la restauració. Si el servidor la
 rebutja, tornaràs al formulari o a «Vols restaurar esta còpia de seguretat?». La pàgina conserva la clau que has fet
 servir per obrir un fitxer o una còpia en directe. Torna a escriure-la quan el formulari de recuperació te la demane.
 

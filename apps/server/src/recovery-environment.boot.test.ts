@@ -68,7 +68,7 @@ it.each([
   expect(f.startServer).not.toHaveBeenCalled();
   const html = await (await surface.request("/")).text();
   expect((await reportAndPage(surface)).report).toContain("deployment.environment_mismatch");
-  expect(html).toContain("<h1>This box cannot use this restaurant&#39;s data</h1>");
+  expect(html).toContain("<h1>This box cannot use this venue&#39;s data</h1>");
   expect(html).toContain(
     `this box is set up for ${host === "production" ? "real sales" : "practice"}.`,
   );
@@ -82,16 +82,11 @@ it.each([
     ).text();
     expect(secure).not.toContain('name="password"');
     for (const [query, name, detail, action] of [
-      [
-        "recover",
-        "Recover from backup",
-        "Sales made after the last backup may be lost.",
-        "Recover",
-      ],
+      ["recover", "Recover from backup", "Sales after the last backup may be lost.", "Recover"],
       [
         "set-up",
         "Set up again",
-        "Only if there is no backup. The restaurant starts without its data.",
+        "Only if there is no backup. The venue starts without its data.",
         "Set up again",
       ],
     ]) {
@@ -461,7 +456,7 @@ describe("unsent invoices on the wrong box", () => {
     async (stamp, count, line) => {
       const { f, pages } = await openPages(stamp, count);
       const html = await pages();
-      expect(html[0]).toContain("This box cannot use this restaurant");
+      expect(html[0]).toContain("This box cannot use this venue");
       expect(html[1]).toContain('name="password"');
       if (line) {
         expect(html[0]).toContain(

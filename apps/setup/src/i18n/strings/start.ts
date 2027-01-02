@@ -71,9 +71,9 @@ export const startEn = {
   "connection.join": "Join or recover",
   "connection.join_hint": "Joining or recovering doesn't need the certificate.",
 
-  "role.heading": "Join or recover an existing restaurant",
+  "role.heading": "Join or recover an existing venue",
   "role.mirror.heading": "Add a spare box",
-  "role.mirror.copy": "For a restaurant whose main box is still working.",
+  "role.mirror.copy": "For a venue whose main box is still working.",
   "role.restore.heading": "Restore from backup",
   "role.restore.copy": "A backup file, or a copy in Waitron Cloud.",
   "role.bucket.heading": "Restore from my backup location",
@@ -82,7 +82,7 @@ export const startEn = {
 
   "connect.heading": "Join the main box",
   "connect.intro":
-    "This box joins the main box as a spare. It keeps an up-to-date copy of the restaurant's data and can take over if the main box fails.",
+    "This box joins the main box as a spare. It keeps an up-to-date copy of the venue's data and can take over if the main box fails.",
   "connect.primary_url.label": "Main box address",
   "connect.primary_url.refused":
     "This address can't be used. The main box's address needs its name and https://, for example https://waitron.local. A local network IP address such as https://192.168.1.10 is not accepted.",
@@ -164,27 +164,27 @@ export const startEn = {
   "connect.refusal.generic": "Request unsuccessful, please try again.",
 
   "mode.heading": "Set up this box",
-  "mode.other_box": "Another Waitron box is already running a restaurant on this network.",
+  "mode.other_box": "Another Waitron box is already running a venue on this network.",
   "mode.join_spare.heading": "Join it as a spare",
   "mode.join_spare.copy":
-    "Add this box as a spare for the restaurant that's already running. It can take over if the main box fails.",
+    "Add this box as a spare for the venue that's already running. It can take over if the main box fails.",
   "mode.others.heading": "Other choices",
   "mode.demo.heading": "Demo",
   "mode.demo.copy":
     "A practice box. Nothing is sent to the tax agency, so it is safe to explore and throw away.",
-  "mode.prepare.heading": "Prepare your restaurant",
+  "mode.prepare.heading": "Prepare your venue",
   "mode.prepare.copy":
     "Enter your real menus, staff and layouts, then practise with test payments. Practice sales are never sent to the tax agency.",
-  "mode.live.heading": "Start a new restaurant",
+  "mode.live.heading": "Start a new venue",
   "mode.live.copy": "Every sale is sent to the tax agency (AEAT). You can't change this later.",
-  "mode.existing.heading": "Join or recover a restaurant",
-  "mode.recover.heading": "Recover a restaurant",
+  "mode.existing.heading": "Join or recover a venue",
+  "mode.recover.heading": "Recover a venue",
   "mode.confirm.heading": "This is permanent",
   "mode.confirm.warning":
-    "A new restaurant sends every sale to the tax agency (AEAT) and can NEVER become a demo — this is permanent.",
+    "A new venue sends every sale to the tax agency (AEAT) and can NEVER become a demo — this is permanent.",
   "mode.confirm.understand": "I understand this cannot be undone",
   "mode.confirm.back": "Back",
-  "mode.confirm.button": "Start a new restaurant",
+  "mode.confirm.button": "Start a new venue",
 
   "admin.heading": "Your account",
   "admin.first_names.label": "First name(s)",
@@ -211,7 +211,7 @@ export const startEn = {
   "successor.heading": "Another box may have taken over",
   "successor.unknown": "If there is a replacement box, it is switched off for good.",
   "successor.gone": "The replacement box{id} is switched off for good.",
-  "old_box.wrote_at": "A box of this restaurant was still running on {time}.",
+  "old_box.wrote_at": "A box of this venue was still running on {time}.",
   "old_box.still_running":
     "The other box may still be running, because the time of its last activity has changed since this page last checked. Ensure that the other box is switched off before you restore this box as the main box.",
   "old_box.consequence": "If two boxes sell, it cannot be undone.",
@@ -298,9 +298,9 @@ export const startEs: Record<keyof typeof startEn, string> = {
   "connection.join": "Unirse o recuperar",
   "connection.join_hint": "Para unirse o recuperar no hace falta el certificado.",
 
-  "role.heading": "Unirse a un restaurante existente o recuperarlo",
+  "role.heading": "Unirse a un local existente o recuperarlo",
   "role.mirror.heading": "Añadir un servidor de reserva",
-  "role.mirror.copy": "Para un restaurante cuyo servidor principal sigue funcionando.",
+  "role.mirror.copy": "Para un local cuyo servidor principal sigue funcionando.",
   "role.restore.heading": "Restaurar desde una copia de seguridad",
   "role.restore.copy": "Un archivo de copia o una copia de Waitron Cloud.",
   "role.bucket.heading": "Restaurar desde mi ubicación de la copia de seguridad",
@@ -309,7 +309,7 @@ export const startEs: Record<keyof typeof startEn, string> = {
 
   "connect.heading": "Unirse al servidor principal",
   "connect.intro":
-    "Este servidor se une al principal como servidor de reserva. Guarda una copia al día de los datos del restaurante y puede tomar el relevo si el principal falla.",
+    "Este servidor se une al principal como servidor de reserva. Guarda una copia al día de los datos del local y puede tomar el relevo si el principal falla.",
   "connect.primary_url.label": "Dirección del servidor principal",
   "connect.primary_url.refused":
     "No se puede usar esta dirección. La dirección del servidor principal necesita su nombre y https://, por ejemplo https://waitron.local. No se acepta una dirección IP de la red del local, como https://192.168.1.10.",
@@ -391,27 +391,27 @@ export const startEs: Record<keyof typeof startEn, string> = {
   "connect.refusal.generic": "No se pudo completar la solicitud. Inténtalo de nuevo.",
 
   "mode.heading": "Configura este servidor",
-  "mode.other_box": "Ya hay otro servidor Waitron con un restaurante en marcha en esta red.",
+  "mode.other_box": "Ya hay otro servidor Waitron con un local en marcha en esta red.",
   "mode.join_spare.heading": "Unirse como reserva",
   "mode.join_spare.copy":
-    "Añade este servidor como reserva del restaurante que ya está en marcha. Puede tomar el relevo si el servidor principal falla.",
+    "Añade este servidor como reserva del local que ya está en marcha. Puede tomar el relevo si el servidor principal falla.",
   "mode.others.heading": "Otras opciones",
   "mode.demo.heading": "Demostración",
   "mode.demo.copy":
     "Un servidor de práctica. No se envía nada a la AEAT, así que puedes explorarlo y descartarlo sin riesgo.",
-  "mode.prepare.heading": "Prepara tu restaurante",
+  "mode.prepare.heading": "Prepara tu local",
   "mode.prepare.copy":
     "Introduce tus cartas, tu personal y tus planos reales, y practica con pagos de prueba. Las ventas de práctica nunca se envían a la AEAT.",
-  "mode.live.heading": "Empezar un restaurante nuevo",
+  "mode.live.heading": "Empezar un local nuevo",
   "mode.live.copy": "Cada venta se envía a la AEAT. No podrás cambiarlo después.",
-  "mode.existing.heading": "Unirse a un restaurante o recuperarlo",
-  "mode.recover.heading": "Recuperar un restaurante",
+  "mode.existing.heading": "Unirse a un local o recuperarlo",
+  "mode.recover.heading": "Recuperar un local",
   "mode.confirm.heading": "Esto es permanente",
   "mode.confirm.warning":
-    "Un restaurante nuevo envía cada venta a la AEAT y NUNCA puede convertirse en uno de demostración: es permanente.",
+    "Un local nuevo envía cada venta a la AEAT y NUNCA puede convertirse en uno de demostración: es permanente.",
   "mode.confirm.understand": "Entiendo que no se puede deshacer",
   "mode.confirm.back": "Volver",
-  "mode.confirm.button": "Empezar un restaurante nuevo",
+  "mode.confirm.button": "Empezar un local nuevo",
 
   "admin.heading": "Tu cuenta",
   "admin.first_names.label": "Nombre(s)",
@@ -438,7 +438,7 @@ export const startEs: Record<keyof typeof startEn, string> = {
   "successor.heading": "Puede que otro servidor haya tomado el relevo",
   "successor.unknown": "Si hay un servidor de sustitución, está apagado para siempre.",
   "successor.gone": "El servidor de sustitución{id} está apagado para siempre.",
-  "old_box.wrote_at": "Un servidor de este restaurante seguía en marcha el {time}.",
+  "old_box.wrote_at": "Un servidor de este local seguía en marcha el {time}.",
   "old_box.still_running":
     "Puede que el otro servidor siga en marcha, porque la hora de su última actividad ha cambiado desde la última comprobación de esta página. Asegúrate de que el otro servidor esté apagado antes de restaurar este como servidor principal.",
   "old_box.consequence": "Si dos servidores venden a la vez, no se puede deshacer.",
@@ -523,11 +523,11 @@ export const startCa: Record<keyof typeof startEn, string> = {
   "connection.checking": "S’està comprovant la connexió…",
   "connection.continue": "Continua amb la configuració",
   "connection.join": "Uneix-te o recupera",
-  "connection.join_hint": "No et cal el certificat si vols unir-te a un restaurant o recuperar-lo.",
+  "connection.join_hint": "No et cal el certificat si vols unir-te a un local o recuperar-lo.",
 
-  "role.heading": "Uneix-te a un restaurant existent o recupera’l",
+  "role.heading": "Uneix-te a un local existent o recupera’l",
   "role.mirror.heading": "Afegeix un servidor de reserva",
-  "role.mirror.copy": "Per a un restaurant amb el servidor principal encara en funcionament.",
+  "role.mirror.copy": "Per a un local amb el servidor principal encara en funcionament.",
   "role.restore.heading": "Restaura des d’una còpia de seguretat",
   "role.restore.copy": "Un fitxer de còpia de seguretat o una còpia de Waitron Cloud.",
   "role.bucket.heading": "Restaura des de la meva ubicació de la còpia de seguretat",
@@ -536,7 +536,7 @@ export const startCa: Record<keyof typeof startEn, string> = {
 
   "connect.heading": "Uneix-te al servidor principal",
   "connect.intro":
-    "Aquest servidor s’uneix al principal com a servidor de reserva. Desa una còpia al dia de les dades del restaurant i pot prendre el relleu si el principal falla.",
+    "Aquest servidor s’uneix al principal com a servidor de reserva. Desa una còpia al dia de les dades del local i pot prendre el relleu si el principal falla.",
   "connect.primary_url.label": "Adreça del servidor principal",
   "connect.primary_url.refused":
     "L’adreça indicada no es pot fer servir. L’adreça del servidor principal necessita el seu nom i https://, per exemple https://waitron.local. No s’accepten adreces IP de la xarxa del local com ara https://192.168.1.10.",
@@ -620,28 +620,28 @@ export const startCa: Record<keyof typeof startEn, string> = {
 
   "mode.heading": "Configura aquest servidor",
   "mode.other_box":
-    "En aquesta xarxa ja hi ha un altre servidor Waitron amb un restaurant en funcionament.",
+    "En aquesta xarxa ja hi ha un altre servidor Waitron amb un local en funcionament.",
   "mode.join_spare.heading": "Uneix-te com a servidor de reserva",
   "mode.join_spare.copy":
-    "Incorpora el servidor nou com a reserva del restaurant que ja està en funcionament. Pot prendre el relleu si el servidor principal falla.",
+    "Incorpora el servidor nou com a reserva del local que ja està en funcionament. Pot prendre el relleu si el servidor principal falla.",
   "mode.others.heading": "Altres opcions",
   "mode.demo.heading": "Demostració",
   "mode.demo.copy":
     "Un servidor de pràctiques. No s’envia res a l’Agència Tributària. Pots provar-lo i descartar-lo amb tranquil·litat.",
-  "mode.prepare.heading": "Prepara el teu restaurant",
+  "mode.prepare.heading": "Prepara el teu local",
   "mode.prepare.copy":
-    "Configura les cartes, el personal i els plànols del teu restaurant i practica amb pagaments de prova. Les vendes de pràctica no s’envien mai a l’Agència Tributària.",
-  "mode.live.heading": "Inicia un restaurant nou",
+    "Configura les cartes, el personal i els plànols del teu local i practica amb pagaments de prova. Les vendes de pràctica no s’envien mai a l’Agència Tributària.",
+  "mode.live.heading": "Inicia un local nou",
   "mode.live.copy":
     "Cada venda s’envia a l’Agència Tributària (AEAT). Més endavant no ho podràs canviar.",
-  "mode.existing.heading": "Uneix-te a un restaurant o recupera’l",
-  "mode.recover.heading": "Recupera un restaurant",
+  "mode.existing.heading": "Uneix-te a un local o recupera’l",
+  "mode.recover.heading": "Recupera un local",
   "mode.confirm.heading": "Aquesta decisió és permanent",
   "mode.confirm.warning":
-    "Un restaurant nou envia cada venda a l’Agència Tributària (AEAT) i MAI es pot convertir en un restaurant de demostració. És una decisió permanent.",
+    "Un local nou envia cada venda a l’Agència Tributària (AEAT) i MAI es pot convertir en un local de demostració. És una decisió permanent.",
   "mode.confirm.understand": "Entenc que no es pot desfer",
   "mode.confirm.back": "Enrere",
-  "mode.confirm.button": "Inicia un restaurant nou",
+  "mode.confirm.button": "Inicia un local nou",
 
   "admin.heading": "El teu compte",
   "admin.first_names.label": "Nom o noms",
@@ -668,7 +668,7 @@ export const startCa: Record<keyof typeof startEn, string> = {
   "successor.heading": "Pot ser que un altre servidor hagi pres el relleu",
   "successor.unknown": "Si hi ha un servidor de substitució, està apagat definitivament.",
   "successor.gone": "El servidor de substitució{id} està apagat definitivament.",
-  "old_box.wrote_at": "Un servidor d’aquest restaurant encara funcionava el {time}.",
+  "old_box.wrote_at": "Un servidor d’aquest local encara funcionava el {time}.",
   "old_box.still_running":
     "Pot ser que l’altre servidor encara funcioni perquè l’hora de l’última activitat ha canviat des de l’última comprovació d’aquesta pàgina. Assegura’t que l’altre servidor estigui apagat abans de restaurar aquest servidor com a principal.",
   "old_box.consequence": "Si dos servidors registren vendes alhora, no es pot desfer.",
@@ -687,7 +687,7 @@ export const startValencia = {
   "cloud_sign_in.expired":
     "La sessió a Waitron Cloud ha caducat. Prem «Inicia sessió a Waitron Cloud» per a tornar-hi a entrar.",
   "connect.intro":
-    "Este servidor s’unix al principal com a servidor de reserva. Guarda una còpia al dia de les dades del restaurant i pot prendre el relleu si el principal falla.",
+    "Este servidor s’unix al principal com a servidor de reserva. Guarda una còpia al dia de les dades del local i pot prendre el relleu si el principal falla.",
   "successor.heading": "Pot ser que un altre servidor haja pres el relleu",
   "emergency.copy_failed": "No s’ha pogut carregar esta còpia.",
   "emergency.session_failed":
@@ -706,19 +706,19 @@ export const startValencia = {
   "connection.install_before_continuing":
     ", instal·la el certificat d’este servidor abans de continuar.",
   "connection.join": "Unix-te o recupera",
-  "role.heading": "Unix-te a un restaurant existent o recupera’l",
+  "role.heading": "Unix-te a un local existent o recupera’l",
   "role.mirror.heading": "Afig un servidor de reserva",
   "role.bucket.heading": "Restaura des de la meua ubicació de la còpia de seguretat",
-  "old_box.wrote_at": "Un servidor d’este restaurant encara funcionava el {time}.",
+  "old_box.wrote_at": "Un servidor d’este local encara funcionava el {time}.",
   "connect.heading": "Unix-te al servidor principal",
   "connect.join": "Unix-te",
   "connect.waiting.lead": "El servidor principal mostra este codi?",
   "connect.waiting.confirmed": "Ara tria Afig com a servidor de reserva al servidor principal.",
   "mode.heading": "Configura este servidor",
   "mode.other_box":
-    "En esta xarxa ja hi ha un altre servidor Waitron amb un restaurant en funcionament.",
+    "En esta xarxa ja hi ha un altre servidor Waitron amb un local en funcionament.",
   "mode.join_spare.heading": "Unix-te com a servidor de reserva",
-  "mode.existing.heading": "Unix-te a un restaurant o recupera’l",
+  "mode.existing.heading": "Unix-te a un local o recupera’l",
   "mode.confirm.heading": "Esta decisió és permanent",
   "server_fields.taxpayer_domicile": "Introduïx el domicili fiscal complet del negoci.",
   "server_fields.day_cutover":

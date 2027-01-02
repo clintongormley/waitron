@@ -28,8 +28,8 @@ proba servidores que admitan usuario e contrasinal. Se o teu acepta correo sen i
 omíteo se o asistente cho permite. Se non, usa un con autenticación durante a configuración.
 Despois engade o teu en
 **Sistema → Correo electrónico**, onde podes deixar **Usa autenticación** sen marcar.
-Podes omitir o servidor de correo en **Comeza un restaurante novo**, en desenvolvemento ou se
-iniciaches sesión en Waitron Cloud en **Prepara o teu restaurante**. Un servidor conectado
+Podes omitir o servidor de correo en **Comeza un local novo**, en desenvolvemento ou se
+iniciaches sesión en Waitron Cloud en **Prepara o teu local**. Un servidor conectado
 a Cloud envía os correos a través de Cloud mentres non teña un servidor de correo propio.
 Cloud non envía [algúns avisos sobre o servidor](box-status.md#emails), como o de que o servidor
 principal agarda polo de reserva. Para recibilos precisas un servidor de correo propio.

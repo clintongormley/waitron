@@ -124,9 +124,9 @@ export const finishEu: Record<keyof typeof finishEn, string> = {
   "done.joined.heading": "Waitron zerbitzari honek bat egin du",
   "done.joining.status": "Bat egiten. Minutu batzuk behar izan ditzake.",
   "done.joining.copy_waiting":
-    "Bat egiten. Waitron zerbitzari nagusiak jatetxearen datuen kopia bidali zain.",
+    "Bat egiten. Waitron zerbitzari nagusiak lokalaren datuen kopia bidali zain.",
   "done.joining.copy_restoring":
-    "Bat egiten. Jatetxearen datuak Waitron zerbitzari nagusitik kopiatzen. Zerbitzari nagusiak saltzen jarraitzen du.",
+    "Bat egiten. Lokalaren datuak Waitron zerbitzari nagusitik kopiatzen. Zerbitzari nagusiak saltzen jarraitzen du.",
   "done.joining.copy_ready":
     "Bat egiten. Kopia osatu da eta Waitron zerbitzari hau berrabiarazten ari da.",
   "done.joining.copy_older":
@@ -135,22 +135,22 @@ export const finishEu: Record<keyof typeof finishEn, string> = {
   "done.joining.older_guide": "Nola instalatu Waitron",
   "done.joining.ended_heading": "Waitron zerbitzari nagusiak zerbitzari hau kendu du",
   "done.joining.ended_status":
-    "Norbaitek «Kendu lokaletik» aukeratu du Waitron zerbitzari nagusian jatetxearen datuen lehen kopia iritsi aurretik. Zerbitzari honek itxaroteari utzi dio eta ez da ordezko zerbitzari bihurtuko.",
+    "Norbaitek «Kendu lokaletik» aukeratu du Waitron zerbitzari nagusian lokalaren datuen lehen kopia iritsi aurretik. Zerbitzari honek itxaroteari utzi dio eta ez da ordezko zerbitzari bihurtuko.",
   "done.joining.ended_help": "Ireki Waitron zerbitzariak orria zerbitzari nagusian.",
   "done.joining.lost_before":
-    "Orri honek ezin du jada Waitron zerbitzari honekin konektatu. Bat egiteko berrabiarazi ondoren gertatu ohi da hori. Orduan jatetxearen segurtasun-ziurtagiria erabiltzen du, eta nabigatzaile honek ez du onartu. Ireki zerbitzari nagusiko",
+    "Orri honek ezin du jada Waitron zerbitzari honekin konektatu. Bat egiteko berrabiarazi ondoren gertatu ohi da hori. Orduan lokalaren segurtasun-ziurtagiria erabiltzen du, eta nabigatzaile honek ez du onartu. Ireki zerbitzari nagusiko",
   "done.joining.lost_link": "Waitron zerbitzariak orria",
   "done.joining.lost_after": "Waitron zerbitzari honen egoera ikusteko, zerrendan badago.",
   "done.task.done": "Eginda",
   "done.task.in_progress": "Abian",
   "done.task.ended": "Amaituta",
   "done.task.to_do": "Egiteko",
-  "done.task.join": "Egin bat jatetxearekin",
+  "done.task.join": "Egin bat lokalarekin",
   "done.task.label": "Inprimatu Waitron zerbitzari honen QR kodea",
   "done.task.label_why":
     "Inprimatu QR kodea eta itsatsi Waitron zerbitzari honetan. Zerbitzari nagusiak huts egiten badu, eskaneatu QR kodea lokalaren sarera konektatutako salmenta-puntuko terminal edo mugikor batekin, ordezko zerbitzari hau zerbitzari nagusi bihurtzeko.",
   "done.label.why":
-    "Inprimatu QR kodea eta itsatsi Waitron zerbitzari honetan. Jatetxeko zerbitzari bakoitzak berea du. Nagusiak huts egiten badu, eskaneatu ordezko zerbitzari baten QR kodea lokalaren sarera konektatutako salmenta-puntuko terminal edo mugikor batekin, ordezko horretara aldatzeko.",
+    "Inprimatu QR kodea eta itsatsi Waitron zerbitzari honetan. Lokaleko zerbitzari bakoitzak berea du. Nagusiak huts egiten badu, eskaneatu ordezko zerbitzari baten QR kodea lokalaren sarera konektatutako salmenta-puntuko terminal edo mugikor batekin, ordezko horretara aldatzeko.",
   "done.label.print": "Inprimatu QR kodea",
   "done.label.words":
     "Waitron zerbitzari nagusiak huts egiten badu, eskaneatu hau lokalaren sarera konektatutako edozein salmenta-puntuko terminal edo mugikorrekin",

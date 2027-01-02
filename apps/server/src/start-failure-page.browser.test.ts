@@ -457,7 +457,7 @@ it("shows the largest disk uses first on full-disk starts and resets only", asyn
   expect(await page.locator("dl dt").allTextContents()).toEqual([
     "Other files",
     "Data from before the last setup",
-    "This restaurant's data and photos",
+    "This venue's data and photos",
     "Backups on this box",
   ]);
   expect(await page.locator("dl dd").allTextContents()).toEqual([

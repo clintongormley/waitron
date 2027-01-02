@@ -13,14 +13,14 @@ Non peches esta páxina. Cando o servidor antigo estea apagado, non poderás vol
 
 ## Instala Waitron {#install}
 
-1. Conecta o ordenador á pantalla e, co cable, á rede do restaurante.
+1. Conecta o ordenador á pantalla e, co cable, á rede do local.
 2. Insire a memoria USB e acende o ordenador. Se arranca Windows, reiníciao e preme a tecla que abre o menú de arranque do ordenador, a miúdo F12, F9 ou Esc. Despois, escolle a memoria USB.
 3. Retira a memoria USB cando o indique a pantalla.
 4. Agarda a que a pantalla diga «Configura este servidor desde un teléfono ou un ordenador» e amose un código QR.
 
 Se estás engadindo un servidor de reserva, detente aquí e segue **Engade un servidor de reserva** na páxina Servidores da guía. Se este servidor indicaba antes **Este servidor non se pode incorporar**, abre primeiro **Sistema → Servidores** no principal e escolle **Retira do local** e despois **Quita da lista** na súa fila antiga.
 
-## Recupera o restaurante {#recover}
+## Recupera o local {#recover}
 
 1. Apaga o servidor antigo e déixao apagado. Se os dous servidores rexistran vendas, non se pode desfacer.
 2. Escanea o código QR ou abre o enderezo que aparece debaixo. Se gardaches un ficheiro de copia de seguridade, faino no móbil ou no ordenador que o ten.
@@ -36,10 +36,10 @@ Se estás engadindo un servidor de reserva, detente aquí e segue **Engade un se
 ## Restáuraa {#restore}
 
 1. Introduce a chave mestra e escolle **Revisa a copia**. Se a páxina di que o servidor anterior pode seguir funcionando, agarda 11 minutos e volve escoller **Revisa a copia**.
-2. Se a páxina cho pregunta, escolle **Configurar este como servidor Waitron principal** só se o servidor antigo, o que o substituíu e todos os de reserva están apagados para sempre. Se outro servidor aínda xestiona o restaurante, escolle **Engadir este servidor como reserva**.
-3. Comproba o restaurante e a data. Marca «Ningún outro servidor activo ten vendas máis recentes.» e «Ninguén máis está configurando nin restaurando un servidor desta empresa.» se as dúas frases son certas.
+2. Se a páxina cho pregunta, escolle **Configurar este como servidor Waitron principal** só se o servidor antigo, o que o substituíu e todos os de reserva están apagados para sempre. Se outro servidor aínda xestiona o local, escolle **Engadir este servidor como reserva**.
+3. Comproba o local e a data. Marca «Ningún outro servidor activo ten vendas máis recentes.» e «Ninguén máis está configurando nin restaurando un servidor desta empresa.» se as dúas frases son certas.
 4. Escolle **Restaura a copia** e non peches a páxina. Se pregunta pola hora, compara os dous reloxos. Se os dous van ben, escolle **Si** ou **Confirma a hora**. Se só vai mal o do servidor, escolle **Este dispositivo**.
 
 ## Cando funcionou {#done}
 
-A páxina di que o servidor está listo. Escolle **Panel** ou **Punto de venda**. Pode que o navegador amose outro aviso: acéptao. O restaurante queda como estaba na copia. Deixa o servidor antigo apagado.
+A páxina di que o servidor está listo. Escolle **Panel** ou **Punto de venda**. Pode que o navegador amose outro aviso: acéptao. O local queda como estaba na copia. Deixa o servidor antigo apagado.

@@ -11,7 +11,7 @@ pot impedir que s’obri `waitron.local`. Desactiva-la als dispositius que facis
 ## Quan obres el servidor de reserva {#spare}
 
 Si veus **Aquest és el servidor de reserva del local**, obre el principal per accedir a les pantalles
-i les dades del restaurant. Tria **Obre el servidor principal** si hi surt. El de reserva no accepta
+i les dades del local. Tria **Obre el servidor principal** si hi surt. El de reserva no accepta
 vendes ni permet iniciar sessió al tauler.
 
 La pàgina també indica si el servidor de reserva rep resposta del principal. Si ha deixat de
@@ -40,7 +40,7 @@ Com que `waitron.local` obre el principal, obre l’URL amb l’adreça IP que v
 del servidor nou, per exemple `http://192.168.1.20/setup/trust`. No cal instal·lar-ne el certificat.
 Accepta l’avís del navegador, tria **Uneix-te o recupera** a la primera pantalla
 i després **Afegeix un servidor de reserva**. Si tries **Continua amb la configuració**, la pantalla
-**Configura aquest servidor** t’avisa si detecta un altre servidor Waitron amb un restaurant
+**Configura aquest servidor** t’avisa si detecta un altre servidor Waitron amb un local
 a la xarxa. La primera opció, **Uneix-te com a servidor de reserva**, obre la mateixa pàgina.
 
 Escriu l’adreça del principal amb el nom, `https://waitron.local`, i tria **Uneix-te**.
@@ -73,7 +73,7 @@ al servidor nou i segueix aquest apartat des del principi.
 A **Sistema → Servidors** del principal, busca les files **Servidor principal** i **Servidor de reserva**.
 A la de reserva, comprova el retard en segons i **Última còpia rebuda**. Mantén tots dos encesos.
 Si la còpia porta més d’un minut de retard o continua apareixent **El servidor no pot saber quan es va fer la còpia**,
-comprova la connexió del servidor de reserva a la xarxa del restaurant. Si hi diu
+comprova la connexió del servidor de reserva a la xarxa del local. Si hi diu
 **S’està reconstruint la còpia**, deixa tots dos encesos mentre es restaura.
 
 Abans del canvi s’actualitza la còpia del servidor de reserva. Revisa la còpia que t’ofereix
@@ -87,7 +87,7 @@ i **Treu de la llista** tal com indica la pàgina de restabliment.
 
 ## Imprimeix un codi QR per a cada servidor {#switch-label}
 
-El servidor d’un restaurant nou mostra el codi QR a **Configuració completada** i el de reserva,
+El servidor d’un local nou mostra el codi QR a **Configuració completada** i el de reserva,
 a la seva pàgina. Tria **Imprimeix el codi QR** i enganxa’l al servidor corresponent.
 Per tornar-lo a imprimir, obre **Sistema → Servidors** al principal i, al menú de la fila,
 tria **Imprimeix el codi QR** i després **Imprimeix**. Si falla el principal, escaneja el codi
@@ -487,7 +487,7 @@ les carpetes de còpies siguin en aquest servidor.
 
 Obre la configuració a l’adreça pròpia del servidor, normalment `https://waitron.local`, no a la
 seva adreça IP. Tria
-**Prepara el teu restaurant** i introdueix les dades de l’administrador. Si apareix **Inicia sessió
+**Prepara el teu local** i introdueix les dades de l’administrador. Si apareix **Inicia sessió
 a Waitron Cloud**, tria aquesta opció i entra al compte o crea’n un. La configuració continua al
 formulari del local a la mateixa pestanya. El servidor connecta el local a Cloud després que el
 desis i es reiniciï. L’última pàgina de la configuració diu si el servidor

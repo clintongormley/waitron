@@ -245,18 +245,18 @@ it.each(sources)("restores all from the %s download", async (from) => {
             expect(body).toMatch(
               /Set up Waitron on another box[\s\S]*Shut down this box and leave it off[\s\S]*<strong>Join or recover<\/strong>, then the live backup or, if there is none, the latest backup/,
             );
-            expect(body).toContain("Sales made after the last backup may be lost.");
+            expect(body).toContain("Sales after the last backup may be lost.");
             expect(body).not.toContain('id="backup-password"');
             expect(body).not.toContain("Waitron tried again");
             expect(body).toMatch(
-              /class="secondary">Try again[^]*<h2>Recover the restaurant on another box<\/h2>[^]*role="alert"/,
+              /class="secondary">Try again[^]*<h2>Recover the venue on another box<\/h2>[^]*role="alert"/,
             );
             expect(body.indexOf(reason)).toBeGreaterThan(
-              body.indexOf("Recover the restaurant on another box"),
+              body.indexOf("Recover the venue on another box"),
             );
             expect
               .soft(body.indexOf(">Technical details<"))
-              .toBeGreaterThan(body.indexOf("Sales made after the last backup may be lost."));
+              .toBeGreaterThan(body.indexOf("Sales after the last backup may be lost."));
             expect((await readFile(file)).equals(broken)).toBe(true);
             await writeFile(file, original);
           }
@@ -383,9 +383,7 @@ it.each(sources)("restores all from the %s download", async (from) => {
           done.includes("then a backup made before Waitron stopped, not the live backup."),
         ).toBe(from === "altered");
         expect(done.includes("Another box cannot start from this backup")).toBe(from === "altered");
-        expect(done.includes("Sales made after the last backup may be lost.")).toBe(
-          from === "altered",
-        );
+        expect(done.includes("Sales after the last backup may be lost.")).toBe(from === "altered");
         if (from === "after retry") {
           expect(done).toMatch(
             /Save it again[^]*Set up Waitron on another box\.[^]*Shut down this box and leave it off\.[^]*On this device, open the other box/,
@@ -397,7 +395,7 @@ it.each(sources)("restores all from the %s download", async (from) => {
         if (from === "before alteration") {
           expect(done).toContain("Keep it safe: it may be the only backup with the latest sales.");
           expect(done.indexOf("Save it again")).toBeLessThan(
-            done.indexOf("The restaurant&#39;s data is still on this box."),
+            done.indexOf("The venue&#39;s data is still on this box."),
           );
         }
         if (from === "after retry") {

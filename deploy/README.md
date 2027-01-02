@@ -1069,8 +1069,8 @@ on a fresh database. Its menus, layouts, staff and settings can come from the ol
    [Resetting a box](#resetting-a-box)). Keep it switched on and online so it can send its last sales
    to AEAT; its dashboard raises an alert once a sale has waited four hours to be sent, or at
    once when AEAT refuses a whole sending with a code that is not a technical fault of its own.
-4. In the new box's setup wizard, choose **Start a new restaurant**, then on Import a configuration load the export with
-   its passphrase. On Whose restaurant is this?, choose New tax ID, then enter the new taxpayer's
+4. In the new box's setup wizard, choose **Start a new venue**, then on Import a configuration load the export with
+   its passphrase. On Whose venue is this?, choose New tax ID, then enter the new taxpayer's
    tax ID, legal name, registered business address and AEAT certificate.
 5. Once it is running, check what came over that may still name the old business: the receipt
    header, footer, logo, phone and email (the venue's and each department's), the privacy notice

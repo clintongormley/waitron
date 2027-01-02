@@ -43,7 +43,7 @@ Conecta el servidor nuevo a la red del local y enciéndelo; no necesita conexió
 del servidor nuevo, por ejemplo `http://192.168.1.20/setup/trust`. No hace falta instalar el certificado del
 servidor nuevo: acepta el aviso del navegador, elige **Unirse o recuperar** en la primera
 pantalla y después **Añadir un servidor de reserva**. Si ahí eliges **Continuar con la configuración**,
-«Configura este servidor» dice cuándo encuentra otro servidor Waitron con un restaurante en marcha en
+«Configura este servidor» dice cuándo encuentra otro servidor Waitron con un local en marcha en
 la red y ofrece primero **Unirse como reserva**, que abre la misma página para unirse.
 
 Introduce la dirección del servidor principal por su nombre, `https://waitron.local`, y elige
@@ -77,7 +77,7 @@ servidor nuevo y sigue este apartado desde el principio.
 
 En el servidor principal, abre **Sistema → Servidores** y busca las filas **Servidor principal** y **Servidor de reserva**. En la fila de reserva, comprueba su retraso en segundos y la **Última copia recibida**.
 Deja ambos servidores encendidos. Si la copia lleva más de un minuto de retraso o sigue apareciendo **El servidor no puede saber cuándo se hizo la copia**,
-comprueba que el servidor de reserva esté conectado a la red del restaurante. **Reconstruyendo la copia** indica que debes dejar ambos servidores encendidos mientras se restaura la copia.
+comprueba que el servidor de reserva esté conectado a la red del local. **Reconstruyendo la copia** indica que debes dejar ambos servidores encendidos mientras se restaura la copia.
 
 Al cambiar, primero se pone al día la copia de este servidor de reserva. Comprueba la copia que ofrece la página de traspaso antes de cambiar.
 La campana y **Estado del servidor** avisan si se retrasa el envío o la aplicación de cambios, o si no se puede contactar con el servidor de reserva durante dos minutos.
@@ -89,7 +89,7 @@ elegir **Retirar del local** y **Quitar de la lista**.
 
 ## Imprimir un código QR para cada servidor {#switch-label}
 
-El servidor de un restaurante nuevo ofrece su código QR en su página **Configuración completada**, y
+El servidor de un local nuevo ofrece su código QR en su página **Configuración completada**, y
 un servidor de reserva en su propia página: elige **Imprimir código QR** y pégalo en ese
 servidor. Para volver a imprimirlo, abre **Sistema → Servidores** en el servidor
 principal, abre el menú de la fila del servidor y elige **Imprimir código QR** y después
@@ -495,7 +495,7 @@ Cuando un servidor pase a ser el principal, abre la página **Copia programada**
 
 Abre la configuración en la dirección propia del servidor, normalmente `https://waitron.local`, no en
 su dirección IP. Elige
-**Prepara tu restaurante** e introduce los datos del administrador. Si aparece **Iniciar sesión en
+**Prepara tu local** e introduce los datos del administrador. Si aparece **Iniciar sesión en
 Waitron Cloud**, elige esa opción e inicia sesión o crea una cuenta. La configuración se reanuda en
 el formulario del local, en la misma pestaña. El servidor conecta el local con Cloud después de que
 lo guardes y se reinicie. La última página de la configuración dice si el

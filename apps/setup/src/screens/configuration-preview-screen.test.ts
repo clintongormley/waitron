@@ -93,7 +93,7 @@ describe("SetupConfigurationPreviewScreen", () => {
       { preview },
     );
     expect(el.shadowRoot!.querySelector("h2[data-test=choice-heading]")?.textContent).toBe(
-      "Whose restaurant is this?",
+      "Whose venue is this?",
     );
     const same = el.shadowRoot!.querySelector<HTMLElement>("wt-choice-row[data-test=same-tax-id]")!;
     expect(same.getAttribute("heading")).toBe("Same tax ID");
@@ -188,12 +188,12 @@ describe("SetupConfigurationPreviewScreen", () => {
     );
     const lines = terms(el, "h2, p, li").map((line) => line?.trim());
     const start = lines.indexOf("Reconnect after setup");
-    const end = lines.indexOf("Whose restaurant is this?");
+    const end = lines.indexOf("Whose venue is this?");
     expect(start === -1 ? undefined : lines.slice(start, end)).toEqual(section);
     expect(headings(el)).toEqual([
       "Configuration to copy",
       ...(section === undefined ? [] : ["Reconnect after setup"]),
-      "Whose restaurant is this?",
+      "Whose venue is this?",
     ]);
     expect(lines).not.toContain("");
   });
@@ -222,7 +222,7 @@ describe("SetupConfigurationPreviewScreen in Spanish", () => {
       { preview: { ...preview, stationsWithoutOutput: [], reconnectModules: [] } },
     );
     expect(el.shadowRoot!.querySelector("h1")?.textContent).toBe("Revisar la configuración");
-    expect(headings(el)).toEqual(["Configuración que se copia", "¿De quién es este restaurante?"]);
+    expect(headings(el)).toEqual(["Configuración que se copia", "¿De quién es este local?"]);
     expect(
       el.shadowRoot!.querySelector("wt-choice-row[data-test=same-tax-id]")?.getAttribute("heading"),
     ).toBe("Mismo NIF");

@@ -287,7 +287,7 @@ it("only the browser that last opened setup can use it, until Back", async () =>
   expect(existsSync(join(roots.venueDir, "venue.db"))).toBe(true);
 });
 
-it("opens setup with this restaurant's master key and refuses another", async () => {
+it("opens setup with this venue's master key and refuses another", async () => {
   const roots = await failedBox("production", true, withBackupKey);
   const app = await failedApp(roots, "server.config_invalid");
   const page = await (await secureRequest(app, "/?setup&key")).text();
@@ -369,7 +369,7 @@ it("shows a counted failure’s log before opening setup when there are no sales
   expect(report).toContain("unconfigured-marker");
 });
 
-it("a readable restaurant without an administrator password has no setup row", async () => {
+it("a readable venue without an administrator password has no setup row", async () => {
   const app = await failedApp(await failedBox("production", true), "server.config_invalid");
   expect((await reportAndPage(app)).page.body).not.toContain("setup=");
   expect((await secureRequest(app, "/recovery-api/setup", "", safe)).status).toBe(409);
@@ -575,11 +575,11 @@ it.each(["missing role", "damaged node database", "spare readable again"])(
 
 const UNUSABLE = "This box cannot be used.";
 const SPARE = "This is the spare box. The main box can keep working without it.";
-const ELSEWHERE = "This restaurant now sells on another box.";
+const ELSEWHERE = "This venue now sells on another box.";
 const NOT_SELLING = "This box does not sell, even if Waitron starts.";
-const LOST = "Sales made after the last backup may be lost.";
+const LOST = "Sales after the last backup may be lost.";
 const OFF = "Shut down this box.";
-const SCAN = "Scan the QR code on the spare box with a till or phone on the restaurant's network.";
+const SCAN = "Scan the QR code on the spare box with a till or phone on the venue's network.";
 const STEPS = [
   "Set up Waitron on another box.",
   "Shut down this box and leave it off.",
@@ -592,16 +592,16 @@ const NOTHING = page([]);
 const STOPPED = page([UNUSABLE]);
 const RECOVER = page(
   [UNUSABLE, LOST, "You need the master key. It is on the first page of the recovery pack."],
-  "Recover the restaurant on another box",
+  "Recover the venue on another box",
   ...STEPS,
 );
 const SWITCH = ["Switch to the spare box", OFF, SCAN];
 const IF_OTHER = [
-  "If another box is already set up for this restaurant",
+  "If another box is already set up for this venue",
   OFF,
-  "Scan the QR code on the other box with a till or phone on the restaurant's network.",
+  "Scan the QR code on the other box with a till or phone on the venue's network.",
 ];
-const IF_NONE = "If no other box is set up for this restaurant";
+const IF_NONE = "If no other box is set up for this venue";
 const BOTH = page(
   [UNUSABLE, LOST, "You need the master key. It is on the first page of the recovery pack."],
   ...IF_OTHER,
@@ -616,7 +616,7 @@ const FULL = "storage.disk_full";
 const MISSING = "append_only.triggers_changed";
 const VERSION = "sif.producer_changed";
 const BROKEN = "provisioning.schema_mismatch";
-const DATA = "The restaurant's data is still on this box.";
+const DATA = "The venue's data is still on this box.";
 const CLOSED = "No till can sell for now. " + DATA;
 const SPARE_SAME = "If the spare box has this same version, it may not work there either.";
 const WAITING = "handover.placement_failed";
@@ -640,7 +640,7 @@ const elsewhere = {
 };
 const WRONG = "deployment.environment_mismatch";
 const NOT_MAIN = "This is not the main box, and it cannot use its data";
-const ORDINARY = "This box cannot use this restaurant&#39;s data";
+const ORDINARY = "This box cannot use this venue&#39;s data";
 const REAL = "The data is from real sales, and this box is set up for practice.";
 const replaced = { ...elsewhere, [WRONG]: page([ELSEWHERE, NOT_SELLING, REAL]) };
 const silent = {
@@ -1123,7 +1123,7 @@ it.each([
     );
     expect(await (await backupRequest(app, "?backup")).text()).toContain('name="masterKey"');
     expect(page).not.toContain("then the backup you saved");
-    expect(page).toContain("The restaurant&#39;s data is still on this box.");
+    expect(page).toContain("The venue&#39;s data is still on this box.");
   }
   await checkBackupRequest(app, expected);
 });
@@ -1364,7 +1364,7 @@ it.each([UNKNOWN, MISSING])("offers a backup after a failed press for %s", async
 
 const beforeStop = "then a backup made before Waitron stopped, not the live backup.";
 
-it("does not send a restaurant to its spare after a protection was altered", async () => {
+it("does not send a venue to its spare after a protection was altered", async () => {
   const roots = await failedBox(
     "production",
     true,
@@ -1489,8 +1489,8 @@ it.each([
   expect(page).toContain('role="alert"');
   expect(page).toContain(words);
   if (code === VERSION && cause !== "unknown") {
-    expect(page).toContain("<h2>Recover the restaurant on another box</h2>");
-    expect(page.indexOf("Recover the restaurant on another box")).toBeLessThan(page.indexOf(words));
+    expect(page).toContain("<h2>Recover the venue on another box</h2>");
+    expect(page.indexOf("Recover the venue on another box")).toBeLessThan(page.indexOf(words));
     expect(page).not.toContain("backup key");
   }
   expect(page.includes('id="backup-password"')).toBe(cause === "unknown");
@@ -1498,9 +1498,7 @@ it.each([
   expect(page.includes("Without such a file, the other box starts empty.")).toBe(
     code === VERSION && cause !== "unknown",
   );
-  expect(page.includes("The restaurant&#39;s data is still on this box.")).toBe(
-    cause === "no_room",
-  );
+  expect(page.includes("The venue&#39;s data is still on this box.")).toBe(cause === "no_room");
   if (cause === "no_key") expect(page).toContain("<strong>Join or recover</strong>");
   expect(page).not.toContain("&amp;backup=");
   expect(await (await backupRequest(app, "")).text()).toContain("&amp;backup=");

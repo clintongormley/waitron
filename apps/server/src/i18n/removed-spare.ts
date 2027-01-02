@@ -2,7 +2,7 @@ import type { WaitingUiLocale } from "./waiting-page.js";
 
 const english = {
   title: "The main box removed this box",
-  notice: `Someone chose "Remove from venue" on the main box before the first copy of the restaurant's data arrived. This box has stopped waiting and will not become the spare.`,
+  notice: `Someone chose "Remove from venue" on the main box before the first copy of the venue's data arrived. This box has stopped waiting and will not become the spare.`,
   servers: "Open the Servers page on the main box.",
   startAgain: "Start again",
   confirmHeading: "Start again?",
@@ -42,7 +42,7 @@ export const REMOVED_SPARE_WORDS: Record<WaitingUiLocale, typeof english> = {
   "gl-ES": {
     title: "O servidor principal retirou este servidor",
     notice:
-      "Alguén escolleu «Retira do local» no servidor principal antes de que chegase a primeira copia dos datos do restaurante. Este servidor deixou de esperar e non será o servidor de reserva.",
+      "Alguén escolleu «Retira do local» no servidor principal antes de que chegase a primeira copia dos datos do local. Este servidor deixou de esperar e non será o servidor de reserva.",
     servers: "Abre a páxina Servidores do servidor principal.",
     startAgain: "Comeza de novo",
     confirmHeading: "Queres comezar de novo?",
@@ -61,7 +61,7 @@ export const REMOVED_SPARE_WORDS: Record<WaitingUiLocale, typeof english> = {
   "es-ES": {
     title: "El servidor principal ha retirado este servidor",
     notice:
-      "Alguien eligió «Retirar del local» en el servidor principal antes de que llegara la primera copia de los datos del restaurante. Este servidor ha dejado de esperar y no será el servidor de reserva.",
+      "Alguien eligió «Retirar del local» en el servidor principal antes de que llegara la primera copia de los datos del local. Este servidor ha dejado de esperar y no será el servidor de reserva.",
     servers: "Abre la página Servidores del servidor principal.",
     startAgain: "Empezar de nuevo",
     confirmHeading: "¿Empezar de nuevo?",
@@ -80,7 +80,7 @@ export const REMOVED_SPARE_WORDS: Record<WaitingUiLocale, typeof english> = {
   "ca-ES": {
     title: "El servidor principal ha retirat aquest servidor",
     notice:
-      "Algú ha triat «Treu del local» al servidor principal abans que arribés la primera còpia de les dades del restaurant. Aquest servidor ha deixat d’esperar i no serà el servidor de reserva.",
+      "Algú ha triat «Treu del local» al servidor principal abans que arribés la primera còpia de les dades del local. Aquest servidor ha deixat d’esperar i no serà el servidor de reserva.",
     servers: "Obre la pàgina Servidors del servidor principal.",
     startAgain: "Torna a començar",
     confirmHeading: "Vols tornar a començar?",
@@ -99,7 +99,7 @@ export const REMOVED_SPARE_WORDS: Record<WaitingUiLocale, typeof english> = {
   "ca-ES-valencia": {
     title: "El servidor principal ha retirat este servidor",
     notice:
-      "Algú ha triat «Trau del local» en el servidor principal abans que arribara la primera còpia de les dades del restaurant. Este servidor ha deixat d’esperar i no serà el servidor de reserva.",
+      "Algú ha triat «Trau del local» en el servidor principal abans que arribara la primera còpia de les dades del local. Este servidor ha deixat d’esperar i no serà el servidor de reserva.",
     servers: "Obri la pàgina Servidors del servidor principal.",
     startAgain: "Torna a començar",
     confirmHeading: "Vols tornar a començar?",

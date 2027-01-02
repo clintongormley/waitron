@@ -38,19 +38,19 @@ If you only have a backup from before the handover, you lose all later work. Bef
 
 The replacement’s backup leaves out sales this box made between the replacement taking over and this box stopping. After you restore here, those sales survive only in the old database copy that Waitron sets aside. Keep that copy if this box might have taken sales during that time. Discarding the set-aside copy deletes them.
 
-## When setup stops or Waitron cannot open your restaurant’s data {#interrupted-setup}
+## When setup stops or Waitron cannot open your venue’s data {#interrupted-setup}
 
-If the page offers **Restore settings**, you keep your menu, invoices and all sales, even those made after your last backup. Enter the master key that protected the settings. You’ll find it in the recovery pack. Check that no other box is taking sales for this restaurant, tick the box and choose **Restore settings**.
+If the page offers **Restore settings**, you keep your menu, invoices and all sales, even those made after your last backup. Enter the master key that protected the settings. You’ll find it in the recovery pack. Check that no other box is taking sales for this venue, tick the box and choose **Restore settings**.
 
 If Waitron did not start and offers **Open setup**, choose it to see the two recovery options. If asked, enter an administrator’s email and password or the master key. **Back** returns to the previous page without moving any files.
 
-If the page offers **Recover from backup** and **Set up again**, choose **Recover from backup** and have the backup’s master key ready. You may lose sales made after that backup. Without a backup, choose **Set up again** to enter the restaurant’s details from scratch.
+If the page offers **Recover from backup** and **Set up again**, choose **Recover from backup** and have the backup’s master key ready. You may lose sales made after that backup. Without a backup, choose **Set up again** to enter the venue’s details from scratch.
 
-Both choices set the old files aside on the box. If the box is set up for practice but holds real sales, or the other way round, enter an administrator’s email and password or the master key. If the page says that first setup was interrupted or that Waitron cannot open the restaurant’s data, you don’t need a password. After **Recover from backup**, setup opens the backup choices. If another box is running Waitron, choose **Add this box as a spare** to open the join page after the restart. Set up this box as the main box only when any replacement box is switched off for good.
+Both choices set the old files aside on the box. If the box is set up for practice but holds real sales, or the other way round, enter an administrator’s email and password or the master key. If the page says that first setup was interrupted or that Waitron cannot open this venue’s data, you don’t need a password. After **Recover from backup**, setup opens the backup choices. If another box is running Waitron, choose **Add this box as a spare** to open the join page after the restart. Set up this box as the main box only when any replacement box is switched off for good.
 
 Reload the tab you used for setup. If you see **Stop this setup**, choose **Cancel** to let the other person continue. Stopping ends their setup and restarts the box. Choose **Reconnect** when it comes back.
 
-If setup stopped before it finished, choose **Start again**. After the restart you can set up a new restaurant or restore a backup.
+If setup stopped before it finished, choose **Start again**. After the restart you can set up a new venue or restore a backup.
 
 If the page says **Setting up this box again did not finish**, choose
 **Recover from backup**. Choose **Set up again** only if you have no backup. Enter the email and
@@ -78,10 +78,10 @@ only one person should recover this taxpayer at a time.
 ## Choose your copy {#source}
 
 On a new box you do not need to install its certificate: accept your browser's warning and
-choose **Join or recover** on the first screen. On "Join or recover an existing restaurant", choose **Restore from my backup location** for a scheduled backup or live backup in your own storage, or **Restore from backup** for a local file. For a Waitron Cloud
+choose **Join or recover** on the first screen. On "Join or recover an existing venue", choose **Restore from my backup location** for a scheduled backup or live backup in your own storage, or **Restore from backup** for a local file. For a Waitron Cloud
 copy, choose **Restore from backup** and then **Restore from Waitron Cloud**.
 
-**Add a spare box**: this box joins the primary and keeps a copy of the restaurant's data.
+**Add a spare box**: this box joins the primary and keeps a copy of the venue's data.
 Once it has joined, it can take over: see [Hand over to a spare box](servers.md#hand-over) and
 [Start here when the main box has failed](servers.md#emergency). A new box cannot join a primary
 that is already gone: to recover then, choose a restore option.
@@ -129,7 +129,7 @@ When you restore from a USB stick or drive, keep this page open while the box co
 the page closes before the copy finishes, the box stops copying and restores nothing: open the
 page and restore again.
 
-Then choose **Review backup**. If asked, choose **Set up this box as the main Waitron server** only when the old box, any replacement and all spare boxes are off for good. If another box still runs the restaurant, choose **Add this box as a spare** to join it instead. If the page says a box was still running, check again which box is running before you choose.
+Then choose **Review backup**. If asked, choose **Set up this box as the main Waitron server** only when the old box, any replacement and all spare boxes are off for good. If another box still runs the venue, choose **Add this box as a spare** to join it instead. If the page says a box was still running, check again which box is running before you choose.
 
 The page shows the backup's venue, business, when it was made and
 its **Mode**, **Live** or **Preparation or demo**; **More about this backup** shows the rest.
@@ -156,7 +156,7 @@ Choose **Restore backup**.
 If you see "The old box was active recently, so it may still be working" while reviewing a live backup in Waitron Cloud, make sure the old box is switched off, wait 11 minutes and choose **Review backup** again.
 
 If you see "This box cannot restore this backup", **Choose another backup** takes you back
-to "Join or recover an existing restaurant". For Waitron Cloud, it takes you back to the list of
+to "Join or recover an existing venue". For Waitron Cloud, it takes you back to the list of
 copies.
 
 Keep earlier recovery packs. You may need one of their master keys to open a backup.
@@ -269,7 +269,7 @@ If an earlier restore choice is still saved, it will run when the box starts. Ch
 Until you choose the restore button, the page keeps what you entered only while it stays open.
 Changing the file, backup location details or key discards what it checked, and a reload opens the page's
 first screen; from there choose **Join or recover**, or on "Set up this box" **Join or recover a
-restaurant** (**Recover a restaurant** when that page has found another Waitron box), and start the
+venue** (**Recover a venue** when that page has found another Waitron box), and start the
 restore again. If the box refuses the
 restore, the page returns to the form or to "Restore this backup?". The page keeps the key you used to open a backup file or live backup. Enter the key again when the recovery details ask for it.
 

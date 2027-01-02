@@ -34,7 +34,7 @@ describe("the question before a box is reset", () => {
   it("says what is erased and when the box restarts, then the caller's own note, and names the word to type", async () => {
     const { root, field } = await draw({ beforeInput: html`<p>Export first</p>` });
     expect([...root.querySelectorAll("p")].map((line) => line.textContent)).toEqual([
-      "This erases the restaurant's data, the backups on this box and the connection to Waitron Cloud.",
+      "This erases the venue's data, the backups on this box and the connection to Waitron Cloud.",
       "The box restarts, ready to be set up again.",
       "Export first",
     ]);

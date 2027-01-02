@@ -12,7 +12,7 @@ const ca = {
   "servers.handover_stop": "Atura",
   "servers.self_reset": "Restableix aquest servidor",
   "servers.self_reset_loss":
-    "S’esborraran les dades del restaurant, les còpies de seguretat d’aquest servidor i la connexió amb Waitron Cloud.",
+    "S’esborraran les dades del local, les còpies de seguretat d’aquest servidor i la connexió amb Waitron Cloud.",
   "servers.self_reset_after": "El servidor es reinicia, a punt per tornar-lo a configurar.",
   "servers.self_reset_word": "restablir",
   "servers.self_reset_confirm": "Escriu «{word}» per confirmar-ho",
@@ -32,7 +32,7 @@ export const RESET_BOX = {
     "servers.handover_stop": "Gelditu",
     "servers.self_reset": "Berrezarri Waitron zerbitzari hau",
     "servers.self_reset_loss":
-      "Jatetxearen datuak, zerbitzari honetako segurtasun-kopiak eta Waitron Cloud-erako konexioa ezabatuko dira.",
+      "Lokalaren datuak, zerbitzari honetako segurtasun-kopiak eta Waitron Cloud-erako konexioa ezabatuko dira.",
     "servers.self_reset_after":
       "Waitron zerbitzaria berrabiarazi egingo da, berriro konfiguratzeko prest.",
     "servers.self_reset_word": "berrezarri",
@@ -50,7 +50,7 @@ export const RESET_BOX = {
     "servers.handover_stop": "Stop",
     "servers.self_reset": "Reset this box",
     "servers.self_reset_loss":
-      "This erases the restaurant's data, the backups on this box and the connection to Waitron Cloud.",
+      "This erases the venue's data, the backups on this box and the connection to Waitron Cloud.",
     "servers.self_reset_after": "The box restarts, ready to be set up again.",
     "servers.self_reset_word": "reset",
     "servers.self_reset_confirm": "Type “{word}” to confirm",
@@ -69,7 +69,7 @@ export const RESET_BOX = {
     "servers.handover_stop": "Parar",
     "servers.self_reset": "Restablecer este servidor",
     "servers.self_reset_loss":
-      "Se borrarán los datos del restaurante, las copias de seguridad de este servidor y la conexión con Waitron Cloud.",
+      "Se borrarán los datos del local, las copias de seguridad de este servidor y la conexión con Waitron Cloud.",
     "servers.self_reset_after": "El servidor se reiniciará, listo para configurarlo de nuevo.",
     "servers.self_reset_word": "restablecer",
     "servers.self_reset_confirm": "Escribe «{word}» para confirmar",
@@ -89,7 +89,7 @@ export const RESET_BOX = {
     "servers.handover_stop": "Para",
     "servers.self_reset": "Restablix este servidor",
     "servers.self_reset_loss":
-      "S’esborraran les dades del restaurant, les còpies de seguretat d’este servidor i la connexió amb Waitron Cloud.",
+      "S’esborraran les dades del local, les còpies de seguretat d’este servidor i la connexió amb Waitron Cloud.",
     "servers.self_reset_after": "El servidor es reinicia, a punt per a tornar-lo a configurar.",
     "servers.self_reset_confirm": "Escriu «{word}» per a confirmar-ho",
   },
@@ -107,7 +107,7 @@ export const RESET_BOX = {
     "servers.handover_stop": "Detén",
     "servers.self_reset": "Restablece este servidor",
     "servers.self_reset_loss":
-      "Isto borra os datos do restaurante, as copias de seguridade deste servidor e a conexión con Waitron Cloud.",
+      "Isto borra os datos do local, as copias de seguridade deste servidor e a conexión con Waitron Cloud.",
     "servers.self_reset_after": "O servidor reiníciase, listo para configuralo de novo.",
     "servers.self_reset_word": "restablecer",
     "servers.self_reset_confirm": "Escribe «{word}» para confirmar",

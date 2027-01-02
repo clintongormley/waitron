@@ -525,7 +525,7 @@ describe("a main box whose spare is still joining (D19)", () => {
     expect(page.status).toBe(200);
     expect(page.text).toContain("<h1>The main box removed this box</h1>");
     expect(page.text).toContain(
-      "<p>Someone chose &quot;Remove from venue&quot; on the main box before the first copy of the restaurant&#39;s data arrived. This box has stopped waiting and will not become the spare.</p>",
+      "<p>Someone chose &quot;Remove from venue&quot; on the main box before the first copy of the venue&#39;s data arrived. This box has stopped waiting and will not become the spare.</p>",
     );
     expect(page.text).toContain("<p>Open the Servers page on the main box.</p>");
     expect(page.text).toContain('<a href="/join-ended/start-again?lang=en-GB">Start again</a>');

@@ -6,7 +6,7 @@ Nun móbil ou nunha tableta Android, a páxina pode indicar primeiro que non se 
 
 ## Cando abres o servidor de reserva {#spare}
 
-Se ves **Este é o servidor de reserva do local**, abre o servidor principal para acceder ás pantallas e aos datos do restaurante. Usa **Abre o servidor principal** cando apareza na páxina. O servidor de reserva non fai vendas nin ofrece acceso ao panel.
+Se ves **Este é o servidor de reserva do local**, abre o servidor principal para acceder ás pantallas e aos datos do local. Usa **Abre o servidor principal** cando apareza na páxina. O servidor de reserva non fai vendas nin ofrece acceso ao panel.
 
 Na páxina do servidor de reserva tamén podes ver se este pode contactar co principal. Se o principal deixou de responder, a páxina indica canto tempo leva sen responder e enlaza á [páxina de cambio](servers.md#emergency). Se indica que o servidor de reserva non pode contactar co principal, revisa o cable de rede de cada servidor. Ata que poida contactar con el, o de reserva non podería substituílo se o principal fallase.
 
@@ -23,7 +23,7 @@ Tamén precisas un dispositivo cunha sesión aberta no servidor principal cunha 
 
 O servidor novo precisa a mesma versión de Waitron que o servidor principal, ou unha máis recente.
 
-Conecta o servidor novo á rede do local e acéndeo. Non precisa conexión a internet. Como `waitron.local` leva ao servidor principal, abre o URL co enderezo IP que ves na pantalla do servidor novo, por exemplo `http://192.168.1.20/setup/trust`. Podes aceptar o aviso do navegador sen instalar o certificado do servidor novo. Escolle **Incorpórate ou recupera** na primeira pantalla e despois **Engade un servidor de reserva**. Se escolles **Continúa coa configuración**, «Configura este servidor» avísache se atopa na rede outro servidor Waitron cun restaurante en marcha. Nese caso ofrece primeiro **Engade como reserva**, que abre a mesma páxina de incorporación.
+Conecta o servidor novo á rede do local e acéndeo. Non precisa conexión a internet. Como `waitron.local` leva ao servidor principal, abre o URL co enderezo IP que ves na pantalla do servidor novo, por exemplo `http://192.168.1.20/setup/trust`. Podes aceptar o aviso do navegador sen instalar o certificado do servidor novo. Escolle **Incorpórate ou recupera** na primeira pantalla e despois **Engade un servidor de reserva**. Se escolles **Continúa coa configuración**, «Configura este servidor» avísache se atopa na rede outro servidor Waitron cun local en marcha. Nese caso ofrece primeiro **Engade como reserva**, que abre a mesma páxina de incorporación.
 
 Introduce o enderezo do servidor principal polo seu nome, `https://waitron.local`, e escolle **Incorpórate**. Non se acepta o seu enderezo IP, como `https://192.168.1.10`. O servidor novo amosa un código de seis cifras e un enlace a Servidores no servidor principal.
 
@@ -37,7 +37,7 @@ Se o servidor novo indica **O servidor principal retirou este servidor**, abre *
 
 Se o servidor novo indica **Este servidor non se pode incorporar**, apágao. No principal, abre **Sistema → Servidores**, escolle **Retira do local** na fila do servidor novo e marca as dúas afirmacións. Despois escolle **Quita da lista**. [Instala Waitron](another-box.md#install) outra vez no servidor novo e segue esta sección desde o principio.
 
-No servidor principal, abre **Sistema → Servidores** e busca as filas **Servidor principal** e **Servidor de reserva**. Na fila da reserva, comproba o atraso en segundos e a **Última copia recibida**. Mantén os dous servidores acendidos. Se a copia leva máis dun minuto de atraso ou segue aparecendo **O servidor non pode saber cando se fixo a copia**, comproba que o servidor de reserva estea conectado á rede do restaurante. Se ves **Reconstruíndo a copia**, deixa os dous servidores acendidos mentres se restaura a copia.
+No servidor principal, abre **Sistema → Servidores** e busca as filas **Servidor principal** e **Servidor de reserva**. Na fila da reserva, comproba o atraso en segundos e a **Última copia recibida**. Mantén os dous servidores acendidos. Se a copia leva máis dun minuto de atraso ou segue aparecendo **O servidor non pode saber cando se fixo a copia**, comproba que o servidor de reserva estea conectado á rede do local. Se ves **Reconstruíndo a copia**, deixa os dous servidores acendidos mentres se restaura a copia.
 
 Ao cambiar, primeiro ponse ao día a copia deste servidor de reserva. Comproba a copia que ofrece a páxina de traspaso antes de cambiar. A campá e **Estado do servidor** avisan cando se atrasa o envío ou a aplicación dos cambios, ou cando non se pode contactar co servidor de reserva durante dous minutos.
 
@@ -45,7 +45,7 @@ Se o servidor de reserva ofrece **Restablece este servidor** despois dunha incor
 
 ## Imprime un código QR para cada servidor {#switch-label}
 
-O servidor dun restaurante novo ofrece o seu código QR en **Configuración completada** e o servidor de reserva ofréceo na súa propia páxina. Escolle **Imprime o código QR** e pégao nese servidor. Para volver imprimilo, abre **Sistema → Servidores** no principal, abre o menú da fila do servidor, escolle **Imprime o código QR** e despois **Imprime**. Se falla o principal, escanea o código QR do servidor de reserva con calquera punto de venda ou móbil da rede do local para abrir a súa [páxina de cambio](servers.md#emergency).
+O servidor dun local novo ofrece o seu código QR en **Configuración completada** e o servidor de reserva ofréceo na súa propia páxina. Escolle **Imprime o código QR** e pégao nese servidor. Para volver imprimilo, abre **Sistema → Servidores** no principal, abre o menú da fila do servidor, escolle **Imprime o código QR** e despois **Imprime**. Se falla o principal, escanea o código QR do servidor de reserva con calquera punto de venda ou móbil da rede do local para abrir a súa [páxina de cambio](servers.md#emergency).
 
 ## Retira un servidor de reserva {#remove-a-spare}
 
@@ -233,7 +233,7 @@ Cando un servidor pase a ser o principal, abre a páxina **Copia programada** en
 
 ## Conecta con Waitron Cloud durante a configuración {#setup-cloud-sign-in}
 
-Abre a configuración no enderezo propio do servidor, normalmente `https://waitron.local`, non no seu enderezo IP. Escolle **Prepara o teu restaurante** e introduce os datos de Administrador. Se aparece **Inicia sesión en Waitron Cloud**, escolle esa opción e inicia sesión ou crea unha conta. A configuración reanúdase no formulario do local na mesma pestana. O servidor conecta o local con Cloud despois de que o gardes e se reinicie. A última páxina da configuración di se o servidor se conectou; tamén podes comprobalo en **Sistema → Servizos na nube**.
+Abre a configuración no enderezo propio do servidor, normalmente `https://waitron.local`, non no seu enderezo IP. Escolle **Prepara o teu local** e introduce os datos de Administrador. Se aparece **Inicia sesión en Waitron Cloud**, escolle esa opción e inicia sesión ou crea unha conta. A configuración reanúdase no formulario do local na mesma pestana. O servidor conecta o local con Cloud despois de que o gardes e se reinicie. A última páxina da configuración di se o servidor se conectou; tamén podes comprobalo en **Sistema → Servizos na nube**.
 
 O formulario do local mostra a conta de Waitron Cloud coa que iniciaches sesión. Se non é a correcta, escolle **Usa outra conta** e volve iniciar sesión. A configuración conserva os datos de Administrador.
 

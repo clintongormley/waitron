@@ -151,7 +151,7 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
   "live_source.export": "Exportación de configuración",
   "live_source.export_help_label": "Axuda sobre a exportación de configuración",
   "live_source.export_help":
-    "Escolle a configuración cifrada que exportaste do teu restaurante preparado ou actual.",
+    "Escolle a exportación de configuración cifrada do teu local preparado ou actual.",
   "live_source.passphrase": "Contrasinal de exportación",
   "live_source.passphrase_short": "Introduce un contrasinal de polo menos 12 caracteres.",
   "live_source.passphrase_hint": "A que se usou ao exportar",
@@ -178,7 +178,7 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
   "config_preview.module.staffing": "Planificación de persoal",
   "config_preview.module.bookings": "Reservas",
   "config_preview.reconnect.core": "Impresoras",
-  "config_preview.choice_heading": "De quen é este restaurante?",
+  "config_preview.choice_heading": "De quen é este local?",
   "config_preview.not_copied": "Non se copian as vendas nin os rexistros fiscais.",
   "config_preview.same.heading": "Mismo NIF",
   "config_preview.same.copy": "{legalName} ({taxId})",

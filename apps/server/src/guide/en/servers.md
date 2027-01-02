@@ -8,7 +8,7 @@ as Google VPN, can stop it opening `waitron.local`: switch the VPN off on device
 
 ## When you open the spare box {#spare}
 
-If you see **This is the venue’s spare box**, open the main box to reach the restaurant screens
+If you see **This is the venue’s spare box**, open the main box to reach the venue screens
 and data, with **Open the main box** when the page shows it. The spare takes no sales and offers no dashboard sign-in.
 
 The spare’s page also tells you how the main box looks from the spare. If the main box has stopped
@@ -41,7 +41,7 @@ Because `waitron.local` reaches the main box, use the new box's own IP address.
 Open the link on its screen, such as `http://192.168.1.20/setup/trust`. You do not need to install the new box's certificate: accept
 your browser's warning, choose **Join or recover** on the first screen, then **Add a spare box**.
 If you choose **Continue to setup** there instead, "Set up this box" says when it finds another
-Waitron box running a restaurant on the network and offers **Join it as a spare** first, which opens
+Waitron box running a venue on the network and offers **Join it as a spare** first, which opens
 the same join page.
 
 Enter the main box's address by its name, `https://waitron.local`, and choose **Join**; its IP
@@ -72,7 +72,7 @@ the start.
 
 On the main box, open **System → Servers** and find the **Main box** and **Spare box** rows. On the spare's row, check its delay in seconds and **Last copy received**.
 Keep both boxes switched on. If the copy is more than a minute behind or **The box cannot tell how recent the copy is** stays on screen,
-check that the spare is connected to the restaurant's network. **Rebuilding the copy** means you should leave both boxes on while the copy is restored.
+check that the spare is connected to the venue's network. **Rebuilding the copy** means you should leave both boxes on while the copy is restored.
 
 A switch first brings this spare's copy up to date. Check the copy offered on the handover page before switching.
 The bell and **Box status** warn when sending or applying changes is delayed, or the spare cannot be reached for two minutes.
@@ -83,7 +83,7 @@ and **Clear from list** as directed on the reset page.
 
 ## Print a QR code for each box {#switch-label}
 
-A new restaurant's box offers its QR code on its **Setup complete** page, and a spare on its own page:
+A new venue's box offers its QR code on its **Setup complete** page, and a spare on its own page:
 choose **Print QR code** and attach it to that box. To print one again, open **System → Servers** on the main box, open the box's row menu, choose **Print QR code**, then **Print**. If the main box fails, scan the spare's QR code with any till or phone on the venue's
 network to open its [switch page](servers.md#emergency).
 
@@ -449,7 +449,7 @@ After a box becomes the main box, open the **Scheduled backup** page in **Backup
 
 ## Connect to Waitron Cloud during setup {#setup-cloud-sign-in}
 
-Open setup at the box's own address, usually `https://waitron.local`, not at its IP address. Choose **Prepare your restaurant**
+Open setup at the box's own address, usually `https://waitron.local`, not at its IP address. Choose **Prepare your venue**
 and enter the administrator’s details. If setup then offers **Sign in to Waitron Cloud**, choose it
 and sign in or create an account. Setup resumes at the venue form in the same tab. The box connects
 the venue to Cloud after you save it and the box restarts. Setup’s last page

@@ -24,8 +24,8 @@ Si afegeixes el teu propi servidor de correu, introdueix-ne les dades i envia un
 només prova servidors de correu que permeten iniciar sessió amb usuari i contrasenya.
 Si el teu accepta correu sense iniciar sessió, omet-lo si l’assistent t’ho permet. Si no, fes servir un servidor
 amb inici de sessió durant la configuració. Després afegeix el teu a **Sistema → Correu electrònic**, on pots deixar desactivada l’opció
-**Fes servir l’autenticació**. Pots ometre el servidor de correu a **Inicia un restaurant nou**, en desenvolupament o si
-has iniciat sessió a Waitron Cloud a **Prepara el teu restaurant**. Un servidor connectat a
+**Fes servir l’autenticació**. Pots ometre el servidor de correu a **Inicia un local nou**, en desenvolupament o si
+has iniciat sessió a Waitron Cloud a **Prepara el teu local**. Un servidor connectat a
 Cloud envia els correus a través de Cloud mentre no té cap servidor de correu propi.
 Cloud no envia [alguns avisos sobre el servidor](box-status.md#emails), com ara el que diu que el
 servidor principal espera el de reserva. Per rebre’ls necessites un servidor de correu propi.

@@ -17,8 +17,7 @@ export const initialOwnerStrings = {
   en: {
     secureSetup: "Setup needs a secure connection.",
     cannotContinue: "Waitron cannot use what was entered so far, so setup cannot carry on.",
-    startOptions:
-      "Start again. You can then set up a new restaurant, or recover yours from a backup.",
+    startOptions: "Start again. You can then set up a new venue, or recover yours from a backup.",
     settingsUnusable: "This box's settings are damaged or missing, and could not be restored.",
     reportSent: "A report has been sent to Waitron.",
     settingsSecure: "Restoring them needs a secure connection.",
@@ -29,15 +28,15 @@ export const initialOwnerStrings = {
     settingsNeedKey: "You need the master key. It is on the first page of the recovery pack.",
     settingsUntilChoice:
       "This box cannot be used until you recover from backup or set it up again.",
-    settingsNoOther: "No other box is taking sales for this restaurant.",
+    settingsNoOther: "No other box is taking sales for this venue.",
     settingsRestore: "Restore settings",
     didNotStart: "Waitron did not start",
     spareOne: "A spare will not send it. The old files stay on this box if there is room.",
     spareMany: "A spare will not send them. The old files stay on this box if there is room.",
     unsentOne: "1 invoice record on this box has not been sent to the tax agency.",
     unsentMany: "{count} invoice records on this box have not been sent to the tax agency.",
-    salesWarning: "Sales made after the last backup may be lost.",
-    withoutBackup: "Only if there is no backup. The restaurant starts without its data.",
+    salesWarning: "Sales after the last backup may be lost.",
+    withoutBackup: "Only if there is no backup. The venue starts without its data.",
     setupAgain: "Set up again",
     anotherBox: "Is this the main box or a spare?",
     tookOver: "Box {id} was set up to replace this one",
@@ -126,7 +125,7 @@ export const initialOwnerStrings = {
     cannotContinue:
       "Waitron no puede usar los datos introducidos hasta ahora y la configuración no puede continuar.",
     startOptions:
-      "Empieza de nuevo. Podrás configurar un restaurante nuevo o recuperar el tuyo desde una copia de seguridad.",
+      "Empieza de nuevo. Podrás configurar un local nuevo o recuperar el tuyo desde una copia de seguridad.",
     settingsUnusable:
       "Los ajustes de este servidor están dañados o faltan, y no se han podido restaurar.",
     reportSent: "Se ha enviado un informe a Waitron.",
@@ -140,7 +139,7 @@ export const initialOwnerStrings = {
       "Necesitas la clave maestra. Está en la primera página del paquete de recuperación.",
     settingsUntilChoice:
       "Este servidor no se puede usar hasta que recuperes desde una copia de seguridad o lo configures de nuevo.",
-    settingsNoOther: "Ningún otro servidor registra ventas de este restaurante.",
+    settingsNoOther: "Ningún otro servidor registra ventas de este local.",
     settingsRestore: "Restaurar los ajustes",
     didNotStart: "Waitron no ha arrancado",
     spareOne:
@@ -152,7 +151,7 @@ export const initialOwnerStrings = {
     unsentMany:
       "En este servidor hay {count} registros de facturación que no se han enviado a la Agencia Tributaria.",
     salesWarning: "Las ventas posteriores a la última copia de seguridad se pueden perder.",
-    withoutBackup: "Solo si no hay copia de seguridad. El restaurante empieza sin sus datos.",
+    withoutBackup: "Solo si no hay copia de seguridad. El local empieza sin sus datos.",
     setupAgain: "Configurar de nuevo",
     anotherBox: "¿Es este el servidor principal o uno de reserva?",
     tookOver: "El servidor {id} se configuró para sustituir a este",
@@ -249,7 +248,7 @@ export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string>
   cannotContinue:
     "Waitron no pot fer servir les dades introduïdes fins ara i la configuració no pot continuar.",
   startOptions:
-    "Torna a començar. Podràs configurar un restaurant nou o recuperar el teu des d’una còpia de seguretat.",
+    "Torna a començar. Podràs configurar un local nou o recuperar el teu des d’una còpia de seguretat.",
   settingsUnusable:
     "La configuració d’aquest servidor està malmesa o falta i no s’ha pogut restaurar.",
   reportSent: "S’ha enviat un informe a Waitron.",
@@ -262,7 +261,7 @@ export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string>
   settingsNeedKey: "Necessites la clau mestra. És a la primera pàgina del paquet de recuperació.",
   settingsUntilChoice:
     "Aquest servidor no es pot fer servir fins que el recuperis des d’una còpia de seguretat o el tornis a configurar.",
-  settingsNoOther: "Cap altre servidor registra vendes d’aquest restaurant.",
+  settingsNoOther: "Cap altre servidor registra vendes d’aquest local.",
   settingsRestore: "Restaura la configuració",
   didNotStart: "Waitron no s’ha iniciat",
   spareOne:
@@ -275,7 +274,7 @@ export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string>
     "En aquest servidor hi ha {count} registres de facturació que no s’han enviat a l’Agència Tributària.",
   salesWarning: "Es poden perdre les vendes posteriors a l’última còpia de seguretat.",
   withoutBackup:
-    "Només si no hi ha cap còpia de seguretat. El restaurant comença sense les seves dades.",
+    "Només si no hi ha cap còpia de seguretat. El local comença sense les seves dades.",
   setupAgain: "Torna a configurar",
   anotherBox: "Aquest servidor és el principal o un de reserva?",
   tookOver: "El servidor {id} es va configurar per substituir aquest",
@@ -373,7 +372,7 @@ export const initialOwnerValencia = {
     "El servidor no ha confirmat si ha atès esta petició. Torna a carregar la pàgina per a comprovar-ho.",
   missingDatabase: "Falta la base de dades d’esta configuració, així que no es pot continuar.",
   withoutBackup:
-    "Només si no hi ha cap còpia de seguretat. El restaurant comença sense les seues dades.",
+    "Només si no hi ha cap còpia de seguretat. El local comença sense les seues dades.",
   settingsNeedKey:
     "Necessites la clau mestra. Està en la primera pàgina del paquet de recuperació.",
   settingsUnusable:
@@ -384,7 +383,7 @@ export const initialOwnerValencia = {
   settingsUntil: "Este servidor no es pot fer servir fins que es restaure la configuració.",
   settingsUntilChoice:
     "Este servidor no es pot fer servir fins que el recuperes des d’una còpia de seguretat o el tornes a configurar.",
-  settingsNoOther: "Cap altre servidor registra vendes d’este restaurant.",
+  settingsNoOther: "Cap altre servidor registra vendes d’este local.",
   didNotStart: "Waitron no s’ha iniciat",
   spareOne:
     "Un servidor de reserva no l’enviarà. Els fitxers antics es conserven en este servidor si hi ha espai.",
@@ -457,7 +456,7 @@ const galicianOwnerWords: typeof initialOwnerCa = {
   cannotContinue:
     "Waitron non pode usar os datos introducidos ata agora e a configuración non pode continuar.",
   startOptions:
-    "Comeza de novo. Poderás configurar un restaurante novo ou recuperar o teu desde unha copia de seguridade.",
+    "Comeza de novo. Poderás configurar un local novo ou recuperar o teu desde unha copia de seguridade.",
   settingsUnusable: "Falta a configuración deste servidor ou está danada e non se puido restaurar.",
   reportSent: "Enviouse un informe a Waitron.",
   settingsSecure: "Para restaurala cómpre unha conexión segura.",
@@ -469,7 +468,7 @@ const galicianOwnerWords: typeof initialOwnerCa = {
   settingsNeedKey: "Precisas a chave mestra. Está na primeira páxina do paquete de recuperación.",
   settingsUntilChoice:
     "Este servidor non se pode usar ata que o recuperes desde unha copia de seguridade ou o configures de novo.",
-  settingsNoOther: "Ningún outro servidor rexistra vendas deste restaurante.",
+  settingsNoOther: "Ningún outro servidor rexistra vendas deste local.",
   settingsRestore: "Restaurar a configuración",
   didNotStart: "Waitron non se iniciou",
   spareOne:
@@ -480,7 +479,7 @@ const galicianOwnerWords: typeof initialOwnerCa = {
   unsentMany:
     "Neste servidor hai {count} rexistros de facturación que non se enviaron á Axencia Tributaria.",
   salesWarning: "Pódense perder as vendas posteriores á última copia de seguridade.",
-  withoutBackup: "Só se non hai copia de seguridade. O restaurante empeza sen os seus datos.",
+  withoutBackup: "Só se non hai copia de seguridade. O local empeza sen os seus datos.",
   setupAgain: "Configurar de novo",
   anotherBox: "É este o servidor principal ou un de reserva?",
   tookOver: "O servidor {id} configurouse para substituír este",
@@ -582,7 +581,7 @@ const basqueOwnerWords: typeof initialOwnerCa = {
   cannotContinue:
     "Waitronek ezin ditu orain arte sartutako datuak erabili eta konfigurazioak ezin du aurrera egin.",
   startOptions:
-    "Hasi berriro. Jatetxe berri bat konfiguratu edo zurea segurtasun-kopia batetik leheneratu ahal izango duzu.",
+    "Hasi berriro. Lokal berri bat konfiguratu edo zurea segurtasun-kopia batetik leheneratu ahal izango duzu.",
   settingsUnusable:
     "Zerbitzari honen ezarpenak hondatuta daude edo falta dira, eta ezin izan dira leheneratu.",
   reportSent: "Txosten bat bidali da Waitronera.",
@@ -595,7 +594,7 @@ const basqueOwnerWords: typeof initialOwnerCa = {
   settingsNeedKey: "Gako nagusia behar duzu. Berreskuratze-paketearen lehen orrian dago.",
   settingsUntilChoice:
     "Ezin da zerbitzari hau erabili segurtasun-kopia batetik leheneratu edo berriro konfiguratu arte.",
-  settingsNoOther: "Beste zerbitzaririk ez da ari jatetxe honetako salmentak erregistratzen.",
+  settingsNoOther: "Beste zerbitzaririk ez da ari lokal honetako salmentak erregistratzen.",
   settingsRestore: "Leheneratu ezarpenak",
   didNotStart: "Waitron ez da abiarazi",
   spareOne:
@@ -607,7 +606,7 @@ const basqueOwnerWords: typeof initialOwnerCa = {
   unsentMany:
     "Waitron zerbitzari honetan, {count} fakturazio-erregistro ez zaizkio bidali Zerga Agentziari.",
   salesWarning: "Baliteke azken segurtasun-kopiaren ondorengo salmentak galtzea.",
-  withoutBackup: "Segurtasun-kopiarik ez badago bakarrik. Jatetxea bere daturik gabe hasten da.",
+  withoutBackup: "Segurtasun-kopiarik ez badago bakarrik. Lokala bere daturik gabe hasten da.",
   setupAgain: "Konfiguratu berriro",
   anotherBox: "Hau zerbitzari nagusia da ala ordezkoa?",
   tookOver: "{id} zerbitzaria hau ordezkatzeko konfiguratu zen",

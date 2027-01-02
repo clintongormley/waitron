@@ -84,7 +84,7 @@ differences on top of ten quiet minutes (`apps/server/src/restore-stream.test.ts
 shutdown confirmation case). There is no checkbox to override this check.
 
 If the box cannot use the copy, "This box cannot restore this backup" gives the reason.
-**Choose another backup** returns to "Join or recover an existing restaurant". For Cloud, it returns
+**Choose another backup** returns to "Join or recover an existing venue". For Cloud, it returns
 to the Cloud page and its list of copies (`restore-check.ts`, `restore.cannot.another`).
 
 Use the master key for the copy. Choose its recovery pack PDF, scan the pack or type the key.
@@ -117,13 +117,13 @@ other venues so that only one fresh setup or recovery runs at a time.
 
 If the page offers **Recover from backup** and **Set up again**, choose **Recover from backup**
 and have the backup’s master key ready. You may lose sales made after that backup. **Set up again** opens a fresh setup
-instead. If setup stopped before the restaurant could trade, choose **Start again**.
+instead. If setup stopped before the venue could trade, choose **Start again**.
 
 If another box is running Waitron and you see **Add this box as a spare**, choose it. After
 the restart, enter the main box’s address to join it. To continue with recovery or a fresh
 setup on this box, choose **Set up this box as the main Waitron server**. Confirm that choice
 or **Start again** only if any replacement box is switched off for good. The box sets its old files aside and
-restarts. After **Start again**, choose **Join or recover a restaurant**. After **Recover from backup**, the page
+restarts. After **Start again**, choose **Join or recover a venue**. After **Recover from backup**, the page
 opens that choice of recovery sources for you. Choose your copy and follow
 [Check the selected copy](#check-the-selected-copy) and [Start the restore](#start-the-restore).
 
@@ -133,7 +133,7 @@ If the backup has no usable time zone, the clock times show UTC. Recovery keeps 
 
 ### Confirm the backup
 
-If another box still runs the restaurant, choose **Add this box as a spare** to join it.
+If another box still runs the venue, choose **Add this box as a spare** to join it.
 Set up this box as the main box only when the old box, its replacement and any spare
 boxes are off for good. Check the number shown if another box took over.
 

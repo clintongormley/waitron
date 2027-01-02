@@ -114,7 +114,7 @@ it("keeps a damaged sales file and its log together on confirmed Move", async ()
   const page = await entry.app.request("/?report&from-setup&box-language=en-GB");
   expect(page.status).toBe(200);
   const html = (await page.text()).replaceAll("<wbr>", "");
-  expect(html).toContain("Waitron cannot open this restaurant");
+  expect(html).toContain("Waitron cannot open this venue");
   expect(html).toContain("provisioning.database_unreachable");
   expect(html).toContain("Nothing about this failure has been sent to Waitron.");
   const download = await (await entry.app.request("/recovery-api/report")).text();

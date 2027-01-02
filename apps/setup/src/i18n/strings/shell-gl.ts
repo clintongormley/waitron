@@ -83,7 +83,7 @@ export const shellGl: Record<keyof typeof shellEn, string> = {
   "shell.provision.usb_demo_refused":
     "Demostración non está dispoñible nun servidor instalado desde a memoria USB de Waitron. Volve cargar a páxina e escolle outra opción.",
   "shell.provision.throwaway_refused":
-    "Este servidor está preparado para vendas reais, polo que Demostración e Prepara o teu restaurante non están dispoñibles. Volve cargar a páxina e escolle outra opción.",
+    "Este servidor está preparado para vendas reais, polo que Demostración e Prepara o teu local non están dispoñibles. Volve cargar a páxina e escolle outra opción.",
   "shell.disk_master_key.unavailable":
     "Este servidor non puido preparar o disco para a chave mestra porque o servizo de disco non estaba dispoñible. Téntao de novo dentro dun minuto.",
   "shell.disk_master_key.retry":

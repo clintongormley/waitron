@@ -124,9 +124,9 @@ export const finishGl: Record<keyof typeof finishEn, string> = {
   "done.joined.heading": "Este servidor xa se incorporou",
   "done.joining.status": "Incorporación en curso. Pode tardar uns minutos.",
   "done.joining.copy_waiting":
-    "Incorporación en curso. Esperando a que o servidor principal envíe a súa copia dos datos do restaurante.",
+    "Incorporación en curso. Esperando a que o servidor principal envíe a súa copia dos datos do local.",
   "done.joining.copy_restoring":
-    "Incorporación en curso. Copiando os datos do restaurante desde o servidor principal. O servidor principal segue vendendo.",
+    "Incorporación en curso. Copiando os datos do local desde o servidor principal. O servidor principal segue vendendo.",
   "done.joining.copy_ready":
     "Incorporación en curso. A copia está completa e este servidor estase a reiniciar.",
   "done.joining.copy_older":
@@ -135,10 +135,10 @@ export const finishGl: Record<keyof typeof finishEn, string> = {
   "done.joining.older_guide": "Como instalar Waitron",
   "done.joining.ended_heading": "O servidor principal retirou este servidor",
   "done.joining.ended_status":
-    "Alguén escolleu «Retira do local» no servidor principal antes de que chegase a primeira copia dos datos do restaurante. Este servidor deixou de esperar e non será o servidor de reserva.",
+    "Alguén escolleu «Retira do local» no servidor principal antes de que chegase a primeira copia dos datos do local. Este servidor deixou de esperar e non será o servidor de reserva.",
   "done.joining.ended_help": "Abre a páxina Servidores do servidor principal.",
   "done.joining.lost_before":
-    "Esta páxina xa non pode comunicarse con este servidor. Adoita ocorrer cando se reinicia para incorporarse ao local e pasa a usar o certificado de seguridade do restaurante, que este navegador non aceptou. A",
+    "Esta páxina xa non pode comunicarse con este servidor. Adoita ocorrer cando se reinicia para incorporarse ao local e pasa a usar o certificado de seguridade do local, que este navegador non aceptou. A",
   "done.joining.lost_link": "páxina Servidores",
   "done.joining.lost_after":
     "do servidor principal amosa o estado deste servidor se figura na lista.",
@@ -146,12 +146,12 @@ export const finishGl: Record<keyof typeof finishEn, string> = {
   "done.task.in_progress": "En curso",
   "done.task.ended": "Terminado",
   "done.task.to_do": "Pendente",
-  "done.task.join": "Incorpórate ao restaurante",
+  "done.task.join": "Incorpórate ao local",
   "done.task.label": "Imprime o código QR deste servidor",
   "done.task.label_why":
     "Imprime o código QR e pégao neste servidor. Se o servidor principal falla, podes escanear o código QR cun punto de venda ou un móbil da rede do local para converter este servidor de reserva no novo servidor principal.",
   "done.label.why":
-    "Imprime o código QR e pégao neste servidor. Cada servidor do restaurante ten un: se o servidor principal falla, escanea o código QR dun servidor de reserva cun punto de venda ou un móbil da rede do local para cambiar a ese servidor.",
+    "Imprime o código QR e pégao neste servidor. Cada servidor do local ten un: se o servidor principal falla, escanea o código QR dun servidor de reserva cun punto de venda ou un móbil da rede do local para cambiar a ese servidor.",
   "done.label.print": "Imprime o código QR",
   "done.label.words":
     "Se o servidor principal falla, escanea isto cun punto de venda ou un móbil da rede do local",

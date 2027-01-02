@@ -24,7 +24,7 @@ The box must run a Waitron release. None has been published yet. On any other bu
 after a Live setup is refused as `server.unreleased_build` and the recovery page says "Waitron
 is not installed correctly on this box". Choose **Technical details** at the bottom to see the code.
 
-Choose **Start a new restaurant** in the local setup wizard and enter the administrator details.
+Choose **Start a new venue** in the local setup wizard and enter the administrator details.
 If you start empty for a Spanish venue that files with AEAT, choose the certificate before you
 enter the venue details. Check the tax ID and legal name the certificate supplies, and correct
 the legal name if needed. If you imported a prepared configuration, review whether it belongs
@@ -91,7 +91,7 @@ If you see **Stop this setup**, choose **Cancel** to let the other person contin
 their attempt and restarts the box. It keeps the files. Choose **Reconnect** after the restart.
 
 On the stopped setup page, **Start again** opens the choice of a new setup or a restore after the
-box restarts. If Waitron cannot open the restaurant’s data, choose **Recover from backup** or
+box restarts. If Waitron cannot open the venue’s data, choose **Recover from backup** or
 **Set up again**. [Check what you can recover](hour-recovery.md#recover-while-first-setup-is-blocked)
 before you choose. Keep the state and venue folders intact if the outcome is uncertain.
 
@@ -150,7 +150,7 @@ changes nothing, says what happened, and is refused with `setup.attempt_conflict
 (same file, "a retained setup (%s) is refused before any question, and nothing on disk changes").
 If the box shows **Setup stopped before it finished**, choose **Start again**. Confirm only
 if any replacement box is switched off for good. Wait for the box to set the files aside and
-restart before you run the command again. If Waitron cannot open your restaurant’s data,
+restart before you run the command again. If Waitron cannot open your venue’s data,
 [check what you can recover](hour-recovery.md#recover-while-first-setup-is-blocked) first.
 
 `--yes` does not

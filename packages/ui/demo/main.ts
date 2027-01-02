@@ -137,7 +137,7 @@ const panel = (theme: "light" | "dark") => `
     ></wt-sum-lines>
     <div>
       <wt-choice-row heading="Demo">A practice server. Nothing is filed to AEAT.</wt-choice-row>
-      <wt-choice-row heading="Prepare your restaurant">Enter your real menus, then practise.</wt-choice-row>
+      <wt-choice-row heading="Prepare your venue">Enter your real menus, then practise.</wt-choice-row>
       <wt-choice-row heading="Live">The real thing. Every sale is filed to AEAT.</wt-choice-row>
     </div>
     <wt-toast open message="2 new alerts" close-label="Close" duration="0"></wt-toast>

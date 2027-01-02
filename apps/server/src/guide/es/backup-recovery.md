@@ -38,19 +38,19 @@ Si solo tienes una copia anterior al traspaso, perderás todo el trabajo posteri
 
 La copia del servidor de sustitución deja fuera las ventas que este servidor registró entre el momento en que el otro se hizo cargo y la parada de este. Después de restaurar aquí, esas ventas solo quedarán en la copia de la base de datos anterior que Waitron guarda aparte. Conserva esa copia si este servidor pudo registrar ventas durante ese tiempo. Si la descartas, perderás esas ventas.
 
-## Si se interrumpe la configuración o Waitron no puede abrir los datos de tu restaurante {#interrupted-setup}
+## Si se interrumpe la configuración o Waitron no puede abrir los datos de tu local {#interrupted-setup}
 
-Si la página ofrece **Restaurar los ajustes**, conservas la carta, las facturas y todas las ventas, incluso las posteriores a la última copia de seguridad. Introduce la clave maestra del paquete de recuperación con el que se protegieron los ajustes. Comprueba que ningún otro servidor registra ventas de este restaurante, marca la casilla y elige **Restaurar los ajustes**.
+Si la página ofrece **Restaurar los ajustes**, conservas la carta, las facturas y todas las ventas, incluso las posteriores a la última copia de seguridad. Introduce la clave maestra del paquete de recuperación con el que se protegieron los ajustes. Comprueba que ningún otro servidor registra ventas de este local, marca la casilla y elige **Restaurar los ajustes**.
 
-Si Waitron no se ha iniciado y ves **Abrir la configuración**, elige esta opción para ver las dos formas de recuperar el restaurante. Si te lo pide, introduce el correo y la contraseña de un administrador o la clave maestra. **Volver** vuelve a la página anterior sin mover ningún archivo.
+Si Waitron no se ha iniciado y ves **Abrir la configuración**, elige esta opción para ver las dos formas de recuperar el local. Si te lo pide, introduce el correo y la contraseña de un administrador o la clave maestra. **Volver** vuelve a la página anterior sin mover ningún archivo.
 
 Si la página ofrece **Recuperar desde una copia de seguridad** y **Configurar de nuevo**, elige **Recuperar desde una copia de seguridad** y ten a mano la clave maestra de la copia. Puedes perder las ventas posteriores a esa copia. Si no tienes una copia, elige **Configurar de nuevo** para introducir los datos desde cero.
 
-Ambas opciones apartan los archivos anteriores en el servidor. Si el servidor está configurado para practicar pero contiene ventas reales, o al revés, introduce el correo y la contraseña de un administrador o la clave maestra. Si la página indica que se interrumpió la configuración inicial o que Waitron no puede abrir los datos del restaurante, no necesitas contraseña. Tras elegir **Recuperar desde una copia de seguridad**, verás las opciones de recuperación al reiniciarse el servidor. Si hay otro servidor con Waitron en marcha, elige **Añadir este servidor como reserva** para abrir la página de unión tras el reinicio. Elige **Configurar este como servidor Waitron principal** solo si el servidor de sustitución, de haberlo, está apagado definitivamente.
+Ambas opciones apartan los archivos anteriores en el servidor. Si el servidor está configurado para practicar pero contiene ventas reales, o al revés, introduce el correo y la contraseña de un administrador o la clave maestra. Si la página indica que se interrumpió la configuración inicial o que Waitron no puede abrir los datos de este local, no necesitas contraseña. Tras elegir **Recuperar desde una copia de seguridad**, verás las opciones de recuperación al reiniciarse el servidor. Si hay otro servidor con Waitron en marcha, elige **Añadir este servidor como reserva** para abrir la página de unión tras el reinicio. Elige **Configurar este como servidor Waitron principal** solo si el servidor de sustitución, de haberlo, está apagado definitivamente.
 
 Vuelve a cargar la pestaña que usaste para la configuración. Si ves **Detener esta configuración**, elige **Cancelar** para que la otra persona pueda continuar. Si la detienes, termina su configuración y el servidor se reinicia. Pulsa **Reconectar** cuando vuelva a arrancar.
 
-Si la configuración se detuvo antes de terminar, elige **Empezar de nuevo**. Tras el reinicio podrás configurar un restaurante nuevo o restaurar una copia.
+Si la configuración se detuvo antes de terminar, elige **Empezar de nuevo**. Tras el reinicio podrás configurar un local nuevo o restaurar una copia.
 
 Si la página dice **La nueva configuración de este servidor no terminó**,
 elige **Recuperar desde una copia de seguridad**. Elige **Configurar de nuevo** solo si no tienes copia.
@@ -82,13 +82,13 @@ Apaga el servidor anterior y coordínate con los otros locales: solo una persona
 ## Elige tu copia {#source}
 
 En un servidor nuevo no hace falta instalar su certificado: acepta el aviso del navegador
-y elige **Unirse o recuperar** en la primera pantalla. En «Unirse a un restaurante existente o
+y elige **Unirse o recuperar** en la primera pantalla. En «Unirse a un local existente o
 recuperarlo», elige **Restaurar desde mi ubicación de la copia de seguridad** para una copia programada o la copia en directo en tu
-propio almacenamiento, o **Restaurar desde una copia de seguridad** para un archivo local. Para una copia de Waitron Cloud, elige **Restaurar desde una copia
+propio almacenamiento, o **Restaurar desde una copia de seguridad** para un archivo de copia de seguridad. Para una copia de Waitron Cloud, elige **Restaurar desde una copia
 de seguridad** y después **Restaurar desde Waitron Cloud**.
 
 **Añadir un servidor de reserva**: este servidor se une al principal y guarda una copia de los datos del
-restaurante. Cuando termina de unirse, puede sustituirlo: consulta [Traspasar el local a un servidor
+local. Cuando termina de unirse, puede sustituirlo: consulta [Traspasar el local a un servidor
 de reserva](servers.md#hand-over) e [Iniciar aquí si ha fallado el servidor principal](servers.md#emergency).
 Un servidor nuevo no puede unirse a un principal que ya no está: en ese caso, elige una opción de
 restauración.
@@ -139,7 +139,7 @@ Cuando restauras desde una memoria USB o un disco, mantén esta página abierta 
 copia el archivo. Si la página se cierra antes de que termine la copia, el servidor deja de copiar y no
 restaura nada: abre la página y vuelve a restaurar.
 
-Después elige **Revisar copia**. Si te lo pregunta, elige **Configurar este como servidor Waitron principal** solo si el servidor anterior, el que lo sustituyó y los de reserva están apagados definitivamente. Si otro servidor sigue gestionando el restaurante, elige **Añadir este servidor como reserva** para unirte a él. Si la página indica que un servidor seguía en marcha, comprueba de nuevo qué servidor sigue en marcha antes de elegir.
+Después elige **Revisar copia**. Si te lo pregunta, elige **Configurar este como servidor Waitron principal** solo si el servidor anterior, el que lo sustituyó y los de reserva están apagados definitivamente. Si otro servidor sigue gestionando el local, elige **Añadir este servidor como reserva** para unirte a él. Si la página indica que un servidor seguía en marcha, comprueba de nuevo qué servidor sigue en marcha antes de elegir.
 
 La página muestra el local, la empresa y la fecha de la copia, y
 su **Modo**, **En vivo** o **Preparación o demostración**; **Más sobre esta copia** muestra el
@@ -167,7 +167,7 @@ Elige **Restaurar la copia**.
 Si aparece «El servidor anterior ha estado activo hace poco, así que puede que siga funcionando» al revisar una copia en directo de Cloud, asegúrate de que el servidor anterior esté apagado, espera 11 minutos y vuelve a elegir **Revisar copia**.
 
 Si aparece «Este servidor no puede restaurar esta copia», **Elegir otra copia** te devuelve
-a «Unirse a un restaurante existente o recuperarlo». Para una copia de Waitron Cloud, te
+a «Unirse a un local existente o recuperarlo». Para una copia de Waitron Cloud, te
 devuelve a la lista de copias.
 
 Conserva los paquetes de recuperación anteriores. Puede que necesites una de sus claves
@@ -292,7 +292,7 @@ Si sigue guardada una restauración anterior, se ejecutará cuando arranque el s
 Hasta que eliges el botón de restaurar, la página conserva lo que introdujiste solo mientras sigue
 abierta. Cambiar el archivo, los datos de la ubicación de la copia de seguridad o la clave descarta lo que comprobó, y al recargar se abre
 la primera pantalla de la página; desde ahí elige **Unirse o recuperar**, o en «Configura este
-servidor» **Unirse a un restaurante o recuperarlo** (**Recuperar un restaurante** cuando esa página
+servidor» **Unirse a un local o recuperarlo** (**Recuperar un local** cuando esa página
 ha encontrado otro servidor Waitron), y empieza de nuevo la restauración. Si el servidor rechaza la restauración, la página vuelve al formulario o a «¿Restaurar esta copia de seguridad?». La página conserva la clave que usaste para abrir el archivo o la copia en directo. Vuelve a introducir la clave cuando te la pidan los datos de recuperación.
 
 Cuando empieza la restauración, la página dice «Configurando este servidor» y te pide que la
