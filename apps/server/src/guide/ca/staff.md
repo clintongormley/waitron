@@ -381,7 +381,7 @@ impressora utilitzable que marquis per a una feina passa a ser la predeterminada
 **Fes-la predeterminada** per triar quina fan servir les caixes que segueixen aquest perfil. Selecciona l’encapçalament d’una columna
 per ordenar la taula. Tria els lectors de targetes a sota.
 
-Si no pots desar el perfil perquè s’ha eliminat un lector, no es desa cap canvi. Revisa els lectors seleccionats i torna a desar.
+El perfil i els seus lectors de targetes es desen junts.
 
 Per imprimir els tiquets de les estacions, tria la impressora a **Estacions de preparació**.
 

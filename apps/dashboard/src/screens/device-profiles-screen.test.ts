@@ -4405,7 +4405,7 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
     await save(el);
     expect(api.updateDeviceProfile).toHaveBeenCalledTimes(1);
     expect(el.shadowRoot!.querySelector("[data-test=editor-form]")).not.toBeNull();
-    expect(shownText(el)).toContain(codeMessage("reader.not_found"));
+    expect(shownText(el)).toContain(t("device_profiles.reader_deleted"));
   });
 
   /** The profile lists r1; Save adds r2 as its default, and r2 was deleted in another tab. */
@@ -4432,8 +4432,11 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
   }
 
   it.each([
-    ["en", "That card reader no longer exists."],
-    ["es", "Ese lector de tarjetas ya no existe."],
+    ["en", "Not saved: a card reader chosen for this profile was deleted. Check the card readers."],
+    [
+      "es",
+      "No se ha guardado: se ha eliminado un lector de tarjetas elegido para este perfil. Revisa los lectores de tarjetas.",
+    ],
   ] as const)(
     "a deleted reader in the reader list is refused on Save in %s, then read again: gone from the list and the default",
     async (locale, sentence) => {
@@ -4551,7 +4554,7 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
     );
     await vi.waitFor(() => expect(vi.mocked(api.listReaders).mock.calls.length).toBe(reads + 1));
     await flush(el);
-    expect(bottom(el)).toBe(codeMessage("reader.not_found"));
+    expect(bottom(el)).toBe(t("device_profiles.reader_deleted"));
   });
 
   it.each(["answers", "fails"] as const)(
@@ -4741,7 +4744,7 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
       answer.reject({ code: "reader.not_found" });
       await flush(el);
       await flush(el);
-      expect(shownText(el)).not.toContain(codeMessage("reader.not_found"));
+      expect(shownText(el)).not.toContain(t("device_profiles.reader_deleted"));
     });
   });
 

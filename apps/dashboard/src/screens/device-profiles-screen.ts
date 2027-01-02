@@ -2480,8 +2480,14 @@ export class DeviceProfilesScreen extends LitElement {
     const ordering = this.#ordering();
     const ownMarked = Object.keys(this.#ownErrors()).length > 0;
     const save = this.#saveState();
+    const request =
+      this.errorKey === "reader.not_found"
+        ? t("device_profiles.reader_deleted")
+        : this.errorKey === null
+          ? undefined
+          : codeMessage(this.errorKey);
     const message = this.#feedback.message(
-      { request: this.errorKey === null ? undefined : codeMessage(this.errorKey), ...unshown },
+      { request, ...unshown },
       new Set(FIELDS.filter((field) => errors[field])),
       invalidFieldsMessage,
     );

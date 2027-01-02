@@ -381,7 +381,7 @@ impressora utilitzable que marques per a una faena passa a ser la predeterminada
 **Fes-la predeterminada** per a triar quina usen les caixes que seguixen este perfil. Selecciona l’encapçalament d’una columna
 per a ordenar la taula. Tria els lectors de targetes a sota.
 
-Si no pots guardar el perfil perquè s’ha eliminat un lector, no es guarda cap canvi. Revisa els lectors seleccionats i torna a guardar.
+El perfil i els seus lectors de targetes es guarden junts.
 
 Per a imprimir els tiquets de les estacions, tria la impressora a **Estacions de preparació**.
 

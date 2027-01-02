@@ -107,6 +107,8 @@ export const galicianDevices = {
   "device_profiles.title": galicianSignInAndShell["nav.device_profiles"],
   "device_profiles.create": "Engade un perfil",
   "device_profiles.add_title": "Engade un perfil",
+  "device_profiles.reader_deleted":
+    "Non se gardou: eliminouse un lector de tarxetas escollido para este perfil. Revisa os lectores de tarxetas.",
   "device_profiles.purpose_lead":
     "Para que se usarán os dispositivos deste perfil? Activaremos as funcións habituais dese tipo de dispositivo. Podes cambialas no seguinte paso.",
   "device_profiles.purpose.counter": "Punto de venda do mostrador",
