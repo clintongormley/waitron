@@ -294,6 +294,9 @@ describe("listSwapsForPerson", () => {
     );
     const offer = (personId: string) =>
       run((tx) => offerSwap(tx, { requestId, personId, toShiftId: null }));
+    const inactive = await seedPerson(suite.db, "inactive colleague");
+    await suite.db.run(sql`update persons set status='suspended' where id=${inactive}`);
+    expect(await read(inactive)).toEqual([]);
     const first = await offer(other);
     expect(await read(third)).toMatchObject([{ id: requestId, toPersonId: null }]);
     expect(JSON.stringify(await read(third))).not.toContain(first);

@@ -53,10 +53,12 @@ export async function listScheduleSwaps(
     ...(row.offers ?? []),
     ...(row.myOffer ? [row.myOffer] : []),
   ]);
-  const shifts = all.flatMap((row) => [
-    [row.fromShiftId, row.fromShift] as const,
-    [row.toShiftId, row.toShift] as const,
-  ]);
+  const shifts = all
+    .filter((row) => !row.paused)
+    .flatMap((row) => [
+      [row.fromShiftId, row.fromShift] as const,
+      [row.toShiftId, row.toShift] as const,
+    ]);
   const ids = new Set(shifts.flatMap(([id, timing]) => (id && timing ? [id] : [])));
   const descriptions = await describe(tx, [...ids]);
   for (const [id, timing] of shifts) {

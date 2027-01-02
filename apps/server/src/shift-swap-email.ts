@@ -1,6 +1,6 @@
 import { and, eq, ne, isNotNull } from "drizzle-orm";
 import { enqueueMail, MAIL_LIFETIME_MS, readVenue, type Transaction } from "@waitron/db";
-import { persons } from "@waitron/identity";
+import { persons, inspectsInvoicesOnly, readPersonAuthority } from "@waitron/identity";
 import type { WaitronModule } from "@waitron/module";
 import { requestSwap, offerSwap, selectSwapShifts, shiftSwaps } from "@waitron/workforce";
 import { shiftSwapEmail, type ShiftSwapFacts } from "@waitron/ui-core/email";
@@ -29,6 +29,10 @@ async function openSwap(tx: Transaction, id: string, now: Date) {
   return { row, sender, recipient, first };
 }
 
+export async function mayReceiveShiftRequest(tx: Transaction, personId: string) {
+  return !inspectsInvoicesOnly(await readPersonAuthority(tx, personId));
+}
+
 async function notify(tx: Transaction, id: string) {
   const now = new Date();
   const current = await openSwap(tx, id, now);
@@ -46,7 +50,7 @@ async function notify(tx: Transaction, id: string) {
     );
   const notAfter = new Date(Math.min(first, now.getTime() + MAIL_LIFETIME_MS.shift_swap));
   for (const person of recipients) {
-    if (person.email?.trim())
+    if (person.email?.trim() && (await mayReceiveShiftRequest(tx, person.id)))
       await enqueueMail(tx, {
         kind: "shift_swap",
         dedupeKey: "shift_swap:" + id + ":" + person.id,
@@ -81,7 +85,12 @@ export function shiftSwapMail(venueLanguage: string, describe: WaitronModule["de
       return null;
     const { row, sender } = current;
     const [person] = await tx.select().from(persons).where(eq(persons.id, mail.personId));
-    if (person?.status !== "active" || !person.email?.trim()) return null;
+    if (
+      person?.status !== "active" ||
+      !person.email?.trim() ||
+      !(await mayReceiveShiftRequest(tx, person.id))
+    )
+      return null;
     const [author] = await tx
       .select({ name: persons.displayName })
       .from(persons)

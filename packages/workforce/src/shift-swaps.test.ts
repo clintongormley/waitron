@@ -89,6 +89,50 @@ describe("requests to anybody", () => {
     return { requester, toPerson, fromShift, requestId, offer };
   }
 
+  it("lets Pat cover Friday after the Monday shift Pat offered has started", async () => {
+    const { requester, toPerson, fromShift, rosterVersionId } =
+      await twoPeopleAndAShift("2027-03-08");
+    await suite.db.run(
+      sql`update shifts set starts_at='2027-03-12T09:00:00Z',ends_at='2027-03-12T17:00:00Z' where id=${fromShift}`,
+    );
+    const toShiftId = await insertDraftShift(suite.db, {
+      personId: toPerson,
+      rosterVersionId,
+      startsAt: "2027-03-08T09:00:00Z",
+      endsAt: "2027-03-08T17:00:00Z",
+    });
+    await run((tx) => new WorkforceBackend().publishRoster(tx, { versionId: rosterVersionId }));
+    expect(
+      await codeOfRejection(() =>
+        run((tx) =>
+          requestSwap(tx, {
+            requestedByPersonId: requester,
+            fromShiftId: fromShift,
+            toPersonId: null,
+            toShiftId,
+          }),
+        ),
+      ),
+    ).toBe("management.request_invalid");
+    const requestId = await run((tx) =>
+      requestSwap(tx, {
+        requestedByPersonId: requester,
+        fromShiftId: fromShift,
+        toPersonId: null,
+        toShiftId: null,
+      }),
+    );
+    await run((tx) => offerSwap(tx, { requestId, personId: toPerson, toShiftId }));
+    vi.setSystemTime(new Date("2027-03-08T09:00:00Z"));
+    const replacement = await run((tx) =>
+      offerSwap(tx, { requestId, personId: toPerson, toShiftId: null }),
+    );
+    expect(await run((tx) => listSwapsForPerson(tx, { personId: requester }))).toMatchObject([
+      { id: requestId, offers: [{ id: replacement }] },
+    ]);
+    await run((tx) => withdrawSwap(tx, { personId: requester, swapId: requestId }));
+  });
+
   it("only the asker can choose one offer for a manager to decide", async () => {
     const { requester, toPerson, requestId, offer, fromShift } = await ask("2027-02-01");
     const other = await seedPerson(suite.db, "alternative");
@@ -100,6 +144,11 @@ describe("requests to anybody", () => {
     const second = await offer(other);
     expect(await codeOfRejection(() => accept(first, toPerson))).toBe("swap.not_permitted");
     await accept(second, requester);
+    expect(
+      await codeOfRejection(() =>
+        run((tx) => withdrawSwap(tx, { swapId: first, personId: toPerson })),
+      ),
+    ).toBe("swap.not_found");
     expect(await codeOfRejection(() => accept(first, requester))).toBe("swap.not_found");
     expect(await codeOfRejection(() => offer(toPerson))).toBe("swap.not_found");
     expect((await run(listPendingSwaps)).filter((r) => r.fromShiftId === fromShift)).toMatchObject([

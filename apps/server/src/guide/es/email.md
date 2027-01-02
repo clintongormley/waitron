@@ -113,7 +113,7 @@ mientras Waitron Cloud envíe tus correos. Para los fallos de entrega de los úl
 verás la dirección, el mensaje, la fecha y la hora en la zona horaria de tu dispositivo, y el motivo.
 
 Puedes volver a enviar una factura, un informe diario de ventas, un aviso del servidor, una pregunta
-de asistencia o un recordatorio mensual de Horas. **Reintentar envío** aparece mientras el servidor
+de asistencia, un correo de cobertura o cambio de turno o un recordatorio mensual de Horas. **Reintentar envío** aparece mientras el servidor
 pueda volver a preparar el mensaje para la misma dirección. Para las preguntas de asistencia, el
 servidor termina primero de procesar los cambios de ese día.
 

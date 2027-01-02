@@ -576,9 +576,17 @@ describe("mountScheduleApi — swaps", () => {
       periodStart: "2026-01-01",
       periodEnd: "2026-12-31",
     });
-    const res = await send(mountApp(), "POST", `/api/schedule/swaps/${swapId}/accept`, {
-      cookie: await cookieFor(me, "1111"),
-    });
+    const app = mountApp(async () => new Map([[fromShiftId, "Draft kitchen"]]));
+    const cookie = await cookieFor(me, "1111");
+    const rows = await send(app, "GET", "/api/schedule/swaps", { cookie });
+    expect(await rows.json()).toContainEqual(
+      expect.objectContaining({
+        id: swapId,
+        paused: true,
+        fromShift: expect.not.objectContaining({ description: "Draft kitchen" }),
+      }),
+    );
+    const res = await send(app, "POST", `/api/schedule/swaps/${swapId}/accept`, { cookie });
     expect(res.status).toBe(409);
     expect(await res.json()).toMatchObject({ error: { code: "swap.shift_unavailable" } });
   });

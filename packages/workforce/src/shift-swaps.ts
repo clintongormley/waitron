@@ -1,5 +1,5 @@
 import { shiftLocalDate } from "./shift-local-date.js";
-import { eq, sql, type SQL, type SQLWrapper } from "drizzle-orm";
+import { and, eq, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { newId, nowIso, type Transaction } from "@waitron/db";
 import { persons } from "@waitron/identity";
@@ -84,10 +84,11 @@ export async function offerSwap(
     throw new AppError("swap.not_found", { swapId: requestId });
   const { requestedByPersonId, fromShiftId } = request;
   if (personId === requestedByPersonId) throw new AppError("swap.not_permitted", { personId });
-  const { rows } = await tx.execute(
-    sql`select 1 from shift_swaps where request_id = ${requestId} and to_person_id = ${personId}`,
+  const earlier = await selectSwapShifts(tx).where(
+    and(eq(shiftSwaps.requestId, requestId), eq(shiftSwaps.toPersonId, personId)),
   );
-  if (rows.length) throw new AppError("swap.not_acceptable", { swapId: requestId });
+  if (visibleSwaps(earlier).length)
+    throw new AppError("swap.not_acceptable", { swapId: requestId });
   return insertSwap(
     tx,
     { requestedByPersonId, fromShiftId, toPersonId: personId, toShiftId },
@@ -113,6 +114,7 @@ export async function acceptSwap(tx: Transaction, input: AcceptSwapInput): Promi
     throw new AppError("swap.not_found", { swapId: input.swapId });
   }
   const { requestId } = row;
+  // Check identity before disclosing the state of another person’s swap.
   const chooser = requestId ? row.swap.requestedByPersonId : row.swap.toPersonId;
   if (chooser !== input.acceptingPersonId) {
     throw new AppError("swap.not_permitted", { personId: input.acceptingPersonId });

@@ -112,7 +112,7 @@ Amb **Gestiona els permisos del personal**, obri **Sistema → Correu electròni
 dels últims 31 dies veuràs l’adreça, el missatge, la data i l’hora en el fus horari del dispositiu i el motiu.
 
 Pots tornar a enviar una factura, un informe diari de vendes, un avís del servidor, una consulta
-de fitxatge o un recordatori mensual d’hores. **Torna a enviar el correu** apareix mentres el servidor
+de fitxatge, un correu de cobertura o canvi de torn o un recordatori mensual d’hores. **Torna a enviar el correu** apareix mentres el servidor
 puga recrear el missatge per a la mateixa adreça. Per a les consultes de fitxatge, primer acaba
 de processar els canvis del dia.
 
