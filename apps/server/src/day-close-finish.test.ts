@@ -996,6 +996,30 @@ describe("a bill staff cancelled while it held the guest's money", () => {
     ).toEqual([{ applied: 600, tip: 0 }]);
   });
 
+  it.each([
+    ["with a receipt", true, [2000, -2000]],
+    ["with no receipt", false, []],
+  ])(
+    "is closed after only its own money went back, and its tip is listed and goes back the next day, filing nothing: %s",
+    async (_, printed, sales) => {
+      await setTipsForTest(venue().db, true);
+      onTestFinished(() => setTipsForTest(venue().db, false));
+      const cancelled = await cancelledTable({ printed, method: "card", tip: "1.00" });
+      const { billId, paymentId, partyId } = cancelled;
+      ok(await giveBack(cancelled));
+      expect(["open", "placed"]).toContain(steps.billOf(billId).status);
+      expect(tableOf(partyId!)).toEqual({ state: "open", closedBy: null });
+
+      await closeDay();
+
+      const closed = { status: "settled", filed: sales, left: [] };
+      expect(await standing(billId)).toEqual({ ...closed, overpaid: 100 });
+      expect(tableOf(partyId!)).toEqual({ state: "closed", closedBy: null });
+      ok(await settled.refund(billId, paymentId, "1.00", { overpaid: true }));
+      expect(await standing(billId)).toEqual({ ...closed, overpaid: 0 });
+    },
+  );
+
   it("is never issued a receipt, should a dish be on it", async () => {
     const { billId } = await cancelledTable({ printed: false });
     const other = await seatedWith(venue(), "Octopus");

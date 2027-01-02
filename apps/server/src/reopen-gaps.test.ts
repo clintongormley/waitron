@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { isTipUsed } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -13,7 +13,6 @@ import { clockDayAfter } from "./testing/later-sale-date-fixture.js";
 import * as orders from "./testing/order-venue.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { closeUnchanged, reopenInPlace } from "./testing/split-after-print-fixture.js";
-import { readBillEditState } from "./bill-editing.js";
 import { listCounterWaiting } from "./working-order-counter.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import "./errors.js";
@@ -185,8 +184,9 @@ it("takes 5.00 off a Counter order paid and not handed over, which then waits at
   expect(await waiting()).toEqual([]);
 });
 
-const byCard = (entry: "reader" | "manual") => async () => {
-  const { tabId } = await bills.seatedWith(venue, "Octopus");
+/** Pays €20.00 by card with a €30.00 tip on a new table bill of `dishes`. */
+async function cardWithTip(entry: "reader" | "manual", ...dishes: string[]) {
+  const { tabId } = await bills.seatedWith(venue, ...dishes);
   const { payment } = await post(`working-orders/${tabId}/payments`, {
     submissionId: randomUUID(),
     kind: "contribution",
@@ -198,12 +198,12 @@ const byCard = (entry: "reader" | "manual") => async () => {
     addedTip: "30.00",
   });
   return [tabId, (payment as { id: string }).id] as const;
-};
+}
 
 /** A closed €20.00 meal whose payment holds a €30.00 tip. */
 const closedWithTip = {
-  reader: byCard("reader"),
-  terminal: byCard("manual"),
+  reader: () => cardWithTip("reader", "Octopus"),
+  terminal: () => cardWithTip("manual", "Octopus"),
   /** €50.00 in cash, €30.00 of it kept as a tip once the bill came to €20.00. */
   async cash() {
     const { tabId } = await bills.seatedWith(venue, "Octopus", "Red wine bottle");
@@ -230,7 +230,7 @@ const refundsOf = (billId: string) =>
     .map(({ method, applied, tip }) => ({ method, applied, tip }));
 
 it.each(["reader", "terminal", "cash"] as const)(
-  "gives back 27.00 of a 20.00 meal with a 30.00 tip the next day, by %s, and keeps 3.00 as the tip once the bill is paid again",
+  "gives back 27.00 of the 30.00 tip on a 20.00 meal the next day, by %s: the meal stays paid and closing the bill files nothing",
   async (how) => {
     const [tabId, paymentId] = await closedWithTip[how]();
     const closed = await read(tabId);
@@ -238,31 +238,24 @@ it.each(["reader", "terminal", "cash"] as const)(
     const app = venue.appAt(await clockDayAfter(venue, tabId));
     const approver = { personId: venue.adminId, pin: "1234" };
     ok(await reopenInPlace(venue, tabId, { app, approver }));
+    const reopened = await read(tabId);
+    expect(reopened).toMatchObject({ status: "open", outstanding: "0.00", overpaid: "0.00" });
     const more = { app, ...(how === "terminal" && { manualConfirmed: true }) };
-    const back = (applied: string, tip: string, submissionId = randomUUID()) =>
-      refund(tabId, paymentId, applied, { ...more, tip, submissionId });
+    const back = (tip: string, submissionId = randomUUID()) =>
+      refund(tabId, paymentId, "0.00", { ...more, tip, submissionId });
 
     const sent = randomUUID();
-    const given = ok(await back("20.00", "7.00", sent)).refund;
-    expect(ok(await back("20.00", "7.00", sent)).refund).toEqual(given);
+    const given = ok(await back("27.00", sent)).refund;
+    expect(ok(await back("27.00", sent)).refund).toEqual(given);
     const method = how === "cash" ? "cash" : "card";
-    expect(refundsOf(tabId)).toEqual([{ method, applied: 2000, tip: 700 }]);
-    const owing = { status: "open", outstanding: "20.00", overpaid: "0.00", tips: "23.00" };
-    expect(await read(tabId)).toMatchObject(owing);
-    expect(await back("0.00", "23.01")).toMatchObject({
+    expect(refundsOf(tabId)).toEqual([{ method, applied: 0, tip: 2700 }]);
+    expect(await read(tabId)).toEqual({ ...reopened, tips: "3.00" });
+    expect(await back("3.01")).toMatchObject({
       status: 422,
-      json: { code: "bill.refund_exceeds_payment", params: { applied: "0.00", tip: "23.00" } },
+      json: { code: "bill.refund_exceeds_payment", params: { applied: "20.00", tip: "3.00" } },
     });
 
-    ok(
-      await bills.send(app, venue.cookie, "POST", `/api/working-orders/${tabId}/use-tip`, {
-        submissionId: randomUUID(),
-        amount: "20.00",
-        outstanding: "20.00",
-        expectedEdit: await bills.inTx(venue, (tx) => readBillEditState(tx, tabId)),
-        shownInvoice: null,
-      }),
-    );
+    ok(await closeUnchanged(venue, tabId));
     expect(await read(tabId)).toEqual({ ...closed, tips: "3.00" });
     const { id: paper } = venue.db.get<{ id: string }>(
       sql`select id from sales where ${receiptOf(tabId)!} in (id, corrects_sale_id) order by rowid desc`,
@@ -270,10 +263,65 @@ it.each(["reader", "terminal", "cash"] as const)(
     const { payments } = await bills.inTx(venue, (tx) =>
       readTransactionReceipt(venue.backend, tx, venue.cfg, saleId(paper)),
     );
-    const refunds = [{ method, amount: "20.00", tip: "7.00" }];
+    const refunds = [{ method, amount: "0.00", tip: "27.00" }];
     expect(payments).toEqual([
       expect.objectContaining({ method, amount: "23.00", tip: "3.00", refunds }),
     ]);
-    expect(refundsOf(tabId)).toHaveLength(1);
+  },
+);
+
+describe.each([
+  ["an open bill with no receipt yet", ["Octopus", "Croquettes"], "open", "10.00"],
+  ["a closed bill", ["Octopus"], "settled", "0.00"],
+] as const)("the tip alone of a card payment on %s", (_, dishes, status, outstanding) => {
+  it.each([
+    ["by reader", "reader", {}],
+    ["by separate terminal", "manual", { manualConfirmed: true }],
+    ["in cash", "reader", { cashInstead: true }],
+    ["outside Waitron", "reader", { outside: true, outsideNote: "Bizum" }],
+  ] as const)(
+    "goes back %s, 27.00 of 30.00: the bill owes the same and nothing is filed",
+    async (_way, entry, more) => {
+      const [tabId, paymentId] = await cardWithTip(entry, ...dishes);
+      const before = await read(tabId);
+      expect(before).toMatchObject({ status, outstanding, overpaid: "0.00", tips: "30.00" });
+      const given = ok(await refund(tabId, paymentId, "0.00", { tip: "27.00", ...more })).refund;
+      expect(given).toMatchObject({
+        appliedAmount: "0.00",
+        tipAmount: "27.00",
+        state: "completed",
+        ...("cashInstead" in more && { method: "cash" }),
+        ...("outside" in more && { method: "outside_waitron" }),
+      });
+      expect(await read(tabId)).toEqual({ ...before, tips: "3.00" });
+    },
+  );
+});
+
+it("gives back no more than the tip left on an open bill, and no tip with only part of the payment", async () => {
+  const [tabId, paymentId] = await cardWithTip("reader", "Octopus", "Croquettes");
+  ok(await refund(tabId, paymentId, "0.00", { tip: "27.00" }));
+  const before = await read(tabId);
+  for (const [applied, tip] of [
+    ["0.00", "3.01"],
+    ["5.00", "1.00"],
+  ] as const)
+    expect(await refund(tabId, paymentId, applied, { tip })).toMatchObject({
+      status: 422,
+      json: { code: "bill.refund_exceeds_payment", params: { applied: "20.00", tip: "3.00" } },
+    });
+  expect(await read(tabId)).toEqual(before);
+});
+
+it.each([
+  ["all", "30.00", "0.00"],
+  ["7.00", "7.00", "23.00"],
+])(
+  "still gives back a whole payment with %s of its tip at once on an open bill",
+  async (_, tip, tips) => {
+    const [tabId, paymentId] = await cardWithTip("reader", "Octopus", "Croquettes");
+    const before = await read(tabId);
+    ok(await refund(tabId, paymentId, "20.00", { tip }));
+    expect(await read(tabId)).toEqual({ ...before, outstanding: "30.00", tips });
   },
 );
