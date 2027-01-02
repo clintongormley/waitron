@@ -17,6 +17,7 @@ import {
   encodePathSegment,
   baseStyles,
   buttonRowStyles,
+  fitButtonRow,
   pageTitleStyles,
   focusFirstInvalid,
   FormFeedback,
@@ -1458,7 +1459,7 @@ export class PaymentsScreen extends LitElement {
 
   #billActions(target: BillTarget, key: string, counted = false): TemplateResult {
     const checking = isChecking(this.pressedCheck, target.row);
-    return html`<div class="button-row">
+    return html`<div class="button-row" ${fitButtonRow()}>
       ${
         counted
           ? nothing
@@ -1659,7 +1660,7 @@ export class PaymentsScreen extends LitElement {
       <h2 id="bill-recovery-heading">${t("payments.bill.heading")}</h2>
       ${toCheck ? html`<p>${t("payments.bill.intro")}</p>` : nothing}
       ${this.billResult && !this.billResult.refused ? html`<p data-test="bill-action-result" role="status">${this.billResult.text}</p>` : nothing}
-      <div class="check-actions button-row">
+      <div class="check-actions button-row tools" ${fitButtonRow()}>
         <wt-button
           variant="secondary"
           data-test="refresh-bill-recovery"
@@ -1988,19 +1989,7 @@ export class PaymentsScreen extends LitElement {
         <p>${this.#providerName(row.provider!)} · ${this.#partialAmounts(row)}</p>
         ${row.billState === "failed" ? html`<p>${t("payments.partial.failed_link")}</p>` : nothing}
       </div>
-      <div class="button-row">
-        <wt-button
-          variant="secondary"
-          data-test=${`release-partial-${id}`}
-          aria-label=${`${t("payments.partial.confirm")}: ${this.#billOrder(row)}`}
-          ?disabled=${this.billBusy}
-          @click=${() => {
-            this.#clearBillRefusal();
-            this.retainingPartial = false;
-            this.confirmingPartial = row;
-          }}
-          >${t("payments.partial.confirm")}</wt-button
-        >
+      <div class="button-row" ${fitButtonRow()}>
         ${
           row.retention
             ? html`<wt-button
@@ -2016,6 +2005,18 @@ export class PaymentsScreen extends LitElement {
               >`
             : nothing
         }
+        <wt-button
+          variant="secondary"
+          data-test=${`release-partial-${id}`}
+          aria-label=${`${t("payments.partial.confirm")}: ${this.#billOrder(row)}`}
+          ?disabled=${this.billBusy}
+          @click=${() => {
+            this.#clearBillRefusal();
+            this.retainingPartial = false;
+            this.confirmingPartial = row;
+          }}
+          >${t("payments.partial.confirm")}</wt-button
+        >
       </div>
     </li>`;
   }

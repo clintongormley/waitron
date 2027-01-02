@@ -1157,6 +1157,9 @@ describe("a stuck refund action refused for a missing permission", () => {
     expect(button.textContent!.trim()).toBe(t("permission_sign_in.heading"));
     expect(button.previousElementSibling).toBe(q(el, "[data-test=refresh-bill-recovery]"));
     expect(getComputedStyle(button.parentElement!).flexWrap).toBe("wrap");
+    el.style.width = "900px";
+    const refresh = button.previousElementSibling!.getBoundingClientRect();
+    expect(button.getBoundingClientRect().left - refresh.right).toBe(8);
     const loads = vi.mocked(api.listStuckBillRefunds).mock.calls.length;
     button.click();
     await flush(el);
@@ -2221,6 +2224,17 @@ describe("a failed read of one of the lists on Check card payments", () => {
     retention: { remaining: "8.50", applied: "8.00", tip: "0.50", outstanding: "2.00" },
     partialRefund: { paymentId: "part", captured: "12.50", refunded: "4.00", remaining: "8.50" },
   };
+
+  it("puts Retain before Confirm full refund and stacks long checks at phone width", async () => {
+    const api = listsApi({});
+    (api.listStuckBillPayments as Mock).mockResolvedValue([PAYMENT, PARTIAL]);
+    const el = await mount(api);
+    el.style.width = "356px";
+    const retain = q(el, "[data-test=retain-partial-part]")!;
+    expect.soft(retain.nextElementSibling).toBe(q(el, "[data-test=release-partial-part]"));
+    const check = q(el, "[data-test=check-bill-payment-bp-1]")!;
+    await expect.poll(() => check.offsetWidth).toBe(check.parentElement!.offsetWidth);
+  });
 
   /** The page with a refused check's floating box on it; the list then answers with `rows`. */
   async function refused(
