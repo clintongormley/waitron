@@ -562,7 +562,7 @@ async function receiptOriginal(
 
 const SALE_LOCATION_READ = /from "sales" inner join "nodes"/;
 const PRINTER_INFO_READ =
-  /^select "id", "name", "kind", "portable", "active", "held_by_device_id" from "printers"/;
+  /^select "id", "name", "kind", "portable", "active", (?:"has_cash_drawer", "paper_width", "resolution", "deleted_at", )?"held_by_device_id" from "printers"/;
 
 type Prepared = { sql: string; params: unknown[] };
 
