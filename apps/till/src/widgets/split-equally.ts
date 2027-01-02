@@ -68,7 +68,7 @@ export class TillSplitEqually extends LitElement {
   /** The guests the record counts as paid, in order. */
   @property({ attribute: false }) paid: readonly PaidShare[] = [];
 
-  /** Guests are splitting on their phones: the count is of those still to pay, wherever others paid. */
+  /** A shared split counts only those still to pay, wherever the others paid. */
   @property({ type: Boolean }) byPhone = false;
 
   /** The number is being sent; `failed` is why the last one sent was not taken. */

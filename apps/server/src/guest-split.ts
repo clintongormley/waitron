@@ -33,7 +33,7 @@ export interface SplitPress {
   submissionId: string;
   billId: string;
   /** `paid`: on a change, how many people the phone or till showed as paid for when it was sent. A
-   * till's change has no `tip`, and keeps the one the split has. */
+   * till sends no `tip`. Only an active split keeps its tip. */
   set: { kind: "start" | "change"; people: number; tip?: ChosenTip; paid?: number };
 }
 
@@ -233,7 +233,7 @@ export async function saveGuestShare(
 }
 
 /** Starts the bill's split or changes who is still to pay, once for each submission. With no phone's
- * `pass` it is a till changing a split it was shown: a number too high to share is lowered. */
+ * `pass` it is a till setting the number left: a number too high to share is lowered. */
 export async function setGuestSplit(
   tx: Transaction,
   { submissionId, billId, set }: SplitPress,
@@ -258,7 +258,7 @@ export async function setGuestSplit(
       await refuseUnansweredCopiedBill(tx, [billId]);
       const active = await readGuestSplit(tx, bill, false);
       const { latest, covered } = await savedSplit(tx, bill, true);
-      if (set.kind === "change" && !active) throw refuse("split.none");
+      if (pass !== null && set.kind === "change" && !active) throw refuse("split.none");
       if (set.kind === "start" && active) throw refuse("split.exists");
       // Whoever paid since the phone last looked was one of the people it counted.
       let people = active ? Math.max(1, set.people + set.paid! - covered) : set.people;
@@ -266,13 +266,12 @@ export async function setGuestSplit(
       if (pass === null) people = Math.min(people, cents, MAX_GUEST_COUNT);
       if (!isValidGuestCount(people) || people > cents)
         throw new GuestPaymentRefusal(400, "request.invalid", { field: "set.people" });
-      const { tip = latest?.tip ?? null } = set;
+      const { tip = active ? latest!.tip : null } = set;
       if (set.tip && !(await readPaymentsSettings(tx)).doc.tipsEnabled)
         throw refuse("bill.tip_not_allowed");
-      const before =
-        set.kind === "change"
-          ? latest!.before
-          : (await tablePayments(tx, billId)).map(({ row }) => row.id);
+      const before = active
+        ? latest!.before
+        : (await tablePayments(tx, billId)).map(({ row }) => row.id);
       return { no: (latest?.no ?? 0) + 1, total: people + covered, tip, before };
     },
   );

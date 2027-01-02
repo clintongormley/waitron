@@ -6,6 +6,7 @@ import {
   billPayments,
   deviceProfiles,
   devices,
+  floorZones,
   invoiceDeliveries,
   personRoles,
   refunds,
@@ -34,7 +35,11 @@ import { createCustomerMenuApp } from "./customer-menu-public.js";
 import { collectionPaymentRoutes } from "./online-payment.js";
 import { insertPartyBill } from "./parties.js";
 import { mergeBills } from "./testing/bill-action-fixture.js";
-import { billRefundFields, observedPaymentBody } from "./testing/bill-payment-fixture.js";
+import {
+  billRefundFields,
+  billShare,
+  observedPaymentBody,
+} from "./testing/bill-payment-fixture.js";
 import {
   type BillVenue,
   cashPayment,
@@ -147,8 +152,8 @@ async function phonesAt(
   };
   const set = (choice: unknown, submissionId: string = randomUUID(), pass = phone.pass) =>
     post({ submissionId, billId, set: choice }, pass);
-  const read = async (id = billId) => {
-    const result = await view.ordering!.table!(phone.pass, id);
+  const read = async (id = billId, pass = phone.pass) => {
+    const result = await view.ordering!.table!(pass, id);
     if ("error" in result) throw new Error(result.error);
     return result.table.bill!;
   };
@@ -879,6 +884,37 @@ it("answers a till's share with who is left, sent once or twice", async () => {
     });
 });
 
+it("starts four shares from the till once before anyone pays", async () => {
+  const { venue, count, till, read, rows, db, tableId, billId } = await table(...FIVE);
+  const other = await scanTable(db, tableId);
+  venue.app = venue.appWith({ invoiceEmailAvailable: async () => true });
+  const id = randomUUID();
+  const split = { left: 4, paid: 0, shares: Array(4).fill("25.00"), tip: null };
+  expect(await count(4, 0, id)).toMatchObject({ status: 200, json: { split } });
+  expect((await read()).split).toMatchObject(split);
+  expect((await till()).json.split).toEqual((await read()).split);
+  expect(await count(4, 0, id)).toMatchObject({ status: 200, json: { split } });
+  expect(await rows()).toMatchObject([{ kind: "guest.split", submissionId: id }]);
+  expect((await read(billId, other.pass)).split).toMatchObject(split);
+
+  const url = `/api/working-orders/${billId}/payments`;
+  const body = await observedPaymentBody(db, url, billShare("cash", "25.00", { shareOf: 4 }));
+  expect(await send(venue.app, venue.cookie, "POST", url, body)).toMatchObject({ status: 200 });
+  const remaining = { owed: "75.00", split: { left: 3, paid: 1, shares: Array(3).fill("25.00") } };
+  expect(await read()).toMatchObject(remaining);
+  expect(await read(billId, other.pass)).toMatchObject(remaining);
+});
+
+it("starts again from the till without the previous split's tip", async () => {
+  const { venue, set, share, count, read } = await table(...FIVE);
+  venue.app = venue.appWith({ invoiceEmailAvailable: async () => true });
+  await set(start(2, { amount: "10.00" }));
+  await share(2, "50.00");
+  expect((await read()).split).toBeNull();
+  expect(await count(2)).toMatchObject({ status: 200, json: { split: { left: 2 } } });
+  expect((await read()).split).toMatchObject({ tip: null, tips: ["0.00", "0.00"] });
+});
+
 it("changes who is left from a till once, for the phones too", async () => {
   const { set, read, rows, share, till, count } = await table(...FIVE);
   await set(start(4, { amount: "10.00" }));
@@ -967,17 +1003,46 @@ it.each([
   expect(await tableSnapshot(db)).toEqual(before);
 });
 
-it.each(["not split", "with nobody left", "paid", "printed", "reopened", "copied"])(
+it("refuses a till split and payment alike until staff answer a copied bill", async () => {
+  const { venue, billId, count, rows } = await table("Octopus");
+  venue.app = venue.appWith({ invoiceEmailAvailable: async () => true });
+  await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "emergency_switch"));
+  const unanswered = { status: 409, json: { code: "copied_bill.unanswered" } };
+  expect(await cashPayment(venue, venue.cookie, billId, "20.00")).toMatchObject(unanswered);
+  expect(await count(2)).toMatchObject(unanswered);
+  expect(await rows()).toEqual([]);
+});
+
+it("keeps a till split local when the room does not take phone payments", async () => {
+  const { db, venue, count, rows } = await table("Octopus");
+  venue.app = venue.appWith({ invoiceEmailAvailable: async () => true });
+  await db.update(floorZones).set({ phonePayment: false }).where(eq(floorZones.id, venue.zoneId));
+  const reply = await count(2);
+  expect(reply.status).toBe(200);
+  expect(reply.json).not.toHaveProperty("split");
+  expect(await rows()).toEqual([]);
+});
+
+it.each([
+  "without email",
+  "with nobody left and no email",
+  "paid",
+  "printed",
+  "reopened",
+  "copied and without email",
+])(
   "answers a till's number on a bill %s with the bill as it stands, writing nothing",
   async (state) => {
     const { db, venue, billId, partyId, set, share, till, count } = await table("Octopus");
-    if (state !== "not split") await set(start(2));
-    if (state === "with nobody left") await share(2, "10.00");
+    if (["paid", "printed", "reopened"].includes(state))
+      venue.app = venue.appWith({ invoiceEmailAvailable: async () => true });
+    if (state !== "without email") await set(start(2));
+    if (state === "with nobody left and no email") await share(2, "10.00");
     else if (state === "paid")
       expect((await cashPayment(venue, venue.cookie, billId, "20.00")).status).toBe(200);
-    else if (state === "copied")
+    else if (state === "copied and without email")
       await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "emergency_switch"));
-    else if (state !== "not split") await printed(venue, { partyId, tabId: billId });
+    else if (state !== "without email") await printed(venue, { partyId, tabId: billId });
     if (state === "reopened") expect((await reopenInPlace(venue, billId)).status).toBe(200);
     const before = await tableSnapshot(db);
     const { status, json } = await count(2);

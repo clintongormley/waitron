@@ -28,8 +28,7 @@ export type SeparatePayHistory = Pick<
   "enterPayChild" | "backFromPayChild" | "retirePayChild"
 >;
 
-/** Changes how many are still to pay in the phones' split, `paid` being how many the till showed as
- * paid. Answers how many now are, null with nothing owed, or why it was refused. */
+/** Sets the number still to pay. The answer is null when nothing is owed. */
 export type ChangeSplit = (people: number, paid: number) => Promise<number | PayRefusal | null>;
 
 /** What Split equally shows is read from these afresh at every render: the run is the one record
@@ -86,13 +85,12 @@ export class SplitOpening {
     return { ...now, keptCount: this.#kept };
   }
 
-  /** Starts among `guests`, once the box has taken a number changed on the phones' split. */
   async start(pay: TillBillPayDialog, guests: number, start: (guests: number) => void) {
     const { byPhone, startCount, paid } = this.now();
-    if (!byPhone || guests === startCount || !pay.changeSplit) return start(guests);
+    if (!pay.changeSplit || (byPhone && guests === startCount)) return start(guests);
     [this.busy, this.refusal] = [true, null];
     pay.requestUpdate();
-    const left = await pay.changeSplit(guests - paid.length, pay.balance!.split!.paid);
+    const left = await pay.changeSplit(guests - paid.length, pay.balance?.split?.paid ?? 0);
     this.busy = false;
     if (typeof left !== "number") this.refusal = left;
     else if (pay.splitShown === this) start(this.now().paid.length + left);

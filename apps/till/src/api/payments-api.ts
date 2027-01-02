@@ -503,7 +503,7 @@ export interface RefundDestination {
   reason: { code: string } | null;
 }
 
-/** An equal split guests started on their phones: how many people are still to pay and how many are
+/** An equal split shared with guests’ phones: how many people are still to pay and how many are
  * paid for, and each remaining person's share and part of the tip in turn. */
 export interface GuestSplit {
   left: number;
@@ -853,7 +853,7 @@ export class PaymentsApi extends KitchenApi {
       request.entry === "reader" ? { limitMs: TABLE_REQUEST_LIMIT_MS } : undefined,
     );
   }
-  /** Changes who is still to pay in the phones' split; the answer has no `split` once it has ended →
+  /** Sets the number left to pay. Only a shared split still in progress returns `split` →
    * `POST /api/working-orders/:id/guest-split`. */
   changeGuestSplit(
     billId: string,

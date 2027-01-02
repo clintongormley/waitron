@@ -264,7 +264,7 @@ export async function tillBillLink(
   now: number,
   payment?: TablePaymentDeps,
 ) {
-  const table = await currentTable(tx, partyId, "");
+  const table = await currentTable(tx, partyId);
   if (!table) return null;
   const at = eq(diningTables.id, table.tableId);
   const [room] = await tx
@@ -497,7 +497,7 @@ async function guestBills(
   return bills;
 }
 
-async function currentTable(tx: Transaction, partyId: string, scanned: string) {
+export async function currentTable(tx: Transaction, partyId: string, scanned = "") {
   const [table] = await tx
     .select({ tableId: partyTables.tableId })
     .from(partyTables)

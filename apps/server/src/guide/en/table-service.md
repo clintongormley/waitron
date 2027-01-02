@@ -2531,6 +2531,11 @@ guest can add their own. If someone joins or leaves, or the table’s tip is wro
 many are left. Change the number there and press **Start** to change it on the phones too. A share
 taken on the till counts as one person paid.
 
+You can also start the split on the till. Where guests can pay by phone, pressing **Start**
+shows their phones how many people are left to pay. A tip chosen on the till does not show on
+the phones. If you take tips, each guest is asked for their own, unless someone sets one for the
+table with **Change split**.
+
 ## Close a bill with nothing left to pay {#close-paid-bill}
 
 When an open bill with dishes comes to €0.00, or the guests have already paid exactly what it comes to,

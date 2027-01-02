@@ -117,6 +117,15 @@ const startButton = (el: TillApp) =>
 
 const paid = (el: TillApp) => expect.poll(() => paidScreen(el)).not.toBeNull();
 
+it("shares the initial count on Start even when the waiter leaves it unchanged", async () => {
+  const box = boxOf();
+  const el = await openPay(box);
+  await openSplit(el);
+  const initial = people(el).value;
+  await start(el);
+  expect(countsSent(box)).toEqual([{ people: initial, paid: 0 }]);
+});
+
 describe("the split guests started on their phones, opened on the till", () => {
   it.each([
     ["a phone", true],

@@ -2644,6 +2644,11 @@ o se va, o la propina de la mesa está mal, pulsa **Cambiar la división** en un
 faltan por pagar. Cambia ahí el número y pulsa **Empezar** para cambiarlo también en los móviles.
 Una parte cobrada en la caja cuenta como una persona que ya ha pagado.
 
+También puedes iniciar la división en la caja. Si se puede pagar con el móvil, al pulsar
+**Empezar** los móviles muestran cuántas personas faltan por pagar. La propina elegida en la
+caja no aparece en los móviles. Si aceptas propinas, se pregunta a cada cliente por la suya,
+salvo que alguien ponga una para la mesa con **Cambiar la división**.
+
 ## Cerrar una cuenta sin nada por pagar {#close-paid-bill}
 
 Cuando una cuenta abierta con platos suma 0,00 €, o los clientes ya han pagado justo lo que suma,

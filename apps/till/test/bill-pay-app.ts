@@ -546,6 +546,9 @@ export function stubApi(overrides: Record<string, unknown> = {}): TillApi {
     pay: vi.fn().mockRejectedValue({ code: "bill.payments_received" }),
     pendingSimulationOutcome: vi.fn(() => undefined),
     getBillBalance: vi.fn().mockResolvedValue(balanceOf()),
+    changeGuestSplit: vi.fn(function (this: TillApi, billId: string) {
+      return this.getBillBalance(billId);
+    }),
     previewBillPayment: vi.fn().mockResolvedValue(cash("40.00", "10.00")),
     takeBillPayment: vi.fn(),
     previewItemPayment: vi.fn(),

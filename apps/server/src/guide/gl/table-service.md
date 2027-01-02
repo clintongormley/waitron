@@ -2721,6 +2721,11 @@ está mal, preme **Cambiar a división** nun móbil. **Divide en partes iguais**
 a mesma división, coa súa propina e cantas persoas faltan por pagar. Cambia aí o número e preme **Comeza**
 para cambialo tamén nos móbiles. Unha parte cobrada no punto de venda conta como unha persoa que xa pagou.
 
+Tamén podes iniciar a división no punto de venda. Se se pode pagar co móbil, ao premer
+**Comeza** os móbiles mostran cantas persoas faltan por pagar. A propina escollida no punto de
+venda non aparece nos móbiles. Se aceptas propinas, pregúntaselle a cada cliente pola súa, agás
+que alguén poña unha para a mesa con **Cambiar a división**.
+
 ## Pechar unha conta sen nada por pagar {#close-paid-bill}
 
 Cando unha conta aberta con pratos suma 0,00 €, ou os comensais xa pagaron xusto o que suma, aparecen
