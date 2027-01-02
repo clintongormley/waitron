@@ -587,3 +587,88 @@ it("starts again when reopened: no messages and Save quiet", async () => {
   expect(saveOf(el).getAttribute("variant")).toBe("primary");
   expect(saveOf(el).hasAttribute("disabled")).toBe(false);
 });
+
+it("stages an unchanged variant name for its parent on Save", async () => {
+  const edit = {
+    kind: "variant",
+    id: halfPortion.id,
+    language: "en",
+    field: "name",
+    text: "Half portion",
+    expected: "original",
+  };
+  const el = await mountForm({
+    value: halfPortion,
+    api: {
+      ...stubApi(),
+      getContentTranslationTargets: vi.fn().mockResolvedValue({
+        config: { defaultLanguage: "es", languages: ["es", "en"] },
+        rows: [{ name: halfPortion.name, cells: [{ ...edit, eligible: true, was: "Small" }] }],
+      }),
+    },
+  });
+  const submit = vi.fn();
+  el.addEventListener("wt-submit", submit);
+  await expect.element(page.getByText(t("translations.out_of_date"))).toBeVisible();
+  await page
+    .getByRole("button", { name: new RegExp(t("translations.keep_as_is")) })
+    .click({ timeout: 2000 });
+  expect(el.shadowRoot!.textContent).toContain(t("translations.not_saved"));
+  const editButton = el.shadowRoot!.querySelector(".translation-action wt-button")!;
+  expect(editButton.shadowRoot!.activeElement).toBe(
+    page.getByRole("button", { name: t("content_languages.edit_translations") }).element(),
+  );
+  await click(el, "variant-save");
+  expect(submit.mock.calls[0]![0].detail.value.reviewedNames).toEqual({ edits: [edit] });
+});
+
+it.each([undefined, "Starters"])("translates a variant in %s", async (category) => {
+  const suggestDraftNames = vi.fn().mockResolvedValue({ names: { en: "Small plate" } });
+  const el = await mountForm({
+    category,
+    productName: "Soup",
+    api: {
+      ...stubApi(),
+      getContentSuggestions: vi.fn().mockResolvedValue({ service: "on" }),
+      suggestDraftNames,
+    },
+  });
+  await change(el, "name", "Small");
+  await change(el, "customerName-es", "Small bowl");
+  await page.getByRole("button", { name: t("content_languages.edit_translations") }).click();
+  await page
+    .getByRole("button", { name: t("suggestions.translate"), exact: true })
+    .click({ timeout: 2000 });
+  await expect.element(page.getByText("· Soup", { exact: false })).toBeVisible();
+  expect(suggestDraftNames).toHaveBeenCalledWith(
+    {
+      kind: "variant",
+      parent: "Soup",
+      category: category ?? null,
+      staffName: "Small",
+      names: { es: "Small bowl", en: "" },
+    },
+    expect.any(AbortSignal),
+  );
+  await page.getByRole("button", { name: t("action.done"), exact: true }).click();
+  expect(el.shadowRoot!.textContent).toContain("Small plate");
+});
+
+it("leaves manual translation available before naming the parent product", async () => {
+  const el = await mountForm({
+    productName: "",
+    api: {
+      ...stubApi(),
+      getContentSuggestions: vi.fn().mockResolvedValue({ service: "on" }),
+      suggestDraftNames: vi.fn(),
+    },
+  });
+  await change(el, "name", "Small");
+  await page.getByRole("button", { name: t("content_languages.edit_translations") }).click();
+  await expect
+    .element(page.getByRole("button", { name: t("action.done"), exact: true }))
+    .toBeVisible();
+  expect(
+    page.getByRole("button", { name: t("suggestions.translate"), exact: true }).query(),
+  ).toBeNull();
+});

@@ -675,6 +675,31 @@ describe("a save in the translations window", () => {
     return item.id;
   }
 
+  it("the product Save settles only the unchanged name the form reviewed", async () => {
+    const item = await productItem({ ...one, fr: "FR one" });
+    const names = { ...two, fr: "FR one" };
+    await item.save(names);
+    const { expected, text, was } = await cell("product", item.id);
+    expect(was).toBe("ES one");
+    await app((tx) =>
+      saveProductEditor(
+        tx,
+        item.id,
+        {
+          ...editorBody(names),
+          reviewedNames: {
+            edits: [
+              { kind: "product", id: item.id, field: "name", language: "en", expected, text },
+            ],
+          },
+        },
+        "es",
+      ),
+    );
+    expect(await cell("product", item.id)).not.toHaveProperty("was");
+    expect((await cell("product", item.id, "fr")).was).toBe("ES one");
+  });
+
   it("keeps a translation as it is when the same text is saved again", async () => {
     const id = await outOfDateUnit();
     const { saved } = await save([await edit(id, "EN one")]);

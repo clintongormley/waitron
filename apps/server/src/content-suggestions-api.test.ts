@@ -42,6 +42,13 @@ const ORIGIN = "https://waitron.local";
 const CLOUD = "https://cloud.example";
 const JOBS = "/management-api/content-suggestions/jobs";
 const LIST = "/management-api/content-suggestions";
+const ITEM = LIST + "/item";
+const draft = JSON.stringify({
+  kind: "product",
+  staffName: "STAFF Soup",
+  category: null,
+  names: { es: "Soup", en: "" },
+});
 let managerCookie: string;
 let managerId: string;
 let staffCookie: string;
@@ -289,6 +296,7 @@ it.each([ORIGIN, "https://192.168.10.135"])(
 
 it.each([
   ["POST", JOBS, "{}"],
+  ["POST", ITEM, draft],
   ["GET", LIST, undefined],
   ["DELETE", `${LIST}/00000000-0000-4000-8000-000000000000`, undefined],
 ] as const)(
@@ -642,4 +650,73 @@ it("refuses 21 content languages locally without waking the runner", async () =>
     error: { code: "content.suggestion_languages_limit", params: { limit: 20 } },
   });
   expect(wake).not.toHaveBeenCalled();
+});
+
+it("requires paid translation on the main box for one draft", async () => {
+  for (const [options, code] of [
+    [{ connection: { translationService: async () => "off" as const } }, "cloud.not_configured"],
+    [{ isPrimary: () => false }, "cloud.not_primary"],
+  ] as const) {
+    await refused(await send(mount(options), "POST", ITEM, { body: draft }), 409, code);
+  }
+  expect(wake).not.toHaveBeenCalled();
+});
+
+it("keeps an outside draft request open through polling and refuses a competing bulk start", async () => {
+  const f = await connected();
+  try {
+    await bread();
+    const http = new Hono();
+    const runner = mountContentSuggestionsApi(
+      http,
+      { db: suite.db, connection: f.client, context, isPrimary: () => true, wake },
+      () => {},
+    )!;
+    const origin = "https://staff.example.test";
+    const staff = createStaffApp(http, async () => origin);
+    const cookie = await outsideCookie(suite.db, managerId);
+    const reply = send(staff, "POST", origin + ITEM, { cookie, origin, body: draft });
+    await vi.waitFor(() => expect(wake).toHaveBeenCalledOnce());
+    await runner.step();
+    await refused(
+      await send(http, "POST", JOBS, { body: "{}" }),
+      409,
+      "content.suggestion_job_running",
+    );
+    await runToIdle(runner);
+    expect(await (await reply).json()).toEqual({
+      names: { en: "EN STAFF Soup" },
+      placeholder: false,
+    });
+    expect(await jobRows()).toEqual([]);
+  } finally {
+    await f.close();
+  }
+});
+
+it("ends a cancelled item request without an internal error", async () => {
+  const f = await connected();
+  try {
+    await bread();
+    const http = new Hono();
+    const log = vi.fn();
+    mountContentSuggestionsApi(
+      http,
+      { db: suite.db, connection: f.client, context, isPrimary: () => true, wake },
+      log,
+    );
+    const client = new AbortController();
+    const reply = http.request(ITEM, {
+      method: "POST",
+      headers: { cookie: managerCookie, origin: ORIGIN, "content-type": "application/json" },
+      body: draft,
+      signal: client.signal,
+    });
+    await vi.waitFor(() => expect(wake).toHaveBeenCalledOnce());
+    client.abort();
+    expect((await reply).status).toBe(204);
+    expect(log).not.toHaveBeenCalledWith("error", "menu.failed", expect.anything());
+  } finally {
+    await f.close();
+  }
 });

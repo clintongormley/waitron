@@ -1,3 +1,4 @@
+import "@waitron/ui/src/components/wt-spinner.js";
 import "@waitron/ui/src/components/wt-icon-button.js";
 import { photoHref, reasonHref } from "@waitron/dashboard-modules";
 import { courseAddress } from "../screens/courses-address.js";
@@ -184,6 +185,10 @@ export class ContentTranslationWindow extends LitElement {
         justify-content: space-between;
         gap: var(--wt-space-2);
       }
+      .item-details.form {
+        grid-column: 1 / -1;
+        min-block-size: var(--wt-space-6);
+      }
       .item-details span {
         font-size: var(--wt-font-size-sm);
       }
@@ -228,12 +233,14 @@ export class ContentTranslationWindow extends LitElement {
       }
     `,
   ];
+  @property({ attribute: false }) contextName?: string | null;
   @property({ type: Boolean }) fieldsOnly = false;
   @property({ attribute: false }) descriptions?: Record<string, string>;
   @property({ attribute: false }) parentDescriptions?: Record<string, string> | null;
   @property({ attribute: false }) rows: readonly TranslationItem[] = [];
   @property({ attribute: false }) languages: readonly string[] = [];
   @property({ attribute: false }) actions?: HTMLElementTagNameMap["wt-form-actions"] | null;
+  @property({ attribute: false }) translating?: ReadonlySet<string>;
   @property() anchor = "";
   @property({ reflect: true }) main = "";
   @property({ reflect: true }) width: "phone" | "desktop" = "desktop";
@@ -456,9 +463,10 @@ export class ContentTranslationWindow extends LitElement {
           }
           ${
             this.drafts.reviewing
-              ? html`<div class="item-details">
+              ? html`<div class=${this.fieldsOnly ? "item-details form" : "item-details"}>
                   <span class="image-file"
-                    >${t(`content_gaps.kind_${row.kind}`)}${row.parent && row.parent.name !== row.name ? ` · ${row.parent.name}` : nothing}</span
+                    ><span>${t(`content_gaps.kind_${row.kind}`)}</span
+                    >${this.contextName ? ` · ${this.contextName}` : this.contextName === undefined && row.parent && row.parent.name !== row.name ? ` · ${row.parent.name}` : nothing}</span
                   >
                   <slot></slot>
                 </div>`
@@ -572,6 +580,7 @@ export class ContentTranslationWindow extends LitElement {
                                   @focusout=${() => this.#blur()}
                                   @wt-change=${(event: CustomEvent<{ value: string }>) => this.#edit(cell, event)}
                                 >
+                                  ${this.translating?.has(language) ? html`<wt-spinner slot="end"></wt-spinner>` : nothing}
                                   ${
                                     undo
                                       ? html`<wt-icon-button

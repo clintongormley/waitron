@@ -181,6 +181,7 @@ export const catalanLanguageSettings = {
     "El nom no diu què és l’element i no s’ha pogut generar cap suggeriment.",
   "suggestions.capacity":
     "S’han omplert {shown} camps amb suggeriments. Desa’ls per veure la resta.",
+  "suggestions.translate": "Tradueix",
   "suggestions.translate_all": "Tradueix-ho tot",
   "suggestions.review_suggestions": "Revisa",
   "suggestions.accept_all": "Accepta-ho tot",
@@ -273,6 +274,7 @@ export const valencianLanguageSettings = {
   "translations.input_unavailable": "No s’ha pogut preparar este canvi.",
   "suggestions.capacity":
     "S’han omplit {shown} camps amb suggeriments. Guarda’ls per a vore la resta.",
+  "suggestions.translate": "Traduïx",
   "suggestions.translate_all": "Traduïx-ho tot",
   "suggestions.about":
     "Waitron Cloud pot suggerir tots els noms per als clients que falten, en cada idioma. Els clients només els veuen quan els guardes.",

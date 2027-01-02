@@ -1,6 +1,7 @@
+import { randomUUID } from "node:crypto";
 import type { JobDefinition } from "./job-runner.js";
 import { withTransaction, type Database, type Transaction } from "@waitron/db";
-import { hasCode, isAppError, type ErrorCode } from "@waitron/shared";
+import { AppError, hasCode, isAppError, type ErrorCode } from "@waitron/shared";
 import {
   readActiveSuggestionJob,
   recordSuggestionJobEnded,
@@ -164,7 +165,7 @@ export function createContentSuggestionRunner(deps: ContentSuggestionRunnerDeps)
   }
 
   async function abandon(
-    job: SuggestionJobRow,
+    job: Pick<SuggestionJobRow, "id">,
     signal?: AbortSignal,
     atExpiry = false,
   ): Promise<void> {
@@ -177,10 +178,83 @@ export function createContentSuggestionRunner(deps: ContentSuggestionRunnerDeps)
     }
   }
 
+  const drafts = new Map<(signal?: AbortSignal) => Promise<RunnerStep>, (error: unknown) => void>();
+
+  function draft(
+    body: string,
+    client: AbortSignal,
+  ): Promise<{ names: Record<string, string>; placeholder: boolean }> {
+    return new Promise((resolve, reject) => {
+      client.throwIfAborted();
+      const id = randomUUID();
+      let cleanup = false;
+      let started = false;
+      let jobId: string | undefined;
+      function cancel() {
+        if (!started) drafts.delete(advance);
+        reject(client.reason);
+      }
+      async function advance(signal?: AbortSignal): Promise<RunnerStep> {
+        if (cleanup) {
+          await abandon({ id }, signal);
+          drafts.delete(advance);
+          return "again";
+        }
+        let finished = false;
+        try {
+          client.throwIfAborted();
+          if (!jobId) {
+            if ((await deps.connection.translationService()) !== "on")
+              throw new AppError("cloud.not_configured", {});
+            client.throwIfAborted();
+            started = true;
+            jobId = (await translation.submit(id, body, signal)).jobId;
+            return "again";
+          }
+          const { state, reason } = await translation.status(jobId, signal);
+          if (state === "queued" || state === "running") return "wait";
+          const page = state === "done" ? await translation.collect(jobId, 0, signal) : null;
+          await translation.release(jobId, signal);
+          finished = true;
+          const result = page?.results[0];
+          if (!result && reason === "limit_reached")
+            throw new AppError("content.suggestion_limit_reached", { fits: 0 });
+          if (!result && reason === "consent_required")
+            throw new AppError("content.suggestion_consent_required", {});
+          if (!result) throw new AppError("content.suggestion_service_unavailable", {});
+          resolve({ names: result.names, placeholder: result.placeholder });
+        } catch (error) {
+          reject(error);
+          cleanup = started && !finished && !submitRefusal(error);
+        }
+        client.removeEventListener("abort", cancel);
+        if (cleanup) await abandon({ id }, signal);
+        drafts.delete(advance);
+        return "again";
+      }
+      client.addEventListener("abort", cancel, { once: true });
+      drafts.set(advance, (error) => {
+        if (started) return;
+        client.removeEventListener("abort", cancel);
+        drafts.delete(advance);
+        reject(error);
+      });
+    });
+  }
+
   async function step(signal?: AbortSignal): Promise<RunnerStep> {
     if (!deps.isPrimary()) return "idle";
     const job = await withTransaction(deps.db, (tx) => readActiveSuggestionJob(tx));
-    if (!job) return "idle";
+    if (!job) {
+      const advance = drafts.keys().next().value;
+      if (!advance) return "idle";
+      try {
+        return await advance(signal);
+      } catch (error) {
+        for (const failWaiting of drafts.values()) failWaiting(error);
+        throw error;
+      }
+    }
     // A refusal that keeps coming back would otherwise hold the run open, refusing every new one. A
     // job made more than its lifetime ahead of now was made before the clock stepped back.
     const age = now().getTime() - Date.parse(job.createdAt);
@@ -203,7 +277,7 @@ export function createContentSuggestionRunner(deps: ContentSuggestionRunnerDeps)
       : release(job, job.cloudJobId, signal);
   }
 
-  return { step };
+  return { step, draft, hasDrafts: () => drafts.size > 0 };
 }
 
 export type ContentSuggestionRunner = ReturnType<typeof createContentSuggestionRunner>;

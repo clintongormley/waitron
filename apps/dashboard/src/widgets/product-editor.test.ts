@@ -8386,3 +8386,110 @@ it("leaves room for a translation next to a long regional language at phone widt
   const list = el.shadowRoot!.querySelector("dl.customer-name")!;
   expect(list.querySelector("dd")!.clientWidth).toBeGreaterThan(list.clientWidth * 0.4);
 });
+
+it.each([false, true])("keeps the chosen names on Save, also keeping Spanish: %s", async (both) => {
+  inLocale("en-GB");
+  const size = [globalThis.innerWidth, globalThis.innerHeight] as const;
+  onTestFinished(() => page.viewport(...size));
+  await page.viewport(390, 844);
+  const customerName = { en: "Cup", fr: "Old cup", es: "Small cup" };
+  const locales = Object.keys(customerName);
+  const target = { kind: "product", id: saved.id, field: "name" };
+  const el = await mountWithPhoto({
+    value: { ...saved, customerName },
+    locales,
+    api: {
+      imageLibraryRequest: async () => ({ images: [], total: 0, unusedTotal: 0 }),
+      getContentTranslationTargets: async () => ({
+        config: { defaultLanguage: "en", languages: locales },
+        rows: [
+          {
+            ...target,
+            name: saved.name,
+            cells: Object.entries(customerName).map(([language, text]) => ({
+              ...target,
+              language,
+              text,
+              eligible: true,
+              expected: language,
+              ...(language === "en" ? {} : { was: "Mug" }),
+            })),
+          },
+        ],
+      }),
+    } as never,
+  });
+  const submit = vi.fn();
+  el.addEventListener("wt-submit", submit);
+  await openSection(el, "details");
+  const details = section(el, "details");
+  await expect.element(page.getByText("Out of date").first()).toBeVisible();
+  const warning = details.querySelector(".translation-warning")!;
+  const keep = warning.querySelector("wt-button")!.shadowRoot!.querySelector("button")!;
+  expect(warning.getBoundingClientRect().height).toBeLessThan(
+    2 * keep.getBoundingClientRect().height,
+  );
+  expect(saveButton(el).disabled).toBe(true);
+  await page.getByRole("button", { name: /Keep as it is.*French/ }).click({ timeout: 2000 });
+  expect(details.querySelectorAll(".translation-warning")).toHaveLength(1);
+  const edit = page.getByRole("button", { name: "Edit translations" }).element();
+  expect((edit.getRootNode() as ShadowRoot).activeElement).toBe(edit);
+  expect(details.textContent).toContain("Not saved yet");
+  expect(submit).not.toHaveBeenCalled();
+  expect(saveButton(el).disabled).toBe(false);
+  await page.getByRole("button", { name: "Edit translations" }).click();
+  const window = el.shadowRoot!.querySelector("dashboard-form-translations")!;
+  const fields = window.shadowRoot!.querySelector(
+    "dashboard-content-translation-window",
+  )!.shadowRoot!;
+  const inputs = fields.querySelectorAll("wt-input");
+  expect(inputs[1]!.getAttribute("help-text")).not.toContain("Mug");
+  expect(inputs[2]!.getAttribute("help-text")).toContain("Mug");
+  await page.elementLocator(window).getByRole("button", { name: "Cancel" }).click();
+  await vi.waitFor(() => expect(window.isConnected).toBe(false));
+  if (both) await page.getByRole("button", { name: /Keep as it is.*Spanish/ }).click();
+  save(el);
+  expect(submit.mock.calls[0]![0].detail.body.reviewedNames.edits).toEqual([
+    { ...target, language: "fr", text: "Old cup", expected: "fr" },
+    ...(both ? [{ ...target, language: "es", text: "Small cup", expected: "es" }] : []),
+  ]);
+});
+
+it("sends the draft staff name and category from the product editor", async () => {
+  const size = [globalThis.innerWidth, globalThis.innerHeight] as const;
+  onTestFinished(() => page.viewport(...size));
+  await page.viewport(1280, 850);
+  const suggestDraftNames = vi.fn().mockResolvedValue({ names: { fr: "House blend" } });
+  const el = await mountWithPhoto({
+    value: { ...product, categoryId: "snacks", customerName: { en: "Coffee" } },
+    categories,
+    locales: ["en", "fr"],
+    api: {
+      imageLibraryRequest: vi.fn().mockResolvedValue({ images: [], total: 0, unusedTotal: 0 }),
+      getContentSuggestions: async () => ({ service: "on" }),
+      suggestDraftNames,
+    } as never,
+  });
+  await input(el, "name", "New coffee");
+  const fields = await translationFields(el);
+  expect(fields.querySelector(".item-details")?.textContent).toContain("Appetisers");
+  const button = fields.querySelector("slot")!.assignedElements()[0]!;
+  expect(button.getBoundingClientRect().right).toBeCloseTo(
+    fields.querySelector(".fields")!.getBoundingClientRect().right,
+    0,
+  );
+  await page
+    .getByRole("button", { name: t("suggestions.translate"), exact: true })
+    .click({ timeout: 2000 });
+  expect(suggestDraftNames).toHaveBeenCalledWith(
+    {
+      kind: "product",
+      staffName: "New coffee",
+      category: "Appetisers",
+      names: { en: "Coffee", fr: "" },
+    },
+    expect.any(AbortSignal),
+  );
+  await page.getByRole("button", { name: t("action.done"), exact: true }).click();
+  expect(section(el, "details").textContent).toContain("House blend");
+});

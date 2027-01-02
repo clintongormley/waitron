@@ -26,6 +26,7 @@ import type { HouseStyleExample, SuggestionItem } from "./content-suggestion-typ
 import { addOversizedFamily, missingSent } from "../test/suggestion-fixture.js";
 import {
   buildSuggestionJob,
+  buildDraftSuggestionJob,
   collectSuggestionItems,
   HOUSE_STYLE_BYTE_LIMIT,
   HOUSE_STYLE_LIMIT,
@@ -782,5 +783,109 @@ describe("the job's limits", () => {
       );
       expect(job.items).toHaveLength(1);
     });
+  });
+});
+
+describe("one draft", () => {
+  it("uses only the draft's blank names even when a saved suggestion is hidden", async () => {
+    await inVenue(async (tx) => {
+      const id = await product(tx, "Bread", { ca: "CLIENT-CA Bread" });
+      await tx.insert(contentSuggestions).values({
+        kind: "product",
+        itemId: id,
+        language: "es",
+        text: "CLIENT-ES Bread",
+        expected: "{}",
+      });
+      const job = await buildDraftSuggestionJob(tx, context, {
+        kind: "product",
+        id,
+        staffName: "STAFF Toast",
+        category: "Breakfast",
+        names: { ca: "CLIENT-CA Toast", es: "", en: "CLIENT-EN Toast" },
+      });
+      expect(job.items).toEqual([
+        {
+          kind: "product",
+          ref: "product:" + id,
+          family: "product:" + id,
+          staffName: "STAFF Toast",
+          category: "Breakfast",
+          existing: { ca: "CLIENT-CA Toast", en: "CLIENT-EN Toast" },
+          missing: ["es"],
+        },
+      ]);
+      expect(job.houseStyle).toContainEqual({
+        kind: "menu",
+        staffName: "STAFF Lunch",
+        names: LUNCH_NAMES,
+      });
+      expect(await tx.select().from(contentSuggestions)).toMatchObject([
+        { text: "CLIENT-ES Bread" },
+      ]);
+    });
+  });
+
+  it("sends an unsaved variant with its parent for context and skips omitted inherited names", async () => {
+    await inVenue(async (tx) => {
+      const job = await buildDraftSuggestionJob(tx, context, {
+        kind: "variant",
+        parent: "STAFF Juice",
+        staffName: "STAFF Large",
+        category: null,
+        names: { ca: "CLIENT-CA Large", en: "  " },
+      });
+      expect(job.items).toMatchObject([
+        { kind: "product", ref: "product:parent", staffName: "STAFF Juice", missing: [] },
+        {
+          kind: "variant",
+          ref: "variant:draft",
+          family: "product:parent",
+          existing: { ca: "CLIENT-CA Large" },
+          missing: ["en"],
+        },
+      ]);
+    });
+  });
+
+  it("refuses disabled languages and drafts with no blank name", async () => {
+    await inVenue(async (tx) => {
+      const draft = { kind: "product", staffName: "STAFF Tea", category: null } as const;
+      for (const names of [{ fr: "" }, all("Tea")]) {
+        await expect(
+          buildDraftSuggestionJob(tx, context, { ...draft, names }),
+        ).rejects.toMatchObject({ code: "content.translation_invalid" });
+      }
+    });
+  });
+});
+
+it("rejects malformed or oversized draft fields before creating a Cloud job", async () => {
+  await inVenue(async (tx) => {
+    const draft = {
+      kind: "product",
+      staffName: "STAFF Tea",
+      category: null,
+      names: { ca: "", en: "A".repeat(TEXT_LIMIT) },
+    };
+    const long = "A".repeat(TEXT_LIMIT + 1);
+    for (const change of [
+      { staffName: long },
+      { category: long },
+      { id: "" },
+      { kind: "menu" },
+      { kind: "variant" },
+      { parent: "STAFF Pot" },
+      { names: { ca: "", en: long } },
+      { names: { ca: 3 } },
+      { names: null },
+      { extra: true },
+    ]) {
+      await expect(
+        buildDraftSuggestionJob(tx, context, { ...draft, ...change }),
+      ).rejects.toMatchObject({ code: "content.translation_invalid" });
+    }
+    const job = await buildDraftSuggestionJob(tx, context, draft);
+    expect(job.items[0]?.existing.en).toBe(draft.names.en);
   });
 });

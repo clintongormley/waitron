@@ -1506,3 +1506,110 @@ it("a step that fails because it was stopped ends the loop without reporting an 
     await f.close();
   }
 });
+
+it("waits for bulk release and returns drafts privately in order, skipping a cancelled request", async () => {
+  const f = await connected();
+  try {
+    await venue(["STAFF Bread"]);
+    await inTx((tx) => startSuggestionRun(tx, context));
+    const runner = createContentSuggestionRunner(deps(f));
+    const cancelled = new AbortController();
+    const served: string[] = [];
+    const first = runner
+      .draft(OTHER_BODY, new AbortController().signal)
+      .then(({ names }) => served.push(names.en!));
+    const dropped = runner.draft(OTHER_BODY, cancelled.signal);
+    cancelled.abort();
+    await expect(dropped).rejects.toMatchObject({ name: "AbortError" });
+    const last = runner
+      .draft(OTHER_BODY.replace("STAFF Other", "STAFF Soup"), new AbortController().signal)
+      .then(({ names }) => served.push(names.en!));
+    expect(runner.hasDrafts()).toBe(true);
+    await runToIdle(runner);
+    await Promise.all([first, last]);
+    expect(served).toEqual(["EN STAFF Other", "EN STAFF Soup"]);
+    const job = [SUBMIT, STATUS, STATUS, COLLECT, RELEASE];
+    expect(actions(f)).toEqual([...job, ...job, ...job]);
+    expect(await suggestions()).toMatchObject([{ text: "EN STAFF Bread" }]);
+    expect(await inTx((tx) => tx.select().from(contentSuggestionJobs))).toHaveLength(1);
+    expect(runner.hasDrafts()).toBe(false);
+  } finally {
+    await f.close();
+  }
+});
+
+it("abandons a running draft on disconnect and releases a failed job before serving the next request", async () => {
+  const f = await connected();
+  try {
+    await venue([]);
+    const runner = createContentSuggestionRunner(deps(f));
+    const client = new AbortController();
+    const active = runner.draft(OTHER_BODY, client.signal);
+    await runner.step();
+    client.abort();
+    await expect(active).rejects.toMatchObject({ name: "AbortError" });
+    await runToIdle(runner);
+    expect(actions(f)).toEqual([SUBMIT, ABANDON]);
+    f.providerDown(true);
+    const failed = expect(runner.draft(OTHER_BODY, new AbortController().signal)).rejects.toThrow();
+    await runToIdle(runner);
+    await failed;
+    expect(actions(f).at(-1)).toBe(RELEASE);
+    f.providerDown(false);
+    const next = runner.draft(OTHER_BODY, new AbortController().signal);
+    await runToIdle(runner);
+    expect(await next).toEqual({ names: { en: "EN STAFF Other" }, placeholder: false });
+  } finally {
+    await f.close();
+  }
+});
+
+it.each([
+  ["capStop", "content.suggestion_limit_reached"],
+  ["consentWithdrawn", "content.suggestion_consent_required"],
+  ["providerDown", "content.suggestion_service_unavailable"],
+] as const)("returns the draft refusal after release for %s", async (failure, code) => {
+  const f = await connected();
+  try {
+    await venue([]);
+    f[failure](true);
+    const runner = createContentSuggestionRunner(deps(f));
+    const reply = expect(
+      runner.draft(OTHER_BODY, new AbortController().signal),
+    ).rejects.toMatchObject({ code });
+    await runToIdle(runner);
+    await reply;
+    expect(actions(f).at(-1)).toBe(RELEASE);
+  } finally {
+    await f.close();
+  }
+});
+
+it("ends the failed request but retries cleanup before the next draft", async () => {
+  const f = await connected();
+  try {
+    await venue([]);
+    const runner = createContentSuggestionRunner(deps(f));
+    const failed = runner
+      .draft(OTHER_BODY, new AbortController().signal)
+      .catch((error: unknown) => error);
+    await runner.step();
+    f.offline();
+    await expect(runner.step()).rejects.toMatchObject({ code: "cloud.unavailable" });
+    expect(await failed).toMatchObject({ code: "cloud.unavailable" });
+    const waiting = vi.fn();
+    void runner.draft(OTHER_BODY, new AbortController().signal).catch(waiting);
+    void runner.draft(OTHER_BODY, new AbortController().signal).catch(waiting);
+    await expect(runner.step()).rejects.toMatchObject({ code: "cloud.unavailable" });
+    expect(waiting).toHaveBeenCalledWith(expect.objectContaining({ code: "cloud.unavailable" }));
+    expect(waiting).toHaveBeenCalledTimes(2);
+    f.online();
+    const next = runner.draft(OTHER_BODY, new AbortController().signal);
+    await runner.step();
+    expect(actions(f).at(-1)).toBe(ABANDON);
+    await runToIdle(runner);
+    expect(await next).toMatchObject({ names: { en: "EN STAFF Other" } });
+  } finally {
+    await f.close();
+  }
+});

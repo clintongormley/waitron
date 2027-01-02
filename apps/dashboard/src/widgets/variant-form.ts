@@ -65,7 +65,7 @@ export class VariantForm extends LitElement {
   @property() unitLabel = "";
   /** The product's price, which a blank price sells at. */
   @property() basePrice = "";
-  /** The product's photo, which a variant with no photo of its own shows. */
+  @property({ attribute: false }) category?: string;
   @property({ attribute: false }) inheritedImage: string | null = null;
   @property({ attribute: false }) api?: ImageUploader &
     Parameters<typeof readProductTranslations>[0];
@@ -354,6 +354,12 @@ export class VariantForm extends LitElement {
           this.name,
           undefined,
           this.page,
+          this.reviewedNames,
+          (batch) => {
+            this.reviewedNames = batch;
+            this.#scope?.changed();
+            this.requestUpdate();
+          },
         )}
         ${
           this.locales.length > 1
@@ -395,8 +401,8 @@ export class VariantForm extends LitElement {
             "variant",
             this.locales,
             this.#currentValue(),
-            typeof this.page === "object" ? (this.page ?? undefined) : undefined,
-            undefined,
+            this.page,
+            { api: this.api, category: this.category, inherited: { name: this.productName } },
             (value) => {
               this.reviewedNames = value.reviewedNames;
               this.customerName = { ...value.customerName };

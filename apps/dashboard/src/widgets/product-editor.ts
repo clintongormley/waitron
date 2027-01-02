@@ -1221,6 +1221,8 @@ export class ProductEditor extends LitElement {
         this.draft.name,
         undefined,
         this.translationPage,
+        this.draft.reviewedNames,
+        (batch) => this.change("reviewedNames", batch),
       )}
       ${translatedField(
         this.fields(),
@@ -1909,10 +1911,13 @@ export class ProductEditor extends LitElement {
               this.inherited ? "variant" : "product",
               this.locales,
               this.draft,
-              typeof this.translationPage === "object"
-                ? (this.translationPage ?? undefined)
-                : undefined,
-              this.inherited?.description,
+              this.translationPage,
+              {
+                api: this.api,
+                inherited: this.inherited,
+                category: this.#categoryNodes.get((this.inherited ?? this.draft).categoryId ?? "")
+                  ?.name,
+              },
               (value) => {
                 this.translationsStaged = true;
                 this.change("reviewedNames", value.reviewedNames);
@@ -1934,6 +1939,7 @@ export class ProductEditor extends LitElement {
         unitLabel=${this.unitShortLabel}
         basePrice=${this.draft.unitPrice ?? ""}
         .inheritedImage=${this.draft.image}
+        .category=${this.#categoryNodes.get(this.draft.categoryId ?? "")?.name}
         .productName=${this.draft.name}
         .api=${this.api}
         @wt-submit=${this.submitVariant}

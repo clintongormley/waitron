@@ -171,6 +171,15 @@ Davall de cada camp pots llegir les traduccions. Tria **Edita les traduccions** 
 Prem **Fet** per tornar al formulari amb els canvis. Si edites una variant dins d’un producte,
 guarda primer la variant. Prem **Guarda** al producte per conservar els canvis.
 
+Si un nom marcat com a **Sense actualitzar** encara és correcte, tria **Deixa-ho com està** al costat del nom.
+Guarda el producte per llevar l’avís d’eixe idioma.
+
+Si tens activat Traduïx-ho tot a Waitron Cloud, prem **Traduïx** per a omplir els noms en blanc,
+fins i tot abans de guardar un producte o una variant nova.
+Posa nom al producte primer. Per a una variant, posa nom al producte i a la variant.
+Pots desfer cada suggeriment per
+separat. Escriu les descripcions a mà.
+
 ## Dona una categoria principal al producte {#category}
 
 El camp **Categoria** mostra la ruta completa, per exemple **Begudes › Begudes alcohòliques › Còctels**.

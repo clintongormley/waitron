@@ -93,7 +93,7 @@ bookings/:id/payments/:saleId/invoice-deliveries bookings/:id/seat categories cl
 cloud/complete cloud/error-reports cloud/owner-recovery/approve cloud/owner-recovery/read
 cloud/owner-recovery/refuse cloud/outside-dashboard cloud/refresh cloud/remote-access cloud/replacement/check
 cloud/replacement/prepare cloud/replacement/reissue cloud/revoke cloud/sign-in/return
-cloud/sign-in/start cloud/start content-suggestions/jobs courses customers/copy customers/find
+cloud/sign-in/start cloud/start content-suggestions/item content-suggestions/jobs courses customers/copy customers/find
 device-profiles device-profiles/:id/copy diagnostics/verbosity email/failures/:messageId/retry
 email/failures/resume email/settings/test
 fiscal-certificate/check fiscal-certificate/read
