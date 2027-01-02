@@ -51,12 +51,7 @@ import {
   type SummaryField,
 } from "@waitron/ui";
 import { isProductPrice } from "@waitron/menu/src/price-limits.js";
-import {
-  compareNamedLabels,
-  PRODUCT_ORDERINGS,
-  categoryColor,
-  type CalendarColour,
-} from "@waitron/shared";
+import { PRODUCT_ORDERINGS, categoryColor, type CalendarColour } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -1412,12 +1407,12 @@ export class ProductEditor extends LitElement {
         .options=${[
           { value: EACH_CHOICE, fixed: true, label: each },
           ...[...this.units]
-            .sort((a, b) =>
-              compareNamedLabels(
-                { id: a.id, name: this.unitText(a).name },
-                { id: b.id, name: this.unitText(b).name },
-                currentLocale(),
-              ),
+            .sort(
+              (a, b) =>
+                new Intl.Collator(currentLocale()).compare(
+                  this.unitText(a).name,
+                  this.unitText(b).name,
+                ) || a.id.localeCompare(b.id),
             )
             .map((unit) => ({ value: unit.id, label: this.unitLabel(unit) })),
         ]}

@@ -1,4 +1,4 @@
-import { compareLabels, type ContentLanguages } from "@waitron/shared";
+import type { ContentLanguages } from "@waitron/shared";
 import { unitPresentation } from "@waitron/menu/src/unit-presentation.js";
 import { html, nothing } from "lit";
 import type { Unit } from "../api/catalog-api.js";
@@ -24,6 +24,7 @@ export function unitMovePicker(state: {
   submit: () => void;
 }) {
   const placeholder = t("units.change_unit_placeholder");
+  const collator = new Intl.Collator(state.locale, { sensitivity: "base" });
   return html`<wt-modal
     size="compact"
     data-test="move-unit-dialog"
@@ -56,7 +57,7 @@ export function unitMovePicker(state: {
                   value: unit.id,
                   label: unitPresentation(unit, state.locale, state.languages).name,
                 }))
-                .sort((a, b) => compareLabels(a.label, b.label, state.locale)),
+                .sort((a, b) => collator.compare(a.label, b.label)),
             ]}
             .disabled=${state.busy}
             .value=${state.target}

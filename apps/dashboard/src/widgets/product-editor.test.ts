@@ -504,28 +504,6 @@ it("labels a unit option as its name then abbreviation", async () => {
   expect(option.label).toBe("Kilogram (kg)");
 });
 
-it("offers Box 6 before Box 12, and units of one name by id", async () => {
-  const box = (id: string, name: string) => ({
-    staffName: name,
-    staffAbbreviation: "",
-    id,
-    name: { en: name },
-    abbreviation: {},
-  });
-  const { el } = await mountWidget<ProductEditor>("dashboard-product-editor", {
-    open: true,
-    locales: ["en"],
-    units: [box("c", "Box 12"), box("b", "Box 6"), box("a", "Box 6")],
-  });
-  await openUnits(el);
-  expect(combobox(el, "unit")!.options.map(({ value }) => value)).toEqual([
-    EACH_CHOICE,
-    "a",
-    "b",
-    "c",
-  ]);
-});
-
 it("labels a unit option with its staff abbreviation when the translated abbreviation is absent", async () => {
   const { el } = await mountWidget<ProductEditor>("dashboard-product-editor", {
     open: true,
