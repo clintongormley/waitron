@@ -442,7 +442,7 @@ it("offers a tip larger than what is owed only up to what is owed", async () => 
 it.each([
   ["a card payment waits", { reserved: "1.00", outstanding: "1.00" }, "Pay €1.00"],
   ["the box would refuse it", {}, "Pay €2.00"],
-])("offers no Tip while %s, though the bill holds one", async (_, more, button) => {
+])("offers no From tip while %s, though the bill holds one", async (_, more, button) => {
   const page = await paying({ ...TIPPED, ...more, tipToUse: undefined });
   expect(page.ways()).toEqual([]);
   expect(page.inside("p[data-way]")!.textContent!.trim()).toBe("Cash");
@@ -680,7 +680,7 @@ it("takes no cash for From tip chosen once it is no longer offered, until Cash i
   ]);
 });
 
-it("keeps Tip chosen, with nothing red, when the bill is read before the payment's answer", async () => {
+it("keeps From tip chosen, with nothing red, when the bill is read before the payment's answer", async () => {
   const page = await paying();
   await page.choose("tip");
   await page.send();

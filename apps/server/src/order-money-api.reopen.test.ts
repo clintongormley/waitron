@@ -204,7 +204,7 @@ async function reopenedOwing() {
   return { id };
 }
 
-/** What Pay with Tip sends for `amount` of the €2.00 owed, unless `more` says otherwise. */
+/** What Pay with From tip sends for `amount` of the €2.00 owed, unless `more` says otherwise. */
 const tipRequest = async (billId: string, amount: string, more: object = {}) => ({
   submissionId: randomUUID(),
   amount,
@@ -213,7 +213,7 @@ const tipRequest = async (billId: string, amount: string, more: object = {}) => 
   ...more,
 });
 
-/** Presses Pay with Tip on the Dashboard. */
+/** Presses Pay with From tip on the Dashboard. */
 const useTip = async (billId: string, amount: string, how?: Press) =>
   press(billId, "use-tip", await tipRequest(billId, amount), how);
 
