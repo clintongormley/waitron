@@ -365,6 +365,9 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 
 ### Menus and the menu
 
+- **A2818. The menu code, simpler, and two faults in Preview (owner, 2027-01-02).** Preview marks the wrong dish when a dish is also an extra, and lists nothing when only an included menu changed. An extras
+  or options list on a live menu can't be deleted. See the [design](superpowers/specs/2027-01-02-a2818-menu-code-simpler-design.md).
+
 - **Loose ends left by A322 (#1372, an included menu can show its sections directly).** Shortcut
   placement remains open.
   [Detail](backlog/menu.md#an-included-menu-can-show-its-sections-directly-a322-1372-left-open)
@@ -880,6 +883,9 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
   [Detail](backlog/box.md#a-box-in-first-setup-still-sends-a-test-email-through-a-mail-server-whose-login-the-caller-holds-a987-review-2026-10-22--open)
 
 ### Replication, failover and the cloud
+
+- **A2817. Simpler adding and removing of a spare box, and nine faults (owner, 2027-01-02).** A power cut can block a box for good; pressing Join again is refused; the new box joins only while its page is
+  open; Remove takes two presses. See the [design](superpowers/specs/2027-01-02-a2817-simpler-spare-box-design.md).
 
 - **A2581. Keep the Cloud connection when you go live.** Built on the box. Before Waitron Cloud
   switches it on for venues, settle billing when another business already has a Live venue. Run

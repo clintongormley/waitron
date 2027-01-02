@@ -156,6 +156,10 @@ The remaining storage, input-validation and shared-form limits.
 
 ## Decisions and deliberate limits
 
+- **Publishing a menu is refused while an older version is scheduled for later** (owner, 2027-01-02): "you may have made other changes intended for Friday's menu which shouldn't go live before then. For this we have the
+  emergency patch functionality", which is **Patch live menu**.
+- **A menu says it has changed when a menu it includes has changed, even if nothing it shows differs** (owner, 2027-01-02). Preview names the included menu ([A2818](../superpowers/specs/2027-01-02-a2818-menu-code-simpler-design.md), part 1).
+
 - **Split table shows the selected rows and moves guest counts without a price preview.** On 11 December
   the owner dropped the Split preview and chose to have the leaving table's buttons move guests
   between the tables. [Split table decision](../superpowers/plans/2026-12-11-i-a1997-split-table-prices.md)
