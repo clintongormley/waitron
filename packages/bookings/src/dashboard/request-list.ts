@@ -34,7 +34,7 @@ export async function requestCards(api: BookingApi) {
     return [
       {
         request: { ...row, ...booking },
-        counts: bookingCounts(peers),
+        counts: bookingCounts(peers, t("booking.count_none")),
         places: bookingPlaces(booking, day, true),
       },
     ];

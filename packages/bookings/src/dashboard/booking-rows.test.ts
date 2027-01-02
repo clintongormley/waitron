@@ -421,6 +421,11 @@ async function openDecline(emailFailed?: true, keepAnother = false) {
   return { root, modal, answers, confirm };
 }
 
+it("says no bookings without a guest total when only requests are waiting", async () => {
+  const { root } = await openDecline(undefined, true);
+  expect(words(root.querySelector('[data-test="request-day"]')!)).toMatch(/: no bookings$/);
+});
+
 it("sends the guest message only after confirming the decline", async () => {
   const { modal, answers, confirm, root } = await openDecline();
   expect(modal.heading).toContain("Morgan");

@@ -31,8 +31,9 @@ export function bookingDayGroups(ordered: Booking[], multiple: boolean) {
     });
 }
 
-export function bookingCounts(rows: Booking[]) {
+export function bookingCounts(rows: Booking[], empty?: string) {
   const counted = rows.filter((b) => !NOT_COUNTED.includes(b.status));
+  if (!counted.length && empty) return empty;
   const count =
     counted.length === 1
       ? t("booking.count_one")
