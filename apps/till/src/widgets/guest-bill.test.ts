@@ -1018,7 +1018,7 @@ describe("till-guest-bill's tip", () => {
   });
 });
 
-describe("till-guest-bill on a sideways phone", () => {
+describe("till-guest-bill at different screen sizes", () => {
   const guestLanguages = [
     ...new Set(COUNTRY_PACKS.flatMap((pack) => Object.keys(pack.guestBillLabels ?? {}))),
   ];
@@ -1067,6 +1067,42 @@ describe("till-guest-bill on a sideways phone", () => {
     await el.updateComplete;
     await measured();
   }
+
+  it.each([
+    [390, 844],
+    [360, 640],
+    [844, 390],
+    [1024, 768],
+  ])("pins the centred total over a scrolling long bill at %i × %i", async (width, height) => {
+    const el = await mountAt(
+      width,
+      height,
+      view({
+        lines: Array.from({ length: 24 }, (_, i) => ({
+          ...burger,
+          customerName: `Dish ${i}`,
+          id: String(i),
+          lineNo: i + 1,
+        })),
+        discounts: [],
+        total: "348.00",
+      }),
+    );
+    const total = root(el).querySelector("[data-guest-total]")!;
+    const strip = total.getBoundingClientRect();
+    expect(strip.bottom).toBeCloseTo(footBar(el).getBoundingClientRect().top, 0);
+    const amount = total.lastElementChild!.getBoundingClientRect();
+    expect(amount.top - strip.top).toBeCloseTo(strip.bottom - amount.bottom, 0);
+    const dishes = [...root(el).querySelectorAll("[data-guest-row]")];
+    const fractions = dishes.map((dish) => {
+      const box = dish.querySelector("[data-guest-name]")!.getBoundingClientRect();
+      return (strip.top - box.top) / box.height;
+    });
+    expect(fractions.some((fraction) => fraction >= 0.24 && fraction <= 0.76)).toBe(true);
+    body(el).scrollTop = body(el).scrollHeight;
+    expect(dishes.at(-1)!.getBoundingClientRect().bottom).toBeCloseTo(strip.top, 0);
+    expect(total.getBoundingClientRect().top).toBe(strip.top);
+  });
 
   it("shows the Total without scrolling, the heading scrolling with the bill and the foot's buttons side by side", async () => {
     const el = await mountAt(844, 390);

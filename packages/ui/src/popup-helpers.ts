@@ -299,10 +299,10 @@ export function headingRoom(list: HTMLElement, rows: number): number {
 
 /** A height of at most `room` for `list` whose bottom edge cuts a row between a quarter and three
  * quarters of the way down, so the list reads as going on. */
-export function cutThroughRow(list: HTMLElement, room: number): number {
+export function cutThroughRow(list: HTMLElement, room: number, rows = ROWS): number {
   const top = list.getBoundingClientRect().top - list.scrollTop;
   let previous: { start: number; height: number } | null = null;
-  for (const row of list.querySelectorAll(ROWS)) {
+  for (const row of list.querySelectorAll(rows)) {
     const { top: rowTop, height } = row.getBoundingClientRect();
     const start = rowTop - top;
     if (start + height > room) {

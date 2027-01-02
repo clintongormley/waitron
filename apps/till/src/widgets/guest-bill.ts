@@ -11,6 +11,8 @@ import {
 import { customElement, property, state } from "lit/decorators.js";
 import type { GuestBillLabels } from "@waitron/country";
 import { keyed } from "lit/directives/keyed.js";
+import { ref } from "lit/directives/ref.js";
+import { cutThroughRow, scrollingBox } from "@waitron/ui/src/popup-helpers.js";
 import { repeat } from "lit/directives/repeat.js";
 import {
   adjustmentLabel,
@@ -169,12 +171,15 @@ export class TillGuestBill extends LitElement {
         inline-size: calc(var(--wt-space-6) * 3);
         block-size: var(--wt-font-size-xl);
       }
+      .total[data-pinned] {
+        position: sticky;
+        inset-block-end: 0;
+        background: var(--wt-color-bg);
+        padding-block: calc(
+          var(--wt-space-3) + var(--wt-space-1) / 2 + var(--guest-total-extra) / 2
+        );
+      }
       @media ${unsafeCSS(LANDSCAPE_PHONE)} {
-        .total {
-          position: sticky;
-          inset-block-end: 0;
-          background: var(--wt-color-bg);
-        }
         wt-foot-button-bar wt-button {
           flex: 1 1 0;
         }
@@ -413,35 +418,69 @@ export class TillGuestBill extends LitElement {
     );
   }
 
+  #dishFrame = 0;
+  #dishObserver?: ResizeObserver;
+  #watchDishes(list?: Element): void {
+    cancelAnimationFrame(this.#dishFrame);
+    this.#dishObserver?.disconnect();
+    if (!(list instanceof HTMLElement)) return;
+    this.#dishFrame = requestAnimationFrame(() => {
+      const body = scrollingBox(list)!;
+      const total = list.nextElementSibling as HTMLElement;
+      const fit = () => {
+        // Measure the full space before sharing any spare pixels above and below Total.
+        total.removeAttribute("data-pinned");
+        const room =
+          body.getBoundingClientRect().bottom -
+          body.scrollTop -
+          list.getBoundingClientRect().top -
+          total.getBoundingClientRect().height;
+        if (total.hidden || list.getBoundingClientRect().height <= room) return;
+        const cut = cutThroughRow(list, room, "[data-guest-name], .discount > :first-child");
+        total.style.setProperty("--guest-total-extra", `${room - cut}px`);
+        total.toggleAttribute("data-pinned", true);
+      };
+      this.#dishObserver = new ResizeObserver(() => {
+        cancelAnimationFrame(this.#dishFrame);
+        this.#dishFrame = requestAnimationFrame(fit);
+      });
+      this.#dishObserver.observe(body);
+      this.#dishObserver.observe(list);
+      fit();
+    });
+  }
+
   #bill(language: string) {
     const { view } = this;
     // The server words every line in the venue's first receipt language, the first one offered.
     const namesLanguage = view.languages[0] ?? view.language;
     const labels = guestBillLabelsFor(language);
     return html`<div lang=${language}>
-      ${repeat(
-        view.rows,
-        (row) => row.id,
-        (row) =>
-          html`${[row, ...row.extras].map(
-            (part, index) =>
-              html`<div
-                class="row"
-                ?data-guest-row=${index === 0}
-                ?data-guest-extra=${index !== 0}
-                ?data-venue-unit=${part.unitName != null && part.hardwareUnit == null}
-              >
-                <span
-                  ><span lang=${namesLanguage} data-guest-name>${part.name}</span
-                  >${rowAmount(part.name, dishQuantityText(part.name, part.quantity, part, language))}</span
+      <div ${ref(this.#watchDishes)}>
+        ${repeat(
+          view.rows,
+          (row) => row.id,
+          (row) =>
+            html`${[row, ...row.extras].map(
+              (part, index) =>
+                html`<div
+                  class="row"
+                  ?data-guest-row=${index === 0}
+                  ?data-guest-extra=${index !== 0}
+                  ?data-venue-unit=${part.unitName != null && part.hardwareUnit == null}
                 >
-                ${index === 0 && row.dishPrice === null ? nothing : html`<span>${index === 0 && row.surcharge ? "+" : ""}${formatMoney(index === 0 ? row.dishPrice! : part.price, language)}</span>`}
-              </div>`,
-          )}
-          ${row.discounts.map((discount) => this.#discount(discount, language))}`,
-      )}
-      ${view.billDiscounts.map((discount) => this.#discount(discount, language))}
-      ${this.#failed(language)}
+                  <span
+                    ><span lang=${namesLanguage} data-guest-name>${part.name}</span
+                    >${rowAmount(part.name, dishQuantityText(part.name, part.quantity, part, language))}</span
+                  >
+                  ${index === 0 && row.dishPrice === null ? nothing : html`<span>${index === 0 && row.surcharge ? "+" : ""}${formatMoney(index === 0 ? row.dishPrice! : part.price, language)}</span>`}
+                </div>`,
+            )}
+            ${row.discounts.map((discount) => this.#discount(discount, language))}`,
+        )}
+        ${view.billDiscounts.map((discount) => this.#discount(discount, language))}
+        ${this.#failed(language)}
+      </div>
       <div class="total" data-guest-total ?hidden=${view.failed}>
         <span>${labels.total}</span>
         ${

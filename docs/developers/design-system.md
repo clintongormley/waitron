@@ -826,6 +826,11 @@ one line so every choice stays above the foot. Percentages hand the tip back imm
 The tile for the tip a share opens with stays marked as pressed.
 **Other amount** opens the keypad, where **Done** hands back the typed tip.
 
+When a list overflows, pass its element and the available height in pixels to
+[`cutThroughRow(list, room, rows)`](../../packages/ui/src/popup-helpers.ts). Use the returned
+height for the visible part of the list. The optional CSS selector `rows` defaults to group
+headings and options. For a guest bill, pass `"[data-guest-name], .discount > :first-child"`.
+
 Use `wt-full-screen-panel` when your actions need to stay visible while the details scroll. Give
 the panel a container with a set height. Put the top bar in `header` and the actions in `footer`.
 The default slot scrolls between them. Always set `body-label` so the area has a name when it
