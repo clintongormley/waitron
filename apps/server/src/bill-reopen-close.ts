@@ -124,6 +124,42 @@ export interface SourceClosing {
   forRefund?: true;
 }
 
+/** Files every correction waiting on an advance of `billId`, once {@link correctWaitingLate}, given
+ * `openedBy`, has added the refunds still waiting. */
+export async function correctAdvances(
+  tx: Transaction,
+  deps: TillSaleDeps,
+  cfg: SaleOriginConfig,
+  billId: string,
+  personId: string | null,
+  openedBy?: string,
+): Promise<void> {
+  // A refund that does not fit an open correction needs one of its own once that is filed.
+  while (true) {
+    await correctWaitingLate(tx, deps, cfg, billId, openedBy);
+    const waiting = await waitingAdvanceCorrections(tx, billId);
+    if (waiting.length === 0) break;
+    const pressed =
+      waiting.length === 1
+        ? await pressedForOnlyPayer(tx, deps, cfg, billId, waiting[0]!)
+        : undefined;
+    for (const { source, deviceId, advanceCorrectionId, billPaymentId } of waiting)
+      await fileCorrectionIn(
+        tx,
+        deps,
+        isDeviceConfig(cfg) || source === "business_day_close"
+          ? cfg
+          : storedActingConfig(cfg, { source, deviceId }),
+        advanceCorrectionId,
+        { advanceCorrectionId, billPaymentId },
+        personId,
+        isDeviceConfig(cfg) ? cfg.origin : null,
+        undefined,
+        pressed,
+      );
+  }
+}
+
 /**
  * Closes the open reopening of `billId`: files what changed since the bill was last closed as one
  * correction, authorised by the reopening, or on a bill another box corrected too, when that is
@@ -168,30 +204,7 @@ export async function closeReopenedBill(
     { ...sources, chosenCardAllowed: undefined, personId: operator.personId },
     closingAbove,
   );
-  // A refund that does not fit an open correction needs one of its own once that is filed.
-  while (true) {
-    await correctWaitingLate(tx, deps, cfg, billId);
-    const waiting = await waitingAdvanceCorrections(tx, billId);
-    if (waiting.length === 0) break;
-    const pressed =
-      waiting.length === 1
-        ? await pressedForOnlyPayer(tx, deps, cfg, billId, waiting[0]!)
-        : undefined;
-    for (const { source, deviceId, advanceCorrectionId, billPaymentId } of waiting)
-      await fileCorrectionIn(
-        tx,
-        deps,
-        isDeviceConfig(cfg) || source === "business_day_close"
-          ? cfg
-          : storedActingConfig(cfg, { source, deviceId }),
-        advanceCorrectionId,
-        { advanceCorrectionId, billPaymentId },
-        operator.personId,
-        isDeviceConfig(cfg) ? cfg.origin : null,
-        undefined,
-        pressed,
-      );
-  }
+  await correctAdvances(tx, deps, cfg, billId, operator.personId);
   // Pricing a bill with no dish for issue is refused (`sale.empty_basket`).
   const hasDish = await holdsADish(tx, billId);
   const pricing = {
