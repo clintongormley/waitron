@@ -41,6 +41,13 @@ export const BOOKINGS_DASHBOARD: DashboardContribution & DashboardFurtherScreen 
   create(ctx) {
     const { api, lookupAddress } = connected(ctx);
     return {
+      navCount: ctx.guestBooking
+        ? {
+            key: "bookings:waiting-count",
+            dependencies: [{ type: "bookings" }],
+            read: async () => (await api.background.listRequests()).length,
+          }
+        : undefined,
       render: () =>
         html`<dashboard-bookings-screen
           .api=${api}

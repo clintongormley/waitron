@@ -1,4 +1,4 @@
-import type { LiveData } from "./live-data.js";
+import type { LiveData, ResourceQuery } from "./live-data.js";
 import type { LitElement, TemplateResult, nothing } from "lit";
 import type { Ref } from "lit/directives/ref.js";
 import type { DashboardRequest } from "./request.js";
@@ -132,6 +132,7 @@ export interface DashboardCalendarPainter {
 
 /** A mounted screen instance: the app calls render() to paint it. */
 export interface DashboardScreenHandle {
+  navCount?: ResourceQuery<number>;
   render(readOnly?: boolean): TemplateResult;
   /** Scopes this navigation may release; undefined protects every scope. */
   navigationScopes?(destination: URL): readonly object[] | undefined;
