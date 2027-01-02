@@ -16,7 +16,9 @@ there; the list at the top of its Patterns says which file holds which. Who deci
 - **Device profiles:** `mockups/2026-12-04-a1849-device-profiles/` `caps`, `add`, `equip`, `list`,
   `kitchen`. Spec: `2026-12-04-a1849-device-profiles-redesign-design.md`. Approved 4 Dec. The Pass
   switch's words on the Kitchen screen tab: `mockups/2026-12-11-kitchen-boards/png/k11`, spec
-  `2026-12-11-a2008-kitchen-boards-design.md` §3.14, approved 11 Dec, built in #6609.
+  `2026-12-11-a2008-kitchen-boards-design.md` §3.14, approved 11 Dec, built in #6609. The department's name in
+  the list: `~/waitron-campaign-p/designs/a2796/pictures/` `05b`, without its "Every department"
+  (owner, 2 Jan 2027, A2796, #8393).
 - **A profile's home tab:** `shots/menu-editor-mock-10.png`, `-11.png`. Spec:
   `2026-11-24-device-home-page-design.md`. Approved 24 Nov.
 - **Card readers:** `mockups/2026-12-04-a1854-card-readers/` `r1`–`r7`, `r9`–`r14`. Spec:
@@ -106,6 +108,14 @@ there; the list at the top of its Patterns says which file holds which. Who deci
 
 - **A value a device takes from its profile:** on a wide equipment list it is muted, with a muted ↳ before it, and one muted note under the table explains the mark: "↳ comes from the device's profile." A value set on the device itself is in ordinary text with no mark. Supported but not assigned reads a muted None; not supported, or a battery that has never reported, a muted dash (—).
 - **Owner decision:** 4 Dec 2026, frame `m1` (`2026-12-04-a1851-devices-and-pairing-design.md`); 11 Dec 2026 ([receipts](../developers/design-decisions.md#list-rows)).
+- **Where it serves, in the Device profiles list:** a till, phone or tablet profile names its
+  department, then its zones, also where the venue has only one department: "Restaurant: every zone"
+  («Restaurante: todas las zonas»), "Restaurant: Dining room, Terrace", "Restaurant: no zones". A
+  deleted zone has "(Deleted)" after its name. A department that is missing reads "Department
+  unavailable". A kitchen profile names its board the same way: "Station: every station". On a phone,
+  a till, phone or tablet profile's row shows this only when a search matches nothing else in the
+  row, after what the profile can do: "Orders · Restaurant: every zone"
+  ([who decided](../developers/design-decisions.md#list-rows)).
 - **Printers and Devices on a phone:** a printer's status word and dot sit at the end of its row;
   what it prints, the reason for a printer problem or an office test page's result sit under the name.
   An office test page's line is small, grey and level with the name at both widths: "Test page
