@@ -163,8 +163,7 @@ export const boxStatusStyles = css`
   }
   /* Room for the half of its help badge that hangs past its end, help on or off, so the
        badge never covers a Go to after it and turning help on moves nothing. */
-  .clock-confirm-action,
-  .retry:not(:last-child) {
+  .button-row:not([data-stacked]) > :is(.clock-check-action, .retry):not(:last-child) {
     margin-inline-end: max(0px, calc(var(--wt-help-badge-target) / 2 - var(--wt-space-2)));
   }
   .other {
@@ -212,14 +211,8 @@ export const boxStatusStyles = css`
   .power .box-upgrades {
     margin: 0;
   }
-  .power > a {
-    justify-self: end;
-  }
   .power h2 {
     ${visuallyHiddenStyles}
-  }
-  .power .box-restart {
-    display: contents;
   }
   .spinner {
     grid-area: dot;

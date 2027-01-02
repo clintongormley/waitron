@@ -226,7 +226,7 @@ it.each(["connection.failed", "box_network.busy"])(
 async function forgetQuestion(el: BoxStatusScreen) {
   await expect.poll(() => card(el)?.querySelector("[data-test=wifi-forget]")).toBeTruthy();
   expect(card(el)!.querySelector(".actions wt-button")?.getAttribute("data-test")).toBe(
-    "wifi-forget",
+    "wifi-scan",
   );
   await userEvent.click(card(el)!.querySelector<HTMLElement>("[data-test=wifi-forget]")!);
   const dialog = el.shadowRoot!.querySelector<WtDialog>("wt-dialog[data-test=wifi-forget-dialog]")!;

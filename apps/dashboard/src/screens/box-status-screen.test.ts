@@ -2841,6 +2841,10 @@ describe("dashboard-box-status-screen's check of the box's clock with this devic
     it("offers the confirmation, with its help, and the check with this device's time", async () => {
       const el = await mountClock(waitingApi());
       expect(q(el, "[data-test=row-clock]")!.getAttribute("data-state")).toBe("stopped");
+      expect(qa(el, "[data-test=row-clock] .actions wt-button")).toEqual([
+        openButton(el),
+        confirmButton(el),
+      ]);
       expect(text(confirmButton(el))).toBe("The date and time are right");
       const help = q(el, "[data-test=clock-confirm] + wt-help-tooltip")!;
       expect(help.getAttribute("mode")).toBe("help-mode");
@@ -4226,6 +4230,10 @@ it("leaves room for Spanish waiting clock and Network text just above phone layo
     ),
   );
   el.canCheckClock = true;
+  host.style.width = "358px";
+  await expect
+    .poll(() => q(el, "[data-test=clock-check]")!.getBoundingClientRect().width)
+    .toBe(q(el, "[data-test=row-clock] .actions")!.getBoundingClientRect().width);
   host.style.width = "610px";
   await flush(el);
   for (const id of ["row-clock", "box-network"]) {
@@ -4245,9 +4253,9 @@ it("leaves room for Spanish waiting clock and Network text just above phone layo
       .soft(row.querySelector(".actions")!.getBoundingClientRect().top)
       .toBe(row.querySelector(".words")!.getBoundingClientRect().top);
   }
-  expect
-    .soft(q(el, "[data-test=row-clock] .actions wt-button")!.getBoundingClientRect().left)
-    .toBe(q(el, "[data-test=row-clock] .words")!.getBoundingClientRect().left);
+  await expect
+    .poll(() => q(el, "[data-test=clock-confirm]")!.getBoundingClientRect().right)
+    .toBeCloseTo(q(el, "[data-test=row-clock] .actions")!.getBoundingClientRect().right);
   host.style.width = "1280px";
   const words = q(el, "[data-test=row-clock] .words")!.getBoundingClientRect();
   const buttons = q(el, "[data-test=row-clock] .actions")!.getBoundingClientRect();
@@ -4345,7 +4353,7 @@ it("names Automatic upgrades during shutdown when there is no version to show", 
   expect(q(el, "[data-test=automatic-upgrades]")).toBeNull();
 });
 
-it.each([358, 1248])("aligns the paired link under checked shutdown at %i px", async (width) => {
+it.each([270, 358, 1248])("keeps the paired link with the power tools at %i px", async (width) => {
   const { el, host } = await mount(
     stubApi({}, health({ shutdown: { phase: "idle", available: true, paired: true } })),
     () => true,
@@ -4354,13 +4362,26 @@ it.each([358, 1248])("aligns the paired link under checked shutdown at %i px", a
   host.style.width = width + "px";
   await flush(el);
   const rect = (key: string) => q(el, "[data-test=box-" + key + "]")!.getBoundingClientRect();
+  if (width === 270) await expect.poll(() => rect("restart").width).toBe(width);
   const restart = rect("restart"),
     stop = rect("shutdown"),
     link = rect("shutdown-handover");
-  expect(stop.top).toBe(restart.top);
-  expect(stop.right).toBeCloseTo(host.getBoundingClientRect().right);
-  expect(link.top - stop.bottom).toBeCloseTo(8);
-  expect(link.right).toBe(stop.right);
+  expect(restart.left).toBe(host.getBoundingClientRect().left);
+  if (width === 270) {
+    expect(stop.left).toBe(restart.left);
+    expect(stop.width).toBe(width);
+    expect(stop.top).toBeGreaterThan(restart.bottom);
+  } else {
+    expect(stop.top).toBe(restart.top);
+    expect(stop.left - restart.right).toBeCloseTo(8);
+  }
+  if (width === 1248) {
+    expect(link.left - stop.right).toBeCloseTo(8);
+    expect(link.top).toBeLessThan(stop.bottom);
+  } else {
+    expect(link.top - stop.bottom).toBeCloseTo(8);
+    expect(link.left).toBe(restart.left);
+  }
 });
 
 it("places a refused shutdown check above its buttons", async () => {

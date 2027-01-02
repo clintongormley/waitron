@@ -2,7 +2,7 @@ import { noChange, unsafeCSS } from "lit";
 import { AsyncDirective } from "lit/async-directive.js";
 import { directive, type ElementPart } from "lit/directive.js";
 
-const action = ":is(button, wt-button, .button, span:has(> :is(button, wt-button)))";
+const action = ":is(button, wt-button, .button, :is(span, section):has(> :is(button, wt-button)))";
 
 export const BUTTON_ROW_STYLE = `
   .with-button-row,
@@ -33,7 +33,7 @@ export const BUTTON_ROW_STYLE = `
     margin-inline-start: auto;
   }
   .button-row[data-stacked] > ${action},
-  .button-row[data-stacked] > span > :is(button, wt-button) {
+  .button-row[data-stacked] > :is(span, section) > :is(button, wt-button) {
     width: 100%;
   }
 `;

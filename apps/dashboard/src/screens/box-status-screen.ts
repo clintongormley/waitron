@@ -29,6 +29,7 @@ import { subscribeLocalDay } from "@waitron/shared";
 import {
   formMessage,
   formMessageStyles,
+  fitButtonRow,
   baseStyles,
   UrlStateController,
   ChangeObserver,
@@ -164,7 +165,6 @@ export class BoxStatusScreen extends LitElement {
   @state() private clockDone: "set" | "set-sign-in" | "confirmed" | null = null;
   @state() private clockCheckError = "";
   @state() private confirmingClock = false;
-  /** The Clock row's confirmation refusal; the next press clears it. */
   @state() private clockConfirmError = "";
   @state() private shutdownConfirmation:
     "start" | "shut-down-anyway" | { name: string; bytes: number } | null = null;
@@ -175,7 +175,6 @@ export class BoxStatusScreen extends LitElement {
   @state() private restarting = false;
   @state() private restartAsked = false;
   @state() private restartError = "";
-  /** When the box accepted the restart, and whether a health read has failed since. */
   #restartAccepted: { at: number; outageSeen: boolean; system?: true } | null = null;
   /** Bumped at every opening, so an answer for a closed check is dropped. */
   #clockCheckRun = 0;
@@ -639,7 +638,7 @@ export class BoxStatusScreen extends LitElement {
   #clockActions(health: BoxHealth, row: PartRow): TemplateResult | typeof nothing {
     if (!this.#clockCheckNeeded(health)) return nothing;
     if (!this.canCheckClock) return this.#clockAdminSignIn();
-    return html`${
+    return html`${this.#clockCheckButton(health)}${
       offersConfirm(health, row)
         ? html`<span class="clock-confirm-action"
             ><wt-button
@@ -663,7 +662,7 @@ export class BoxStatusScreen extends LitElement {
             >
           </span>`
         : nothing
-    }${this.#clockCheckButton(health)}`;
+    }`;
   }
 
   #closeClockCheck(): void {
@@ -946,7 +945,7 @@ export class BoxStatusScreen extends LitElement {
             : nothing
         }
       </div>
-      <div class="actions button-row">
+      <div class="actions button-row" ${fitButtonRow()}>
         ${!this.#stopping && outbox && (this.#canRetry(health) || this.retrying || this.awaitingRetryRead) ? retryAction(this.#canRetry(health), this.retrying, () => void this.#retry()) : nothing}
         ${row.target ? this.#goToButton(fill("alerts.go_to", { screen: t(`box_status.part.${row.target}`) }), () => this.#selectTab("box", row.target)) : nothing}
         ${screensOf(this.canOpen, row, health, exhausted).map((screen) => this.#goToButton(goToLabel(screen), (event) => this.#goTo(event, screen)))}
@@ -971,7 +970,9 @@ export class BoxStatusScreen extends LitElement {
       return loadingTabs(this.tab, select, this.#healthRead.render("box-health-loading"));
     if (health === null)
       return html`${this.#renderNetwork()}
-        <div class="power button-row">${this.#renderRestart()}${this.#automaticUpgrades()}</div>`;
+        <div class="power button-row tools" ${fitButtonRow()}>
+          ${this.#renderRestart()}${this.#automaticUpgrades()}
+        </div>`;
     const alerts = this.alerts;
     const { rows, other, checksUnavailable } = boxStatusRows(
       { ...health, system: this.#system.shown },
@@ -1192,7 +1193,7 @@ export class BoxStatusScreen extends LitElement {
     const show = this.canCheckClock && status?.available && !this.restartAsked;
     return html`<div class="power box-restart">
       ${show && this.shutdownConfirmation === null ? formMessage(this.shutdownError) : nothing}
-      <div class="button-row">
+      <div class="button-row tools" ${fitButtonRow()}>
         ${this.#renderRestart()}
         ${
           show
@@ -1206,14 +1207,14 @@ export class BoxStatusScreen extends LitElement {
               >`
             : nothing
         }
+        ${
+          show && status.paired && this.canOpen("servers")
+            ? html`<a data-test="box-shutdown-handover" href="/servers"
+                >${t("box_status.shutdown.handover")}</a
+              >`
+            : nothing
+        }
       </div>
-      ${
-        show && status.paired && this.canOpen("servers")
-          ? html`<a data-test="box-shutdown-handover" href="/servers"
-              >${t("box_status.shutdown.handover")}</a
-            >`
-          : nothing
-      }
     </div>`;
   }
 
@@ -1238,8 +1239,9 @@ export class BoxStatusScreen extends LitElement {
                       >`
                     : nothing
                 }
-                <div class="button-row">
+                <div class="button-row" ${fitButtonRow()}>
                   <wt-button
+                    data-exit
                     variant="secondary"
                     data-test="box-shutdown-cancel"
                     ?disabled=${this.shutdownBusy}
