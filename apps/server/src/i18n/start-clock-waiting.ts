@@ -7,7 +7,8 @@ const catalan = {
   keyRefused: "La clau mestra és incorrecta.",
   wrongKey: "La clau mestra és incorrecta. La clau esperada és la del {keyName}.",
   keyContinue: "Continua",
-  onBox: "Aquesta pantalla és al mateix servidor i la seva hora no compta.",
+  onBox:
+    "Aquesta pàgina és oberta al mateix servidor i no pot comprovar-ne l’hora. Obre-la en un telèfon, una tauleta o un altre ordinador.",
   setRefused: "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   setReasons: {
     later: "L’hora d’aquest dispositiu és anterior a l’hora triada per a la restauració.",
@@ -157,7 +158,8 @@ export const START_CLOCK_WAITING_WORDS: Readonly<
   "ca-ES-valencia": {
     ...catalan,
     title: "El servidor està restaurant la còpia de seguretat i espera que se’n confirme l’hora.",
-    onBox: "Esta pantalla està en el mateix servidor i la seua hora no compta.",
+    onBox:
+      "Esta pàgina és oberta al mateix servidor i no pot comprovar-ne l’hora. Obri-la en un telèfon, una tauleta o un altre ordinador.",
     setReasons: {
       ...catalan.setReasons,
       later: "L’hora d’este dispositiu és anterior a l’hora triada per a la restauració.",

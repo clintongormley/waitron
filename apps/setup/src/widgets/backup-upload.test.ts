@@ -128,7 +128,7 @@ describe("the uploaded backup file in the list", () => {
     [
       "cannot be read",
       () => Promise.reject({ code: "box_host.unavailable" }),
-      "This box cannot read USB drives.",
+      "This box can't read USB drives, so it can't list the backup files on them.",
     ],
     ["hold nothing", fakeDriveList(), undefined],
   ])("is listed and chosen when the USB drives %s", async (_, drives, refusal) => {
@@ -144,7 +144,7 @@ describe("the uploaded backup file in the list", () => {
     expect(list.checked()).toEqual([false, true]);
   });
 
-  const failed = "Backup files could not be loaded.";
+  const failed = "The list of backup files couldn't be loaded. Press Look again.";
   it.each([
     ["is still there", async () => DATED, [], undefined],
     [
@@ -370,7 +370,9 @@ describe("sending a backup file", () => {
     expect(list.text("upload-status")).toBe("");
     read(new TextEncoder().encode("WBK1\u0001"));
     await list.shows("upload-refusal", true);
-    expect(list.text("upload-refusal")).toBe("The file is not a Waitron backup.");
+    expect(list.text("upload-refusal")).toBe(
+      "This file isn't a Waitron backup. Choose another file.",
+    );
     expect(list.uploads.send).not.toHaveBeenCalled();
     expect(list.sending).toEqual([true, false]);
     expect(list.find("sending")).toBeNull();

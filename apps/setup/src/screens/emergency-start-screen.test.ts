@@ -123,10 +123,13 @@ it.each([
   ["password.invalid", startEn["emergency.invalid"]],
   [
     "authorization.not_permitted",
-    "Your role does not allow you to start the venue on another machine.",
+    "Your account isn't allowed to start the venue on another machine. Sign in with another account.",
   ],
-  ["management_session.expired", "Your sign-in has expired. Nothing was started."],
-  ["password.throttled", "Too many sign-in attempts."],
+  [
+    "management_session.expired",
+    "Your sign-in has expired, and the venue hasn't been started. Sign in again.",
+  ],
+  ["password.throttled", "Too many sign-in attempts. Wait one minute, then try again."],
   ["network", "Request unsuccessful, please try again."],
 ])("explains the failure and keeps the sign-in choices after %s", async (code, message) => {
   const { el } = await mount();
@@ -240,7 +243,9 @@ it("names Cloud during a slow first read", async () => {
 it("retries a failed session read without submitting the sign-in form", async () => {
   const { el, requests } = await mount("server.internal");
   const panel = el.shadowRoot!.querySelector("[data-first-read-failed]")!;
-  expect(panel.textContent).toContain("This page could not check whether you are signed in.");
+  expect(panel.textContent).toContain(
+    "This page couldn't check whether you're already signed in. Try again, or sign in below.",
+  );
   expect(
     panel.compareDocumentPosition(el.shadowRoot!.querySelector("[name=email]")!) &
       Node.DOCUMENT_POSITION_FOLLOWING,
@@ -300,7 +305,7 @@ it("shows the source contact and reason after retrying an unavailable status rea
     expect(time?.getAttribute("datetime")).toBe(contact);
     expect(time?.textContent?.trim()).toBe("17 Nov 2026 22:00");
     expect(time?.parentElement?.nextElementSibling?.textContent).toBe(
-      "Cloud reported recent contact with the old box.",
+      "Waitron Cloud heard from the old box recently, so it can't start this venue yet. Check whether the old box is still working.",
     );
   });
   expect(el.shadowRoot!.textContent).toContain("Nora");

@@ -28,29 +28,37 @@ export const startGl: Record<keyof typeof startEn, string> = {
   "emergency.use_authenticator": "Usa un código do autenticador",
   "emergency.sign_in": "Inicia sesión",
   "emergency.invalid": "O correo, o contrasinal ou o código son incorrectos.",
-  "emergency.permission": "O teu rol non permite iniciar o local noutro servidor.",
-  "emergency.expired": "A túa sesión caducou. Non se iniciou nada.",
-  "emergency.throttled": "Demasiados intentos de acceso.",
+  "emergency.permission":
+    "A túa conta non ten permiso para iniciar o local noutra máquina. Inicia sesión con outra conta.",
+  "emergency.expired": "A túa sesión caducou e non se iniciou o local. Volve iniciar sesión.",
+  "emergency.throttled":
+    "Demasiados intentos de inicio de sesión. Agarda un minuto e téntao de novo.",
   "emergency.copy_failed": "Non se puido cargar esta copia.",
-  "emergency.session_failed": "Esta páxina non puido comprobar se xa iniciaches sesión.",
+  "emergency.session_failed":
+    "Esta páxina non puido comprobar se xa iniciaches sesión. Téntao de novo ou inicia sesión abaixo.",
   "emergency.waiting": "Aínda agardando por Waitron Cloud…",
   "emergency.unavailable": "Non se puido completar a solicitude. Téntao de novo.",
   "emergency.account": "Entra na conta do propietario en Cloud",
   "emergency.not_started":
-    "O local non se iniciou aquí. A declaración e a activación aínda non están dispoñibles.",
+    "Non se iniciou o local en Waitron Cloud. Aínda non se pode iniciar desde esta páxina.",
   "emergency.actor": "Sesión iniciada como {name}.",
   "emergency.stops": "Esta copia detense como máximo o",
   "emergency.sign_out": "Pecha sesión",
   "emergency.source_contact": "Último contacto de Cloud co servidor anterior:",
   "emergency.source_contact_unknown": "Descoñécese o último contacto co servidor anterior.",
-  "emergency.status_unavailable": "Non se puido consultar o estado en Cloud.",
-  "emergency.status_source_recent": "Cloud detectou contacto recente co servidor anterior.",
-  "emergency.status_setting_off": "O arranque de emerxencia está desactivado.",
-  "emergency.status_level_inactive": "O arranque de emerxencia precisa dun plan Conectado activo.",
-  "emergency.status_no_payment_method": "O arranque de emerxencia precisa dun método de pagamento.",
+  "emergency.status_unavailable":
+    "Esta páxina non puido comprobar se Waitron Cloud pode iniciar este local. Téntao de novo.",
+  "emergency.status_source_recent":
+    "Waitron Cloud tivo contacto co servidor anterior hai pouco, polo que aínda non pode iniciar este local. Comproba se o servidor anterior segue funcionando.",
+  "emergency.status_setting_off":
+    "O arranque de emerxencia está desactivado neste local, polo que Waitron Cloud non pode inicialo.",
+  "emergency.status_level_inactive":
+    "Waitron Cloud non pode iniciar este local porque o arranque de emerxencia precisa dun plan Conectado activo.",
+  "emergency.status_no_payment_method":
+    "Waitron Cloud non pode iniciar este local porque o arranque de emerxencia precisa dun método de pagamento na conta de Cloud do propietario.",
   "emergency.status_not_provisioned": "Cloud aínda non pode iniciar este local.",
   "emergency.status_state_not_ready":
-    "Cloud non puido comprobar se o arranque de emerxencia está dispoñible.",
+    "Waitron Cloud non puido comprobar se o arranque de emerxencia está dispoñible neste local. Preme «Volve comprobar».",
   "emergency.check_status": "Volve comprobar",
   "connection.heading": "É segura esta páxina?",
   "connection.check_address_bar": "Mira a barra de enderezos do teu navegador. Se pon",
@@ -83,9 +91,9 @@ export const startGl: Record<keyof typeof startEn, string> = {
   "connect.no": "Non",
   "connect.try_again": "Téntao de novo",
   "connect.finish.bundle_fetch_failed":
-    "Este servidor non puido obter do servidor principal unha copia que supere a comprobación, polo que non se instalou nada.",
+    "Este servidor non puido obter do servidor principal unha copia dos datos do local que superase as comprobacións, polo que non se instalou nada. Asegúrate de que os dous servidores estean conectados e poidan comunicarse e preme «Téntao de novo».",
   "connect.confirm.bundle_fetch_failed":
-    "Este servidor non recibiu unha resposta útil do servidor principal ao solicitar a súa incorporación.",
+    "Este servidor non recibiu unha resposta válida do servidor principal despois de premeres «Incorpórate». Asegúrate de que os dous servidores estean conectados e poidan comunicarse e volve premer «Incorpórate».",
   "connect.waiting.open_link": "Abre a páxina Servidores do servidor principal",
   "connect.waiting.open_after": " e escolle «Comproba» xunto á solicitude deste servidor.",
   "connect.waiting.lead": "O servidor principal amosa este código?",
@@ -94,58 +102,63 @@ export const startGl: Record<keyof typeof startEn, string> = {
   "connect.approved": "O servidor principal engadiu este servidor.",
   "connect.approved.finishing": "Este servidor está rematando a súa incorporación…",
   "connect.elsewhere":
-    "Iniciouse unha incorporación desde outra páxina ou dispositivo. Esta páxina non pode amosar o seu código.",
+    "A incorporación deste servidor comezou noutra páxina ou dispositivo, polo que esta páxina non pode amosar o código de incorporación. Continúa alí ou preme «Comeza de novo» para comezar aquí.",
   "connect.replaced":
-    "A incorporación desta páxina rematouse desde outra páxina ou dispositivo, polo que o seu código xa non é válido.",
+    "Esta páxina xa non ten acceso á incorporación. Pode que rematase ou se substituíse desde outra páxina ou dispositivo, ou que este servidor se reiniciase. Preme «Comeza de novo» para obter outro código de incorporación.",
   "connect.ended.dismissed":
-    "No servidor principal descartouse esta solicitude ou respondeuse que Non.",
+    "Rexeitouse a incorporación no servidor principal porque alguén descartou a solicitude ou premeu «Non». Preme «Comeza de novo» para volver solicitala.",
   "connect.ended.cancelled":
-    "Esta solicitude cancelouse, polo que o seu código xa non é válido e non se enviou nada.",
+    "Cancelouse a incorporación, polo que este código xa non funciona e non se enviaron datos. Preme «Comeza de novo» para obter outro código.",
   "connect.ended.stopped":
-    "O servidor principal detívose a medias ao aprobar este servidor, polo que non se instalou nada.",
-  "connect.ended.membership_full": "A lista de servidores do servidor principal está chea.",
+    "O servidor principal non puido rematar de engadir este servidor, polo que non se instalou nada. Se este servidor aparece na páxina Servidores do servidor principal, escolle alí «Retira do local». Despois preme aquí «Comeza de novo».",
+  "connect.ended.membership_full":
+    "A lista de servidores do servidor principal está chea, polo que este servidor non se puido incorporar. Na páxina Servidores do servidor principal, escolle «Quita da lista» nun servidor retirado e despois preme aquí «Comeza de novo».",
   "connect.ended.unknown":
-    "O servidor principal rematou esta solicitude, polo que o seu código xa non é válido e non se enviou nada.",
-  "connect.ended.code_taken": "O código de incorporación xa está en uso.",
-  "connect.ended.invalid": "O servidor principal non puido ler a solicitude deste servidor.",
+    "O servidor principal deu por rematada a incorporación, polo que este código xa non funciona e non se enviaron datos. Preme «Comeza de novo» para obter outro código.",
+  "connect.ended.code_taken":
+    "Outro servidor xa usa este código de incorporación. Preme «Comeza de novo» para obter outro.",
+  "connect.ended.invalid":
+    "O servidor principal non aceptou unha mensaxe deste servidor e deu por rematada a incorporación. Preme «Comeza de novo» para iniciar outra.",
   "connect.failed":
-    "Esta incorporación detívose, polo que o seu código xa non é válido e non se enviou nada.",
+    "Interrompeuse a incorporación, polo que este código xa non funciona e non se enviaron datos. Preme «Comeza de novo» para obter outro código.",
   "connect.failed.not_found":
-    "O servidor principal xa non ten esta solicitude: esgotouse o tempo ou reiniciouse.",
+    "O servidor principal xa non ten a solicitude deste servidor porque caducou ou rematou, ou porque o servidor principal se reiniciou. Preme «Comeza de novo» para enviar outra.",
   "connect.failed.copy_invalid":
-    "O servidor principal aprobou este servidor, pero a copia que enviou non superou a comprobación, polo que non se instalou nada.",
-  "connect.refusal.join_invalid": "O servidor principal non puido ler a solicitude deste servidor.",
+    "O servidor principal aprobou a incorporación, pero este servidor non puido usar a resposta e non se instalou nada. Preme «Comeza de novo» para volver tentalo.",
+  "connect.refusal.join_invalid":
+    "A incorporación non puido continuar porque un servidor non aceptou unha mensaxe do outro. Téntao de novo.",
   "connect.refusal.join_not_found":
-    "O servidor principal xa non ten esta solicitude: esgotouse o tempo ou reiniciouse.",
+    "O servidor principal xa non ten a solicitude deste servidor porque caducou ou rematou, ou porque o servidor principal se reiniciou. Volve iniciar a incorporación.",
   "connect.refusal.join_address_mismatch":
-    "O servidor principal recibiu a solicitude deste servidor desde un enderezo de rede que este servidor non ten, polo que algo na rede podería estar a redirixila.",
-  "connect.refusal.join_code_taken": "O código de incorporación xa está en uso.",
+    "O servidor principal recibiu a solicitude desde un enderezo de rede distinto do deste servidor. Pode que outro dispositivo estea a retransmitir o tráfico. Conecta os dous servidores directamente á rede do local e téntao de novo.",
+  "connect.refusal.join_code_taken":
+    "Outro servidor xa usa este código de incorporación. Téntao de novo para obter outro.",
   "connect.refusal.join_full_address":
-    "O servidor principal recibiu demasiadas solicitudes desde o enderezo deste servidor no último minuto.",
+    "O servidor principal recibiu demasiadas solicitudes deste servidor no último minuto. Agarda un minuto e téntao de novo.",
   "connect.refusal.join_full_network":
-    "O servidor principal recibiu demasiadas solicitudes de incorporación desde a rede no último minuto.",
+    "O servidor principal recibiu demasiadas solicitudes de incorporación desta rede no último minuto. Agarda un minuto e téntao de novo.",
   "connect.refusal.join_full_listed":
-    "Xa hai outros {max} servidores pedindo unirse ao servidor principal.",
+    "Xa hai outros {max} servidores que solicitan incorporarse ao servidor principal, o máximo permitido. Responde ás solicitudes ou descártaas na páxina Servidores do servidor principal e téntao de novo.",
   "connect.refusal.join_full_recent":
-    "O servidor principal recibiu {max} solicitudes de incorporación nos últimos {minutes} minutos, contando as que remataron con Non ou Comeza de novo, que a súa páxina Servidores xa non amosa. O límite libérase como tarde o {retryAt}.",
+    "O servidor principal recibiu {max} solicitudes de incorporación nos últimos {minutes} minutos, o máximo permitido. Tamén contan as solicitudes que xa remataron. Téntao de novo despois do {retryAt}.",
   "connect.refusal.join_waiting":
-    "Este servidor xa está agardando para unirse, ou aínda está rematando a súa última solicitude.",
+    "Este servidor xa solicitou a incorporación ou aínda está a rematar a solicitude anterior. Preme «Comeza de novo» para rematala e iniciar outra.",
   "connect.refusal.join_approving":
-    "O servidor principal xa está engadindo este servidor, polo que a solicitude non se pode rematar desde aquí.",
+    "O servidor principal xa comezou a engadir este servidor, polo que xa non podes cancelar a incorporación aquí. Agarda a que esta páxina amose o resultado. Se despois este servidor aparece na páxina Servidores do servidor principal, escolle alí «Retira do local».",
   "connect.refusal.join_in_use":
-    "A incorporación deste servidor está aberta agora noutra páxina ou dispositivo.",
+    "Este servidor xa se está a incorporar desde outra páxina ou dispositivo. Continúa alí ou preme «Comeza de novo» para comezar aquí.",
   "connect.refusal.join_handle_invalid":
-    "Esta incorporación empezouse noutra páxina ou dispositivo, polo que esta páxina non pode rematala.",
+    "Esta páxina xa non ten acceso á incorporación e non pode rematala. Se continuaches noutra páxina ou dispositivo, remata alí. En caso contrario, volve iniciar a incorporación.",
   "connect.refusal.unreachable":
-    "Este servidor non recibiu unha resposta útil do servidor principal nese enderezo.",
+    "Este servidor non recibiu unha resposta válida do servidor principal neste enderezo. Comproba o enderezo, asegúrate de que os dous servidores estean conectados e poidan comunicarse e téntao de novo.",
   "connect.refusal.clocks_apart":
-    "Os reloxes dos dous servidores teñen máis de 10 minutos de diferenza (o principal marca {primaryAt}, este servidor {standbyAt}).",
+    "Este servidor non se puido incorporar porque hai polo menos 10 minutos de diferenza entre os reloxos dos servidores (o principal marca {primaryAt} e este, {standbyAt}). Corrixe o reloxo que estea mal e téntao de novo.",
   "connect.refusal.name_taken":
-    "Este servidor escolleu un nome que xa usa outro servidor do local. Non se cambiou nada.",
+    "Este servidor escolleu un nome que xa usa outro servidor do local, polo que non se cambiou nada. Volve iniciar a incorporación e este servidor escollerá outro nome.",
   "connect.refusal.insecure":
-    "Esta páxina non usa unha conexión segura, polo que este servidor non se unirá desde ela.",
+    "Esta páxina non usa unha conexión segura, polo que este servidor non se pode incorporar desde aquí. Abre esta páxina nun enderezo que comece por https:// e téntao de novo.",
   "connect.refusal.adopt_incomplete":
-    "Unha incorporación anterior deste servidor detívose a medias.",
+    "Unha incorporación anterior deste servidor quedou a medias, polo que non se pode incorporar ata que o restablezas. Recarga esta páxina para restablecelo.",
   "connect.refusal.generic": "Non se puido completar a solicitude. Téntao de novo.",
   "mode.heading": "Configura este servidor",
   "mode.other_box": "Xa hai outro servidor Waitron cun restaurante en marcha nesta rede.",
@@ -195,7 +208,8 @@ export const startGl: Record<keyof typeof startEn, string> = {
   "successor.unknown": "Se hai un servidor de substitución, está apagado permanentemente.",
   "successor.gone": "O servidor de substitución {id} está apagado permanentemente.",
   "old_box.wrote_at": "Un servidor deste restaurante seguía en marcha o {time}.",
-  "old_box.still_running": "O outro servidor segue en marcha.",
+  "old_box.still_running":
+    "Pode que o outro servidor siga funcionando porque a hora da súa última actividade cambiou desde a última comprobación desta páxina. Asegúrate de que o outro servidor estea apagado antes de restaurar este como servidor principal.",
   "old_box.consequence": "Se os dous servidores rexistran vendas, non se pode desfacer.",
   "server_fields.legal_name":
     "Usa como máximo 120 caracteres e quita os caracteres ocultos que os rexistros da Axencia Tributaria non admiten. Adoita bastar con escribir o nome en lugar de pegalo.",

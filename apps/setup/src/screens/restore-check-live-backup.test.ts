@@ -16,7 +16,7 @@ import type { SetupRestoreCheck } from "./restore-check.js";
 import "./restore-check.js";
 
 const WRITTEN = new Date(2026, 11, 12, 20, 14).toISOString();
-const NEWER = "The live backup was updated after this file was made.";
+const NEWER = "The live backup has been updated since this backup file was generated.";
 const LIVE: RecoveryBackupPreview["liveLocation"] = {
   writtenAt: WRITTEN,
   bucket: REVIEWED_BUCKET.bucket,
@@ -57,9 +57,9 @@ async function redLines(el: SetupRestoreCheck): Promise<string[]> {
   );
 }
 
-it("a file older than its live backup shows the date under Backup made, the red line and the button", async () => {
+it("a file older than its live backup shows the date under Backup date, the red line and the button", async () => {
   const el = await mount();
-  expect(labels(el).slice(2, 5)).toEqual(["Backup made", "Live backup", "Mode"]);
+  expect(labels(el).slice(2, 5)).toEqual(["Backup date", "Live backup", "Mode"]);
   const time = q(el, `dd > time[datetime="${WRITTEN}"]`)!;
   expect(time.textContent).toBe(localTime(WRITTEN, "absolute"));
   expect(getComputedStyle(time).whiteSpace).toBe("nowrap");

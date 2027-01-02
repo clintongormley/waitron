@@ -437,7 +437,7 @@ describe("the new master key", () => {
       "Recovery pack",
       "You need this recovery pack to open your backups. Keep it somewhere safe, away from the box.",
       "This recovery pack is shown only once.",
-      `Master key · made on 23 Nov 2026`,
+      `Master key · generated on 23 Nov 2026`,
       ["Download", "Print", "Copy"],
     ],
     [
@@ -445,7 +445,7 @@ describe("the new master key", () => {
       "Paquete de recuperación",
       "Necesitas este paquete de recuperación para abrir tus copias de seguridad. Guárdalo en un lugar seguro, lejos del servidor.",
       "Este paquete de recuperación solo se muestra una vez.",
-      `Clave maestra · creada el 23 nov 2026`,
+      `Clave maestra · generada el 23 nov 2026`,
       ["Descargar", "Imprimir", "Copiar"],
     ],
   ] as const)(
@@ -602,7 +602,7 @@ describe("the new master key", () => {
     expect(prompt).toHaveBeenCalledOnce();
     expect(makes).toBe(2);
     expect(inBox(el, "master-key")!.textContent).toBe(KEY);
-    expect(words(inBox(el, "master-key-name"))).toBe(`Master key · made on 23 Nov 2026`);
+    expect(words(inBox(el, "master-key-name"))).toBe(`Master key · generated on 23 Nov 2026`);
   });
 
   it("shows no key when the box answered without one, and closes as a made pack", async () => {

@@ -46,7 +46,7 @@ When the page says that your restaurant is live, every sale is real and is sent 
 
 Choose **Next: recovery pack** straight away, then download, print or copy the pack. You need it to open your backups, so keep it somewhere safe, away from the box. Keep the pack you had in Preparation too, because it opens your earlier backups. Then choose **Go to Dashboard**.
 
-If you left without saving it, open **Overview** and, under **Still to do**, choose **Download a new recovery pack**. The same list shows what else is missing, such as connecting Stripe.
+If you left without saving it, open **Overview** and, under **Still to do**, choose **Generate recovery pack**. The same list shows what else is missing, such as connecting Stripe.
 
 ## If it fails {#if-it-fails}
 

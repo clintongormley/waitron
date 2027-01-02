@@ -97,14 +97,14 @@ async function answer(el: SetupRestoreBucketScreen): Promise<void> {
 }
 const text = (node: Node | null | undefined) =>
   node?.textContent?.replace(/\s+/g, " ").trim() ?? "";
-/** The check page's Backup made row, its loss line included. */
+/** The check page's Backup date row, its loss line included. */
 const madeRow = (el: SetupRestoreBucketScreen) =>
   text(
-    [...checkOf(el)!.shadowRoot!.querySelectorAll("dt")].find((dt) => text(dt) === "Backup made")!
+    [...checkOf(el)!.shadowRoot!.querySelectorAll("dt")].find((dt) => text(dt) === "Backup date")!
       .nextElementSibling,
   );
 const LOSS = () =>
-  `Sales and changes made after ${localTime(LAST_WRITE, "absolute")} are not in this backup.The tax agency may not have those sales either. Keep the paper receipts and the cash in the drawer.`;
+  `Sales and changes after ${localTime(LAST_WRITE, "absolute")} aren't in this backup.The tax agency may not have those sales either. Keep the paper receipts and the cash in the drawer.`;
 /** Field errors, including marks without text, in page order. */
 function fieldMessages(el: SetupRestoreBucketScreen): string[] {
   return [
@@ -292,7 +292,8 @@ describe("the backup location's page before", () => {
       prepareRecovery.mockRejectedValueOnce(refusal);
       await confirmCheckPage(el);
     }
-    const message = "The backup file was not accepted.";
+    const message =
+      "This box couldn't open this backup file. Check the master key, or choose another file.";
     await vi.waitFor(async () => expect(await bottomOf(el)).toBe(message));
   });
 
@@ -301,7 +302,9 @@ describe("the backup location's page before", () => {
     download.mockRejectedValueOnce({ params: { field: "bucket" } });
     press(el);
     await vi.waitFor(() => expect(q(el, "[data-test=bucket]")).not.toBeNull());
-    expect(fieldMessages(el)).toEqual(["The backup location details are incomplete or invalid."]);
+    expect(fieldMessages(el)).toEqual([
+      "This box didn't accept these backup location details. Check every field, then try again.",
+    ]);
     enterLocation(el, { ...REVIEWED_BUCKET.bucket, bucket: "corrected" });
     await el.updateComplete;
     press(el);
@@ -313,7 +316,9 @@ describe("the backup location's page before", () => {
     download.mockRejectedValueOnce({ code: "restore.copy_changed" });
     press(el);
     await vi.waitFor(async () =>
-      expect(await bottomOf(el)).toBe("The selected backup is no longer available."),
+      expect(await bottomOf(el)).toBe(
+        "The backup you selected is no longer in this backup location. Choose another backup.",
+      ),
     );
     expect(find).toHaveBeenCalledTimes(2);
   });
@@ -349,7 +354,9 @@ describe("the backup location's page before", () => {
     await checkShown(el);
     inCheck(el, "[data-test=main]")!.click();
     await checkOf(el)!.updateComplete;
-    expect(await bottomIn(checkOf(el)!)).toBe("The live backup is newer than this backup.");
+    expect(await bottomIn(checkOf(el)!)).toBe(
+      "The live backup is newer than the backup you chose.",
+    );
     inCheck(el, "[data-test=use-live]")!.click();
     await vi.waitFor(() =>
       expect(previewBucketRestore).toHaveBeenCalledWith(
@@ -382,7 +389,9 @@ describe("the backup location's page before", () => {
     await checkOf(el)!.updateComplete;
     inCheck(el, "[data-test=use-live]")!.click();
     await vi.waitFor(async () =>
-      expect(await bottomOf(el)).toBe("The backup location details are incomplete or invalid."),
+      expect(await bottomOf(el)).toBe(
+        "This box didn't accept these backup location details. Check every field, then try again.",
+      ),
     );
     expect(q(el, "[data-test=prefix]")).toBeNull();
     q(el, "[data-test=back]")!.click();
@@ -508,7 +517,7 @@ describe("the backup location's page before", () => {
     const { el, previewBucketRestore } = await mountFilled();
     previewBucketRestore.mockRejectedValueOnce({ code: "promotion.break_glass_invalid" });
     press(el);
-    const sentence = "The master key was not accepted.";
+    const sentence = "This box didn't accept this master key. Check it, then try again.";
     await vi.waitFor(() =>
       expect(q<WtMasterKeyInput>(el, "wt-master-key-input")!.error).toBe(sentence),
     );
@@ -610,14 +619,14 @@ describe("the backup location's page before", () => {
   it.each([
     [
       { code: "backup.stream_request_failed" },
-      "The backup location did not answer or refused access.",
+      "This box didn't get a usable reply from the backup location. Check the location's details and keys, and that this box is connected to the internet, then try again.",
       [],
     ],
     [new TypeError("offline"), "Request unsuccessful, please try again.", []],
     [
       { code: "setup.request_invalid", params: { field: "bucket" } },
       "1 field is not valid.",
-      ["The backup location details are incomplete or invalid."],
+      ["This box didn't accept these backup location details. Check every field, then try again."],
     ],
   ])("says why the search for backups failed: %o", async (refusal, bottom, fields) => {
     const { el, api } = await mount();
@@ -638,17 +647,24 @@ describe("the backup location's page before", () => {
     press(el);
     await vi.waitFor(() =>
       expect(fieldMessages(el)).toEqual([
-        "The box could not identify the backup without its exact folder.",
+        "This box couldn't tell which backup to use in this backup location. Enter the backup's exact folder.",
       ]),
     );
     press(el);
     await vi.waitFor(async () =>
-      expect(await bottomOf(el)).toBe("No backups were found at this location."),
+      expect(await bottomOf(el)).toBe(
+        "No backups were found at this location. Check the details above, then press Find backups again.",
+      ),
     );
     expect(fieldMessages(el)).toEqual([]);
   });
 
-  it.each([["restore.stream_pointer_missing", "No copy was found at this location."]])(
+  it.each([
+    [
+      "restore.stream_pointer_missing",
+      "No backup was found in this backup location. Check the location's details, then try again.",
+    ],
+  ])(
     "says above Review backup why the location has no copy to review (%s)",
     async (code, words) => {
       const { el, previewBucketRestore } = await mountFilled();
@@ -769,7 +785,11 @@ describe("the old-box question on the page before", () => {
       params: { lastChangeAt: new Date(Date.parse(LAST_WRITE) + 1).toISOString() },
     });
     await answer(el);
-    await expect.poll(() => bottomOf(el)).toBe("The other box is still running.");
+    await expect
+      .poll(() => bottomOf(el))
+      .toBe(
+        "The other box may still be running, because the time of its last activity has changed since this page last checked. Ensure that the other box is switched off before you restore this box as the main box.",
+      );
   });
 
   it("the check page does not ask again what was answered before Review", async () => {
@@ -956,7 +976,8 @@ describe("the backup location's check page", () => {
     const { el, sent, prepareRecovery, previewBucketRestore } = await mountFilled();
     prepareRecovery.mockRejectedValueOnce({ code: "restore.copy_changed", params: {} });
     await confirmCheckPage(el);
-    const words = "The backup changed after you reviewed it.";
+    const words =
+      "This backup changed after you reviewed it, so nothing was restored. Check this backup's details again before you restore it.";
     await vi.waitFor(() => expect(q(el, "[data-test=review]")).not.toBeNull());
     await vi.waitFor(async () => expect(await bottomOf(el)).toBe(words));
     expect(checkOf(el)).toBeNull();
@@ -970,7 +991,7 @@ describe("the backup location's check page", () => {
 });
 
 describe("when the location was last written", () => {
-  it("Backup made is when the location was last written", async () => {
+  it("Backup date is when the location was last written", async () => {
     const { el, previewBucketRestore } = await mountFilled({ mainFor: null });
     previewBucketRestore.mockResolvedValueOnce({
       ...RESTORABLE_PREVIEW,
@@ -1013,7 +1034,8 @@ describe("a refused send back on the location's page", () => {
     oldBoxGone: false,
     venueConfirmed: "89890001K",
   };
-  const REFUSAL = "The backup location details are incomplete or invalid.";
+  const REFUSAL =
+    "This box didn't accept these backup location details. Check every field, then try again.";
 
   it("keeps the entries, and reviews nothing by itself for a refusal the check page cannot answer", async () => {
     const { el, previewBucketRestore } = await mount({
@@ -1034,14 +1056,17 @@ describe("a refused send back on the location's page", () => {
     const { el, sent, previewBucketRestore } = await mount({
       request: { ...REQUEST, oldBoxGone: true },
       answered: { liveSince: LAST_WRITE, liveUnknown: false },
-      errorMessage: "The box could not make the new invoice numbers.",
+      errorMessage:
+        "This box couldn't generate the new invoice numbering, so nothing was restored. Try again.",
       invalidField: "recoveryOperation",
     });
     const check = await checkShown(el);
     expect(previewBucketRestore.mock.calls[0]![1]).toBe(false);
     expect(inCheck(el, "[data-test=main]")).toBeNull();
     expect(madeRow(el)).toContain(localTime(LAST_WRITE, "absolute"));
-    expect(await bottomIn(check)).toBe("The box could not make the new invoice numbers.");
+    expect(await bottomIn(check)).toBe(
+      "This box couldn't generate the new invoice numbering, so nothing was restored. Try again.",
+    );
     inCheck(el, "[data-test=restore]")!.click();
     await vi.waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]!.request.oldBoxGone).toBe(true);
@@ -1063,7 +1088,8 @@ describe("a refused send back on the location's page", () => {
   });
 
   it("says once what the send and the Review after it were both refused for", async () => {
-    const words = "The connection to the box dropped before it finished.";
+    const words =
+      "The connection to the box was lost before this step finished. Check that the box is switched on and connected to the network, then try again.";
     const { el, previewBucketRestore } = await mount({ request: REQUEST, errorMessage: words });
     previewBucketRestore.mockRejectedValueOnce({ code: "restore.connection_interrupted" });
     void el.shadowRoot!.querySelector("setup-recovery-copy")!.review();
@@ -1115,7 +1141,8 @@ describe("a refused send back on the location's page", () => {
     expect(fieldMessages(el)).not.toContain(refusal);
   });
 
-  const NOT_ACCEPTED = "Your answer about the old box was not accepted.";
+  const NOT_ACCEPTED =
+    "This box didn't accept your answer about the old box, so nothing was restored. Answer that question again.";
   it("shows a refused old-box answer above Review backup until the location changes", async () => {
     const { el } = await mount({
       request: REQUEST,

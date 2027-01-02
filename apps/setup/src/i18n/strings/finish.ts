@@ -43,11 +43,13 @@ export const finishEn = {
 
   "done.heading": "Setup complete",
   "done.cloud_email_on": "Waitron Cloud sends your emails.",
-  "done.cloud_email_off": "Waitron Cloud email is unavailable.",
+  "done.cloud_email_off":
+    "Waitron Cloud isn't sending this venue's emails. Set up your own mail server to send them.",
   "done.cloud_email_link": "Open System → Email",
   "done.cloud_connected.connecting": "Connecting to Waitron Cloud…",
   "done.cloud_connected.yes": "Connected to Waitron Cloud.",
-  "done.cloud_connected.no": "Could not connect to Waitron Cloud.",
+  "done.cloud_connected.no":
+    "This box couldn't connect to Waitron Cloud. This page checks again automatically.",
   "done.heading_rebuilt": "Rebuilt from your backup",
   "done.heading_restored": "Restored from your backup",
   "done.restored_open":
@@ -68,8 +70,8 @@ export const finishEn = {
   "done.needs_attention":
     "The box is back but cannot take sales yet. This page keeps checking and will show Dashboard and Point of Sale once it can.",
   "done.ready": "The box is ready. Open it here:",
-  "done.start_failed": "The box did not start.",
-  "done.clock_needed": "The box needs you to confirm its time again.",
+  "done.start_failed": "The box didn't start. Open Box below to see why and what you can do.",
+  "done.clock_needed": "The box is waiting for somebody to confirm its time before it carries on.",
   "done.waiting_for_clock":
     "The box needs you to confirm its time again. Check that both times below are right, then press Confirm the time. If the box's time is wrong, press This device to set it from this device's time.",
   "done.clock_confirmed": "Time confirmed. This page shows when the box is ready.",
@@ -77,11 +79,14 @@ export const finishEn = {
   "done.clock.device_time": "This device's time:",
   "done.clock.confirm": "Confirm the time",
   "done.clock.this_device": "This device",
-  "done.clock.on_box": "This screen is on the box itself, so its time does not count.",
-  "done.clock.set_refused": "The box could not set its clock from this device.",
-  "done.clock.key_refused": "The box did not accept the master key this page holds.",
+  "done.clock.on_box":
+    "This page is open on the box itself, so it can't check the box's time. Open this page on a phone, a tablet or another computer.",
+  "done.clock.set_refused":
+    "The box couldn't set its time from this device. Check both times, then try again.",
+  "done.clock.key_refused":
+    "The box didn't accept the master key saved in this page, so its time can't be confirmed here. Open the box's address in a new tab and confirm its time there.",
   "done.clock.unanswered":
-    "This page could not get the two times from the box, so Confirm the time and This device stay off. This page checks again automatically.",
+    "This page couldn't get both times from the box, so you can't confirm the box's time yet. This page checks again automatically.",
   "done.link.till": "Point of Sale",
   "done.link.dashboard": "Dashboard",
   "done.link.server": "Box",
@@ -93,12 +98,15 @@ export const finishEn = {
     "Any that were opened at an IP address (for example by scanning a QR code) must be opened again: go to {trust} on this box, scan its QR code, and set the device up again.",
   "done.devices.print_agent":
     "A print agent on this box reconnects by itself. If you gave an agent on another computer an IP address, change the box address on the agent’s page at port 9110 on that computer.",
-  "done.pack.replace": "Use the password for {email} to make a new master key and recovery pack.",
-  "done.pack.make": "Make recovery pack",
+  "done.pack.replace":
+    "Enter the password for {email} to generate a new master key and a new recovery pack.",
+  "done.pack.make": "Generate recovery pack",
   "done.pack.invalid": "Incorrect password",
-  "done.pack.sign_out_failed": "Sign-out failed.",
-  "done.pack.expired": "Your sign-in has expired.",
-  "done.pack.permission": "You do not have permission to make a recovery pack.",
+  "done.pack.sign_out_failed":
+    "Signing out failed, so this browser may still be signed in. Press Sign out to try again.",
+  "done.pack.expired":
+    "Your sign-in has expired, so the recovery pack wasn't generated. Enter your password again.",
+  "done.pack.permission": "This account doesn't have permission to generate a recovery pack.",
   "done.pack.heading": "Recovery pack",
   "done.pack.lead": SETUP_PACK_LEAD["en"],
   "done.pack.warning": PACK_WARNING["en"],
@@ -108,8 +116,10 @@ export const finishEn = {
   "done.pack.print": "Print",
   "done.pack.copy": "Copy",
   "done.pack.copied": "Copied.",
-  "done.pack.copy_failed": "Copy did not work.",
-  "done.pack.print_failed": "Your browser blocked printing.",
+  "done.pack.copy_failed":
+    "This master key wasn't copied. Select the master key on this page, then copy it yourself.",
+  "done.pack.print_failed":
+    "Your browser blocked printing this recovery pack. Press Download, then print the file.",
   "done.pack.continue": "Continue",
   "done.joining.heading": "This box is joining",
   "done.joined.heading": "This box has joined",
@@ -119,7 +129,8 @@ export const finishEn = {
   "done.joining.copy_restoring":
     "Joining. Copying the restaurant's data from the main box. The main box keeps selling.",
   "done.joining.copy_ready": "Joining. The copy is complete and this box is restarting.",
-  "done.joining.copy_older": "This box has an older version of Waitron than the main box.",
+  "done.joining.copy_older":
+    "This box has an older version of Waitron than the main box, so it can't join. Install the main box's version of Waitron on this box, then join again.",
   "done.joining.older_heading": "This box cannot join",
   "done.joining.older_guide": "How to set up Waitron",
   "done.joining.ended_heading": "The main box removed this box",
@@ -181,11 +192,13 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
 
   "done.heading": "Configuración completada",
   "done.cloud_email_on": "Waitron Cloud envía tus correos.",
-  "done.cloud_email_off": "El correo de Waitron Cloud no está disponible.",
+  "done.cloud_email_off":
+    "Waitron Cloud no está enviando los correos de este local. Configura tu propio servidor de correo para enviarlos.",
   "done.cloud_email_link": "Abrir Sistema → Correo",
   "done.cloud_connected.connecting": "Conectando con Waitron Cloud…",
   "done.cloud_connected.yes": "Conectado a Waitron Cloud.",
-  "done.cloud_connected.no": "No se ha podido conectar con Waitron Cloud.",
+  "done.cloud_connected.no":
+    "Este servidor no ha podido conectar con Waitron Cloud. Esta página vuelve a comprobarlo automáticamente.",
   "done.heading_rebuilt": "Reconstruido desde tu copia de seguridad",
   "done.heading_restored": "Restaurado desde tu copia de seguridad",
   "done.restored_open":
@@ -206,8 +219,9 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
   "done.needs_attention":
     "El servidor vuelve a estar disponible, pero todavía no puede cobrar. Esta página sigue comprobándolo y mostrará Panel y Punto de venta cuando pueda.",
   "done.ready": "El servidor está listo. Ábrelo desde aquí:",
-  "done.start_failed": "El servidor no ha arrancado.",
-  "done.clock_needed": "El servidor necesita que vuelvas a confirmar su hora.",
+  "done.start_failed":
+    "El servidor no ha arrancado. Abre «Servidor» abajo para ver por qué y qué puedes hacer.",
+  "done.clock_needed": "El servidor espera a que alguien confirme su hora para continuar.",
   "done.waiting_for_clock":
     "El servidor necesita que vuelvas a confirmar su hora. Comprueba que las dos horas de abajo son correctas y pulsa Confirmar la hora. Si la hora del servidor está mal, pulsa Este dispositivo para ponerla con la hora de este dispositivo.",
   "done.clock_confirmed": "Hora confirmada. Esta página te avisa cuando el servidor esté listo.",
@@ -215,11 +229,14 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
   "done.clock.device_time": "Hora de este dispositivo:",
   "done.clock.confirm": "Confirmar la hora",
   "done.clock.this_device": "Este dispositivo",
-  "done.clock.on_box": "Esta pantalla está en el propio servidor, así que su hora no cuenta.",
-  "done.clock.set_refused": "El servidor no ha podido ponerse en hora con este dispositivo.",
-  "done.clock.key_refused": "El servidor no ha aceptado la clave maestra que guarda esta página.",
+  "done.clock.on_box":
+    "Esta página está abierta en el propio servidor, así que no puede comprobar la hora del servidor. Ábrela en un móvil, una tableta u otro ordenador.",
+  "done.clock.set_refused":
+    "El servidor no ha podido ponerse en hora con este dispositivo. Comprueba las dos horas y vuelve a intentarlo.",
+  "done.clock.key_refused":
+    "El servidor no ha aceptado la clave maestra guardada en esta página, así que su hora no se puede confirmar aquí. Abre la dirección del servidor en otra pestaña y confirma allí su hora.",
   "done.clock.unanswered":
-    "Esta página no ha podido obtener las dos horas del servidor, así que Confirmar la hora y Este dispositivo siguen desactivados. Esta página vuelve a comprobarlo automáticamente.",
+    "Esta página no ha podido obtener las dos horas del servidor, así que todavía no puedes confirmar la hora. Esta página vuelve a comprobarlo automáticamente.",
   "done.link.till": "Punto de venta",
   "done.link.dashboard": "Panel",
   "done.link.server": "Servidor",
@@ -232,12 +249,14 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
   "done.devices.print_agent":
     "Un agente de impresión en este servidor se vuelve a conectar solo. Si está en otro ordenador y se le dio una dirección IP, cambia la dirección del servidor en la página del agente, en el puerto 9110 de ese ordenador.",
   "done.pack.replace":
-    "Usa la contraseña de {email} para crear una clave maestra y un paquete de recuperación nuevos.",
-  "done.pack.make": "Crear paquete de recuperación",
+    "Introduce la contraseña de {email} para generar una clave maestra y un paquete de recuperación nuevos.",
+  "done.pack.make": "Generar paquete de recuperación",
   "done.pack.invalid": "Contraseña incorrecta",
-  "done.pack.sign_out_failed": "No se ha podido cerrar la sesión.",
-  "done.pack.expired": "Tu sesión ha caducado.",
-  "done.pack.permission": "No tienes permiso para crear un paquete de recuperación.",
+  "done.pack.sign_out_failed":
+    "No se ha podido cerrar la sesión, así que puede que siga abierta en este navegador. Pulsa «Cerrar sesión» para volver a intentarlo.",
+  "done.pack.expired":
+    "Tu sesión ha caducado, así que el paquete de recuperación no se ha generado. Vuelve a introducir tu contraseña.",
+  "done.pack.permission": "Esta cuenta no tiene permiso para generar un paquete de recuperación.",
   "done.pack.heading": "Paquete de recuperación",
   "done.pack.lead": SETUP_PACK_LEAD["es"],
   "done.pack.warning": PACK_WARNING["es"],
@@ -247,8 +266,10 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
   "done.pack.print": "Imprimir",
   "done.pack.copy": "Copiar",
   "done.pack.copied": "Copiada.",
-  "done.pack.copy_failed": "No se ha podido copiar.",
-  "done.pack.print_failed": "El navegador ha bloqueado la impresión.",
+  "done.pack.copy_failed":
+    "Esta clave maestra no se ha copiado. Selecciona la clave maestra en esta página y cópiala tú.",
+  "done.pack.print_failed":
+    "El navegador ha bloqueado la impresión de este paquete de recuperación. Pulsa «Descargar» e imprime el archivo.",
   "done.pack.continue": "Continuar",
   "done.joining.heading": "Este servidor se está uniendo",
   "done.joined.heading": "Este servidor se ha unido",
@@ -260,7 +281,7 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
   "done.joining.copy_ready":
     "Uniéndose. La copia está completa y este servidor se está reiniciando.",
   "done.joining.copy_older":
-    "Este servidor tiene una versión de Waitron más antigua que la del servidor principal.",
+    "Este servidor tiene una versión de Waitron más antigua que la del servidor principal, así que no se puede unir. Instala en este servidor la versión del servidor principal y vuelve a unirlo.",
   "done.joining.older_heading": "Este servidor no se puede unir",
   "done.joining.older_guide": "Cómo instalar Waitron",
   "done.joining.ended_heading": "El servidor principal ha retirado este servidor",
@@ -324,11 +345,13 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
 
   "done.heading": "Configuració completada",
   "done.cloud_email_on": "Waitron Cloud envia els teus correus.",
-  "done.cloud_email_off": "El correu de Waitron Cloud no està disponible.",
+  "done.cloud_email_off":
+    "Waitron Cloud no envia els correus d’aquest local. Configura el teu propi servidor de correu per enviar-los.",
   "done.cloud_email_link": "Obre Sistema → Correu electrònic",
   "done.cloud_connected.connecting": "S’està connectant amb Waitron Cloud…",
   "done.cloud_connected.yes": "Connectat a Waitron Cloud.",
-  "done.cloud_connected.no": "No s’ha pogut connectar amb Waitron Cloud.",
+  "done.cloud_connected.no":
+    "Aquest servidor no s’ha pogut connectar a Waitron Cloud. Aquesta pàgina ho tornarà a comprovar automàticament.",
   "done.heading_rebuilt": "Reconstruït des de la còpia de seguretat",
   "done.heading_restored": "Restaurat des de la còpia de seguretat",
   "done.restored_open":
@@ -349,8 +372,9 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
   "done.needs_attention":
     "El servidor torna a estar disponible, però encara no pot cobrar. Aquesta pàgina ho continua comprovant i mostrarà Tauler i Punt de venda quan es pugui cobrar.",
   "done.ready": "El servidor està a punt. Obre’l aquí:",
-  "done.start_failed": "El servidor no s’ha iniciat.",
-  "done.clock_needed": "El servidor necessita que tornis a confirmar l’hora.",
+  "done.start_failed":
+    "El servidor no s’ha iniciat. Obre «Servidor» més avall per veure per què i què pots fer.",
+  "done.clock_needed": "El servidor espera que algú en confirmi l’hora abans de continuar.",
   "done.waiting_for_clock":
     "El servidor necessita que tornis a confirmar l’hora. Comprova que totes dues hores siguin correctes i prem Confirma l’hora. Si l’hora del servidor és incorrecta, prem Aquest dispositiu per ajustar-la amb l’hora d’aquest dispositiu.",
   "done.clock_confirmed":
@@ -359,13 +383,14 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
   "done.clock.device_time": "Hora d’aquest dispositiu:",
   "done.clock.confirm": "Confirma l’hora",
   "done.clock.this_device": "Aquest dispositiu",
-  "done.clock.on_box": "Aquesta pantalla és al mateix servidor i la seva hora no compta.",
+  "done.clock.on_box":
+    "Aquesta pàgina és oberta al mateix servidor i no pot comprovar-ne l’hora. Obre-la en un telèfon, una tauleta o un altre ordinador.",
   "done.clock.set_refused":
-    "El servidor no ha pogut ajustar el rellotge amb l’hora d’aquest dispositiu.",
+    "El servidor no ha pogut ajustar el rellotge amb l’hora d’aquest dispositiu. Comprova totes dues hores i torna-ho a provar.",
   "done.clock.key_refused":
-    "El servidor no ha acceptat la clau mestra que conserva aquesta pàgina.",
+    "El servidor no ha acceptat la clau mestra desada en aquesta pàgina i no se’n pot confirmar l’hora aquí. Obre l’adreça del servidor en una pestanya nova i confirma’n l’hora allà.",
   "done.clock.unanswered":
-    "La pàgina no ha pogut obtenir les dues hores del servidor. Els botons Confirma l’hora i Aquest dispositiu continuen desactivats. La pàgina ho tornarà a demanar automàticament.",
+    "Aquesta pàgina no ha pogut obtenir totes dues hores del servidor i encara no en pots confirmar l’hora. La pàgina ho tornarà a comprovar automàticament.",
   "done.link.till": "Punt de venda",
   "done.link.dashboard": "Tauler",
   "done.link.server": "Servidor",
@@ -378,12 +403,14 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
   "done.devices.print_agent":
     "L’agent d’impressió d’aquest servidor es reconnecta automàticament. Si un agent d’un altre ordinador es va configurar amb una adreça IP, canvia l’adreça del servidor a la pàgina de l’agent, al port 9110 d’aquell ordinador.",
   "done.pack.replace":
-    "Fes servir la contrasenya de {email} per crear una clau mestra i un paquet de recuperació nous.",
-  "done.pack.make": "Crea el paquet de recuperació",
+    "Introdueix la contrasenya de {email} per generar una clau mestra nova i un paquet de recuperació nou.",
+  "done.pack.make": "Genera el paquet de recuperació",
   "done.pack.invalid": "La contrasenya no és correcta.",
-  "done.pack.sign_out_failed": "No s’ha pogut tancar la sessió.",
-  "done.pack.expired": "La sessió ha caducat.",
-  "done.pack.permission": "No tens permís per crear un paquet de recuperació.",
+  "done.pack.sign_out_failed":
+    "No s’ha pogut tancar la sessió i pot ser que continuï oberta en aquest navegador. Prem «Tanca la sessió» per tornar-ho a provar.",
+  "done.pack.expired":
+    "La sessió ha caducat i no s’ha generat el paquet de recuperació. Torna a introduir la contrasenya.",
+  "done.pack.permission": "Aquest compte no té permís per generar un paquet de recuperació.",
   "done.pack.heading": "Paquet de recuperació",
   "done.pack.lead": SETUP_PACK_LEAD["ca-ES"],
   "done.pack.warning": PACK_WARNING["ca-ES"],
@@ -393,8 +420,10 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
   "done.pack.print": "Imprimeix",
   "done.pack.copy": "Copia",
   "done.pack.copied": "S’ha copiat.",
-  "done.pack.copy_failed": "No s’ha pogut copiar la clau.",
-  "done.pack.print_failed": "El navegador ha bloquejat la impressió.",
+  "done.pack.copy_failed":
+    "No s’ha copiat aquesta clau mestra. Selecciona la clau mestra en aquesta pàgina i copia-la manualment.",
+  "done.pack.print_failed":
+    "El navegador ha bloquejat la impressió d’aquest paquet de recuperació. Prem «Descarrega» i imprimeix el fitxer.",
   "done.pack.continue": "Continua",
   "done.joining.heading": "El servidor s’està incorporant",
   "done.joined.heading": "El servidor s’ha incorporat",
@@ -406,7 +435,7 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
   "done.joining.copy_ready":
     "El servidor s’està incorporant. La còpia s’ha completat i el servidor s’està reiniciant.",
   "done.joining.copy_older":
-    "Aquest servidor té una versió de Waitron més antiga que la del servidor principal.",
+    "Aquest servidor té una versió de Waitron més antiga que la del servidor principal i no es pot incorporar. Instal·la la versió del servidor principal en aquest servidor i torna a incorporar-lo.",
   "done.joining.older_heading": "Aquest servidor no es pot incorporar",
   "done.joining.older_guide": "Com instal·lar Waitron",
   "done.joining.ended_heading": "El servidor principal ha retirat aquest servidor",
@@ -436,8 +465,8 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
 
 export const finishValencia = {
   "done.pack.replace":
-    "Fes servir la contrasenya de {email} per a crear una clau mestra i un paquet de recuperació nous.",
-  "done.pack.permission": "No tens permís per a crear un paquet de recuperació.",
+    "Introduïx la contrasenya de {email} per a generar una clau mestra nova i un paquet de recuperació nou.",
+  "done.pack.permission": "Este compte no té permís per a generar un paquet de recuperació.",
   "provisioning.heading": "S’està configurant este servidor",
   "provisioning.keep_open": "Mantín esta pàgina oberta.",
   "provisioning.trust_help_after":
@@ -474,19 +503,22 @@ export const finishValencia = {
   "done.needs_attention":
     "El servidor torna a estar disponible, però encara no pot cobrar. Esta pàgina ho continua comprovant i mostrarà Tauler i Punt de venda quan es puga cobrar.",
   "done.ready": "El servidor està a punt. Obri’l ací:",
-  "done.start_failed": "El servidor no s’ha iniciat.",
-  "done.clock_needed": "El servidor necessita que tornes a confirmar l’hora.",
+  "done.start_failed":
+    "El servidor no s’ha iniciat. Obri «Servidor» més avall per a vore per què i què pots fer.",
+  "done.clock_needed": "El servidor espera que algú en confirme l’hora abans de continuar.",
   "done.waiting_for_clock":
     "El servidor necessita que tornes a confirmar l’hora. Comprova que les dos hores siguen correctes i prem Confirma l’hora. Si l’hora del servidor és incorrecta, prem Este dispositiu per a ajustar-la amb l’hora d’este dispositiu.",
   "done.clock_confirmed": "Hora confirmada. Esta pàgina t’indicarà quan el servidor estiga a punt.",
   "done.clock.device_time": "Hora d’este dispositiu:",
   "done.clock.this_device": "Este dispositiu",
-  "done.clock.on_box": "Esta pantalla està en el mateix servidor i la seua hora no compta.",
+  "done.clock.on_box":
+    "Esta pàgina és oberta al mateix servidor i no pot comprovar-ne l’hora. Obri-la en un telèfon, una tauleta o un altre ordinador.",
   "done.clock.set_refused":
-    "El servidor no ha pogut ajustar el rellotge amb l’hora d’este dispositiu.",
-  "done.clock.key_refused": "El servidor no ha acceptat la clau mestra que conserva esta pàgina.",
+    "El servidor no ha pogut ajustar el rellotge amb l’hora d’este dispositiu. Comprova totes dos hores i torna-ho a provar.",
+  "done.clock.key_refused":
+    "El servidor no ha acceptat la clau mestra guardada en esta pàgina i no se’n pot confirmar l’hora ací. Obri l’adreça del servidor en una pestanya nova i confirma’n l’hora allí.",
   "done.clock.unanswered":
-    "La pàgina no ha pogut obtindre les dos hores del servidor. Els botons Confirma l’hora i Este dispositiu continuen desactivats. La pàgina ho tornarà a demanar automàticament.",
+    "Esta pàgina no ha pogut obtindre totes dos hores del servidor i encara no en pots confirmar l’hora. La pàgina ho tornarà a comprovar automàticament.",
   "done.devices.intro": "Com tornar a connectar els dispositius:",
   "done.devices.ip":
     "Els dispositius que es van obrir amb una adreça IP, per exemple amb un codi QR, s’han de tornar a obrir. Ves a {trust} en este servidor, escaneja el codi QR i torna a configurar el dispositiu.",
@@ -495,11 +527,12 @@ export const finishValencia = {
   "done.pack.lead": SETUP_PACK_LEAD["ca-ES-valencia"],
   "done.pack.warning": PACK_WARNING["ca-ES-valencia"],
   "done.pack.print": "Imprimix",
-  "done.pack.copy_failed": "No s’ha pogut copiar la clau.",
+  "done.pack.copy_failed":
+    "No s’ha copiat esta clau mestra. Selecciona la clau mestra en esta pàgina i copia-la manualment.",
   "done.joining.copy_waiting":
     "El servidor s’està incorporant. Espera que el servidor principal envie la còpia de les dades del restaurant.",
   "done.joining.copy_older":
-    "Este servidor té una versió de Waitron més antiga que la del servidor principal.",
+    "Este servidor té una versió de Waitron més antiga que la del servidor principal i no es pot incorporar. Instal·la la versió del servidor principal en este servidor i torna a incorporar-lo.",
   "done.joining.older_heading": "Este servidor no es pot incorporar",
   "done.joining.ended_heading": "El servidor principal ha retirat este servidor",
   "done.joining.ended_status":
@@ -516,4 +549,12 @@ export const finishValencia = {
     "Imprimix el codi QR i apega’l al servidor. Cada servidor del restaurant en té un. Si el principal falla, escaneja el codi d’un servidor de reserva amb una caixa o un mòbil de la xarxa del local per a passar a fer servir el de reserva.",
   "done.label.print": "Imprimix el codi QR",
   "done.label.qr_alt": "Codi QR que obri la pàgina per a passar a fer servir este servidor",
+  "done.cloud_email_off":
+    "Waitron Cloud no envia els correus d’este local. Configura el teu propi servidor de correu per a enviar-los.",
+  "done.cloud_connected.no":
+    "Este servidor no s’ha pogut connectar a Waitron Cloud. Esta pàgina ho tornarà a comprovar automàticament.",
+  "done.pack.sign_out_failed":
+    "No s’ha pogut tancar la sessió i pot ser que continue oberta en este navegador. Prem «Tanca la sessió» per a tornar-ho a provar.",
+  "done.pack.print_failed":
+    "El navegador ha bloquejat la impressió d’este paquet de recuperació. Prem «Descarrega» i imprimix el fitxer.",
 } satisfies Partial<typeof finishCa>;

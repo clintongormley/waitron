@@ -28,16 +28,19 @@ export const startEu: Record<keyof typeof startEn, string> = {
   "emergency.use_authenticator": "Erabili autentifikazio-aplikazioaren kodea",
   "emergency.sign_in": "Hasi saioa",
   "emergency.invalid": "Helbide elektronikoa, pasahitza edo kodea ez da zuzena.",
-  "emergency.permission": "Zure rolak ez dizu lokala beste makina batean abiarazten uzten.",
-  "emergency.expired": "Saioa iraungi da. Ez da ezer abiarazi.",
-  "emergency.throttled": "Saioa hasteko saiakera gehiegi egin dira.",
+  "emergency.permission":
+    "Zure kontuak ez du lokala beste makina batean abiarazteko baimenik. Hasi saioa beste kontu batekin.",
+  "emergency.expired": "Zure saioa iraungi da eta lokala ez da abiarazi. Hasi saioa berriro.",
+  "emergency.throttled":
+    "Saioa hasteko saiakera gehiegi egin dira. Itxaron minutu bat eta saiatu berriro.",
   "emergency.copy_failed": "Ezin izan da kopia hau kargatu.",
-  "emergency.session_failed": "Orri honek ezin izan du egiaztatu saioa hasi duzun.",
+  "emergency.session_failed":
+    "Orri honek ezin izan du egiaztatu saioa hasita duzun. Saiatu berriro edo hasi saioa behean.",
   "emergency.waiting": "Waitron Cloud-en erantzunaren zain…",
   "emergency.unavailable": "Eragiketak huts egin du, saiatu berriro.",
   "emergency.account": "Hasi saioa jabearen Cloud kontuan",
   "emergency.not_started":
-    "Lokala ez da hemen abiarazi. Oraindik ezin dira adierazpena eta aktibazioa egin.",
+    "Lokala ez da Waitron Clouden abiarazi. Oraindik ezin da orri honetatik abiarazi.",
   "emergency.actor": "Saioa hasita ({name}).",
   "emergency.stops": "Kopia hau beranduenez une honetan geldituko da",
   "emergency.sign_out": "Amaitu saioa",
@@ -45,15 +48,19 @@ export const startEu: Record<keyof typeof startEn, string> = {
     "Cloud zerbitzuak aurreko Waitron zerbitzariaren berri azkenekoz izan zuen unea",
   "emergency.source_contact_unknown":
     "Cloud zerbitzuak ez daki noiz izan zuen azkenekoz aurreko Waitron zerbitzariaren berri.",
-  "emergency.status_unavailable": "Cloud zerbitzuaren egoera ez dago eskuragarri.",
+  "emergency.status_unavailable":
+    "Orri honek ezin izan du egiaztatu Waitron Cloudek lokal hau abiaraz dezakeen. Saiatu berriro.",
   "emergency.status_source_recent":
-    "Cloud zerbitzuak jakinarazi du duela gutxi izan duela aurreko Waitron zerbitzariaren berri.",
-  "emergency.status_setting_off": "Larrialdiko abioa desaktibatuta dago.",
-  "emergency.status_level_inactive": "Larrialdiko abiorako «Konektatuta» plan aktiboa behar da.",
-  "emergency.status_no_payment_method": "Larrialdiko abiorako ordainketa-metodo bat behar da.",
+    "Waitron Cloudek duela gutxi izan du aurreko Waitron zerbitzariaren berri eta ezin du oraindik lokal hau abiarazi. Egiaztatu aurreko Waitron zerbitzaria oraindik martxan dagoen.",
+  "emergency.status_setting_off":
+    "Larrialdiko abioa desaktibatuta dago lokal honetan eta Waitron Cloudek ezin du lokala abiarazi.",
+  "emergency.status_level_inactive":
+    "Waitron Cloudek ezin du lokal hau abiarazi, larrialdiko abiorako «Konektatuta» plan aktiboa behar delako.",
+  "emergency.status_no_payment_method":
+    "Waitron Cloudek ezin du lokal hau abiarazi, larrialdiko abiorako ordainketa-metodo bat behar delako jabearen Cloud kontuan.",
   "emergency.status_not_provisioned": "Cloud zerbitzuak ezin du oraindik lokal hau abiarazi.",
   "emergency.status_state_not_ready":
-    "Cloud zerbitzuak ezin izan du egiaztatu larrialdiko abioa erabilgarri dagoen.",
+    "Waitron Cloudek ezin izan du egiaztatu lokal honetan larrialdiko abioa erabilgarri dagoen. Sakatu «Egiaztatu berriro».",
   "emergency.check_status": "Egiaztatu berriro",
   "connection.heading": "Segurua al da orri hau?",
   "connection.check_address_bar": "Begiratu nabigatzailearen helbide-barrari. Bertan",
@@ -86,9 +93,9 @@ export const startEu: Record<keyof typeof startEn, string> = {
   "connect.no": "Ez",
   "connect.try_again": "Saiatu berriro",
   "connect.finish.bundle_fetch_failed":
-    "Waitron zerbitzari honek ezin izan du zerbitzari nagusitik egiaztapena gainditzen duen kopiarik lortu. Ez da ezer instalatu.",
+    "Zerbitzari honek ezin izan du zerbitzari nagusitik lokalaren datuen egiaztapenak gainditu dituen kopiarik lortu. Ez da ezer instalatu. Ziurtatu bi zerbitzariak konektatuta daudela eta elkarrekin komunika daitezkeela. Ondoren, sakatu «Saiatu berriro».",
   "connect.confirm.bundle_fetch_failed":
-    "Waitron zerbitzari nagusiak ez dio erantzun erabilgarririk eman zerbitzari honen bat egiteko eskaerari.",
+    "«Egin bat» sakatu ondoren, zerbitzari honek ez du baliozko erantzunik jaso zerbitzari nagusitik. Ziurtatu bi zerbitzariak konektatuta daudela eta elkarrekin komunika daitezkeela. Ondoren, sakatu berriro «Egin bat».",
   "connect.waiting.open_link": "Ireki Waitron zerbitzariak orria zerbitzari nagusian",
   "connect.waiting.open_after":
     " eta aukeratu «Egiaztatu» Waitron zerbitzari honen eskaeraren ondoan.",
@@ -98,60 +105,63 @@ export const startEu: Record<keyof typeof startEn, string> = {
   "connect.approved": "Waitron zerbitzari nagusiak zerbitzari hau gehitu du.",
   "connect.approved.finishing": "Waitron zerbitzari hau bat egiten amaitzen ari da…",
   "connect.elsewhere":
-    "Beste orri edo gailu batetik hasi da bat egiteko prozesua. Orri honek ezin du haren kodea erakutsi.",
+    "Zerbitzari hau beste orri edo gailu batetik hasi da bat egiten. Horregatik, orri honek ezin du bat egiteko kodea erakutsi. Jarraitu han edo sakatu «Hasi berriro» hemen hasteko.",
   "connect.replaced":
-    "Beste orri edo gailu batetik amaitu da orri honetako bat egiteko prozesua. Kodeak ez du jada balio.",
+    "Orri honek jada ez du bat egiteko eskaera hau. Baliteke beste orri edo gailu batetik amaitu edo ordeztu izana, edo zerbitzari hau berrabiarazi izana. Sakatu «Hasi berriro» beste kode bat lortzeko.",
   "connect.ended.dismissed":
-    "Waitron zerbitzari nagusian eskaera hau baztertu dute edo «Ez» erantzun diote.",
+    "Zerbitzari nagusian ez dute bat egiteko eskaera hau onartu. Norbaitek eskaera baztertu du edo «Ez» sakatu du. Sakatu «Hasi berriro» berriz eskatzeko.",
   "connect.ended.cancelled":
-    "Eskaera hau bertan behera utzi da. Kodeak ez du jada balio eta ez da ezer bidali.",
+    "Bat egiteko eskaera hau bertan behera utzi da. Kodeak ez du balio jada eta ez da daturik bidali. Sakatu «Hasi berriro» beste kode bat lortzeko.",
   "connect.ended.stopped":
-    "Waitron zerbitzari nagusia zerbitzari hau onartu bitartean gelditu da. Ez da ezer instalatu.",
-  "connect.ended.membership_full": "Waitron zerbitzari nagusiaren zerbitzari-zerrenda beteta dago.",
+    "Zerbitzari nagusiak ezin izan du zerbitzari hau gehitzen amaitu. Ez da ezer instalatu. Zerbitzari hau zerbitzari nagusiaren «Waitron zerbitzariak» orrian agertzen bada, aukeratu «Kendu lokaletik» han. Ondoren, sakatu «Hasi berriro» hemen.",
+  "connect.ended.membership_full":
+    "Zerbitzari nagusiaren zerrenda beteta dago eta zerbitzari honek ezin izan du bat egin. Zerbitzari nagusiaren «Waitron zerbitzariak» orrian, aukeratu «Kendu zerrendatik» lokaletik kendutako zerbitzari baterako. Ondoren, sakatu «Hasi berriro» hemen.",
   "connect.ended.unknown":
-    "Waitron zerbitzari nagusiak eskaera hau amaitu du. Kodeak ez du jada balio eta ez da ezer bidali.",
-  "connect.ended.code_taken": "Bat egiteko kodea dagoeneko erabiltzen ari da.",
+    "Zerbitzari nagusiak amaitu du bat egiteko eskaera hau. Kodeak ez du balio jada eta ez da daturik bidali. Sakatu «Hasi berriro» beste kode bat lortzeko.",
+  "connect.ended.code_taken":
+    "Beste zerbitzari bat ari da bat egiteko kode hau erabiltzen. Sakatu «Hasi berriro» beste kode bat lortzeko.",
   "connect.ended.invalid":
-    "Waitron zerbitzari nagusiak ezin izan du zerbitzari honen eskaera irakurri.",
+    "Zerbitzari nagusiak ez du zerbitzari honen mezu bat onartu eta bat egiteko eskaera amaitu du. Sakatu «Hasi berriro» beste eskaera bat egiteko.",
   "connect.failed":
-    "Bat egiteko prozesua gelditu da. Kodeak ez du jada balio eta ez da ezer bidali.",
+    "Bat egiteko prozesua eten da. Kodeak ez du balio jada eta ez da daturik bidali. Sakatu «Hasi berriro» beste kode bat lortzeko.",
   "connect.failed.not_found":
-    "Waitron zerbitzari nagusiak jada ez dauka eskaera hau. Epea amaitu da edo zerbitzari nagusia berrabiarazi da.",
+    "Zerbitzari nagusiak jada ez du zerbitzari honen eskaera. Eskaera iraungi edo amaitu da, edo zerbitzari nagusia berrabiarazi da. Sakatu «Hasi berriro» beste eskaera bat bidaltzeko.",
   "connect.failed.copy_invalid":
-    "Waitron zerbitzari nagusiak zerbitzari hau onartu du, baina bidalitako kopiak ez du egiaztapena gainditu. Ez da ezer instalatu.",
+    "Zerbitzari nagusiak zerbitzari hau onartu du, baina honek ezin izan du erantzuna erabili. Ez da ezer instalatu. Sakatu «Hasi berriro» berriz saiatzeko.",
   "connect.refusal.join_invalid":
-    "Waitron zerbitzari nagusiak ezin izan du zerbitzari honen eskaera irakurri.",
+    "Bat egiteko prozesua eten da, zerbitzari batek ez duelako bestearen mezu bat onartu. Saiatu berriro.",
   "connect.refusal.join_not_found":
-    "Waitron zerbitzari nagusiak jada ez dauka eskaera hau. Epea amaitu da edo zerbitzari nagusia berrabiarazi da.",
+    "Zerbitzari nagusiak jada ez du zerbitzari honen eskaera. Eskaera iraungi edo amaitu da, edo zerbitzari nagusia berrabiarazi da. Hasi berriro bat egiteko prozesua.",
   "connect.refusal.join_address_mismatch":
-    "Waitron zerbitzari nagusiak zerbitzari honek ez duen sare-helbide batetik jaso du haren eskaera. Baliteke sareko zerbaitek birbidaltzea.",
-  "connect.refusal.join_code_taken": "Bat egiteko kodea dagoeneko erabiltzen ari da.",
+    "Zerbitzari nagusiak beste sare-helbide batetik jaso du zerbitzari honen eskaera. Baliteke beste gailu bat trafikoa birbidaltzen aritzea. Konektatu bi zerbitzariak zuzenean lokalaren sarera eta saiatu berriro.",
+  "connect.refusal.join_code_taken":
+    "Beste zerbitzari bat ari da bat egiteko kode hau erabiltzen. Saiatu berriro beste kode bat lortzeko.",
   "connect.refusal.join_full_address":
-    "Waitron zerbitzari nagusiak eskaera gehiegi jaso ditu zerbitzari honen helbidetik azken minutuan.",
+    "Zerbitzari nagusiak eskaera gehiegi jaso ditu zerbitzari honetatik azken minutuan. Itxaron minutu bat eta saiatu berriro.",
   "connect.refusal.join_full_network":
-    "Waitron zerbitzari nagusiak bat egiteko eskaera gehiegi jaso ditu saretik azken minutuan.",
+    "Zerbitzari nagusiak bat egiteko eskaera gehiegi jaso ditu sare honetatik azken minutuan. Itxaron minutu bat eta saiatu berriro.",
   "connect.refusal.join_full_listed":
-    "Beste {max} Waitron zerbitzarik eskatu diote dagoeneko zerbitzari nagusiari bat egitea.",
+    "Beste {max} zerbitzarik eskatu diote zerbitzari nagusiari bat egitea. Hori da muga. Erantzun eskaerei edo baztertu zerbitzari nagusiaren «Waitron zerbitzariak» orrian eta saiatu berriro.",
   "connect.refusal.join_full_recent":
-    "Waitron zerbitzari nagusiak bat egiteko {max} eskaera jaso ditu azken {minutes} minutuetan, «Ez» edo «Hasi berriro» aukeratuta amaitu direnak barne. Horiek ez dira jada «Waitron zerbitzariak» orrian agertzen. Muga beranduenez une honetan kenduko da: {retryAt}.",
+    "Zerbitzari nagusiak bat egiteko {max} eskaera jaso ditu azken {minutes} minutuetan. Hori da muga. Amaitutako eskaerak ere zenbatzen dira. Saiatu berriro {retryAt} igaro ondoren.",
   "connect.refusal.join_waiting":
-    "Waitron zerbitzari hau bat egiteko zain dago edo oraindik azken eskaera amaitzen ari da.",
+    "Zerbitzari honek dagoeneko eskatu du bat egitea, edo aurreko eskaera amaitzen ari da oraindik. Sakatu «Hasi berriro» eskaera amaitu eta beste bat egiteko.",
   "connect.refusal.join_approving":
-    "Waitron zerbitzari nagusia zerbitzari hau gehitzen ari da dagoeneko. Ezin da eskaera hemendik amaitu.",
+    "Zerbitzari nagusia dagoeneko hasi da zerbitzari hau gehitzen eta ezin da eskaera hemendik bertan behera utzi. Itxaron orri honek emaitza erakutsi arte. Ondoren, zerbitzari hau zerbitzari nagusiaren «Waitron zerbitzariak» orrian agertzen bada, aukeratu «Kendu lokaletik» han.",
   "connect.refusal.join_in_use":
-    "Waitron zerbitzari honen bat egiteko eskaera beste orri edo gailu batean dago irekita orain.",
+    "Zerbitzari hau beste orri edo gailu batetik ari da bat egiten. Jarraitu han edo sakatu «Hasi berriro» hemen hasteko.",
   "connect.refusal.join_handle_invalid":
-    "Bat egiteko prozesua beste orri edo gailu batean hasi da eta ezin da orri honetan amaitu.",
+    "Orri honek jada ez du bat egiteko eskaera hau eta ezin du amaitu. Beste orri edo gailu batean jarraitu baduzu, amaitu han. Bestela, hasi berriro bat egiteko prozesua.",
   "connect.refusal.unreachable":
-    "Waitron zerbitzari honek ez du erantzun erabilgarririk jaso helbide horretako zerbitzari nagusitik.",
+    "Zerbitzari honek ez du baliozko erantzunik jaso helbide honetako zerbitzari nagusitik. Egiaztatu helbidea eta ziurtatu bi zerbitzariak konektatuta daudela eta elkarrekin komunika daitezkeela. Ondoren, saiatu berriro.",
   "connect.refusal.clocks_apart":
-    "Bi Waitron zerbitzarien erlojuen artean 10 minututik gorako aldea dago (zerbitzari nagusian {primaryAt}, hemen {standbyAt}).",
+    "Zerbitzari honek ezin izan du bat egin, bi erlojuen artean 10 minutuko edo gehiagoko aldea dagoelako (zerbitzari nagusian {primaryAt}, hemen {standbyAt}). Zuzendu oker dagoen erlojua eta saiatu berriro.",
   "connect.refusal.name_taken":
-    "Waitron zerbitzari honek lokaleko beste zerbitzari batek darabilen izena aukeratu du. Ez da ezer aldatu.",
+    "Zerbitzari honek lokaleko beste zerbitzari baten izena aukeratu du. Ez da ezer aldatu. Hasi berriro bat egiteko prozesua eta zerbitzari honek beste izen bat aukeratuko du.",
   "connect.refusal.insecure":
-    "Orri honek ez du konexio segururik erabiltzen. Waitron zerbitzari honek ez du hemendik bat egingo.",
+    "Orri honek ez du konexio segururik erabiltzen eta zerbitzari honek ezin du hemendik bat egin. Ireki orri hau https:// hasiera duen helbide batean eta saiatu berriro.",
   "connect.refusal.adopt_incomplete":
-    "Waitron zerbitzari honen bat egiteko aurreko saiakera erdibidean gelditu da.",
+    "Zerbitzari honek bat egiteko aurreko saiakera erdizka utzi zuen. Ezin du bat egin berrezarri arte. Kargatu berriro orri hau zerbitzaria berrezartzeko.",
   "connect.refusal.generic": "Eragiketak huts egin du, saiatu berriro.",
   "mode.heading": "Konfiguratu Waitron zerbitzari hau",
   "mode.other_box": "Beste Waitron zerbitzari batek jatetxe bat du martxan sare honetan.",
@@ -201,7 +211,8 @@ export const startEu: Record<keyof typeof startEn, string> = {
   "successor.unknown": "Lekua hartu duen Waitron zerbitzaririk badago, behin betiko itzalita dago.",
   "successor.gone": "Lekua hartu duen Waitron zerbitzaria{id} behin betiko itzalita dago.",
   "old_box.wrote_at": "Jatetxe honetako zerbitzari bat martxan zegoen oraindik ({time}).",
-  "old_box.still_running": "Beste zerbitzaria martxan dago oraindik.",
+  "old_box.still_running":
+    "Baliteke beste zerbitzaria oraindik martxan egotea, azken jardueraren ordua aldatu baita orri honek azken aldiz egiaztatu zuenetik. Ziurtatu beste zerbitzaria itzalita dagoela hau zerbitzari nagusi gisa leheneratu aurretik.",
   "old_box.consequence": "Bi Waitron zerbitzarik saltzen badute, ezingo da atzera egin.",
   "server_fields.legal_name":
     "Izenak gehienez 120 karaktere izan behar ditu. Kendu Zerga Agentziaren erregistroek onartzen ez dituzten ezkutuko karaktereak. Izena itsatsi ordez eskuz idatzita kendu ohi dira.",

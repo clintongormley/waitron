@@ -122,9 +122,12 @@ describe.each(["light", "dark"] as const)("Cloud restore screen at phone width (
     await el.updateComplete;
     await expectNoA11yViolations(host);
     el.view = { ...el.view, state: "expired" };
-    el.errorMessage = "Cloud recovery is unavailable. Try again.";
+    el.errorMessage =
+      "This box couldn't complete this request to Waitron Cloud. Check that this box is connected to the internet, then try again.";
     await el.updateComplete;
-    expect(await bottomOf(el)).toBe("Cloud recovery is unavailable. Try again.");
+    expect(await bottomOf(el)).toBe(
+      "This box couldn't complete this request to Waitron Cloud. Check that this box is connected to the internet, then try again.",
+    );
     await expectNoA11yViolations(host);
   });
 
@@ -171,7 +174,7 @@ describe.each(["light", "dark"] as const)("Cloud restore screen at phone width (
 
   it("has no axe violations with the server's refusal under the master key", async () => {
     await page.viewport(375, 812);
-    const line = "The master key was not accepted.";
+    const line = "This box didn't accept this master key. Check it, then try again.";
     const { el, host } = await mountWidget<SetupCloudRestoreScreen>(
       "setup-cloud-restore-screen",
       { view: approved, errorMessage: line, invalidField: "masterKey" },

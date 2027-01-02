@@ -52,7 +52,7 @@ export const basqueBackupRecovery = {
   "todo.title": "Egiteke",
   "todo.tills_title": "Kutxak",
   "todo.pack": "Ez da deskargatu, inprimatu edo kopiatu. Segurtasun-kopiak irekitzeko behar duzu.",
-  "todo.pack_action": "Deskargatu berreskuratze-pakete berri bat",
+  "todo.pack_action": "Sortu berreskuratze-paketea",
   "todo.tills": "Oraindik ez da kutxarik gehitu.",
   "todo.tills_action": "Gehitu kutxa bat",
   "todo.cards": "Oraindik ezin da txartel-irakurgailurik erabili.",

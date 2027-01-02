@@ -40,11 +40,13 @@ export const finishEu: Record<keyof typeof finishEn, string> = {
   "reset.reload": "Kargatu berriro",
   "done.heading": "Konfigurazioa amaitu da",
   "done.cloud_email_on": "Waitron Cloudek zure mezu elektronikoak bidaltzen ditu.",
-  "done.cloud_email_off": "Waitron Clouden posta elektronikoa ez dago erabilgarri.",
+  "done.cloud_email_off":
+    "Waitron Cloud ez da lokal honetako mezu elektronikoak bidaltzen ari. Konfiguratu zure posta-zerbitzaria mezuak bidaltzeko.",
   "done.cloud_email_link": "Ireki Sistema → Posta elektronikoa",
   "done.cloud_connected.connecting": "Waitron Cloudekin konektatzen…",
   "done.cloud_connected.yes": "Waitron Cloudi konektatuta.",
-  "done.cloud_connected.no": "Ezin izan da Waitron Cloudekin konektatu.",
+  "done.cloud_connected.no":
+    "Zerbitzari hau ezin izan da Waitron Cloudekin konektatu. Orri honek automatikoki egiaztatuko du berriro.",
   "done.heading_rebuilt": "Zure segurtasun-kopiatik berreraikita",
   "done.heading_restored": "Zure segurtasun-kopiatik leheneratuta",
   "done.restored_open":
@@ -65,8 +67,9 @@ export const finishEu: Record<keyof typeof finishEn, string> = {
   "done.needs_attention":
     "Waitron zerbitzaria berriz martxan dago, baina oraindik ezin du salmentarik erregistratu. Orri honek egiaztatzen jarraituko du eta, ahal duenean, kontrol-panela eta salmenta-puntua erakutsiko ditu.",
   "done.ready": "Waitron zerbitzaria prest dago. Ireki hemen:",
-  "done.start_failed": "Waitron zerbitzaria ez da abiarazi.",
-  "done.clock_needed": "Waitron zerbitzariaren ordua berriro berretsi behar duzu.",
+  "done.start_failed":
+    "Waitron zerbitzaria ez da abiarazi. Ireki beheko «Waitron zerbitzaria» arrazoia eta zer egin dezakezun ikusteko.",
+  "done.clock_needed": "Zerbitzaria norbaitek ordua berretsi zain dago aurrera jarraitzeko.",
   "done.waiting_for_clock":
     "Waitron zerbitzariaren ordua berriro berretsi behar duzu. Egiaztatu beheko bi orduak zuzenak direla eta sakatu «Berretsi ordua». Zerbitzariaren ordua okerra bada, sakatu «Gailu hau» gailu honen ordua ezartzeko.",
   "done.clock_confirmed":
@@ -76,11 +79,13 @@ export const finishEu: Record<keyof typeof finishEn, string> = {
   "done.clock.confirm": "Berretsi ordua",
   "done.clock.this_device": "Gailu hau",
   "done.clock.on_box":
-    "Pantaila hau Waitron zerbitzarian bertan dago eta haren ordua ez da kontuan hartzen.",
-  "done.clock.set_refused": "Waitron zerbitzariak ezin izan du erlojua gailu honetatik doitu.",
-  "done.clock.key_refused": "Waitron zerbitzariak ez du onartu orri honek duen gako nagusia.",
+    "Orri hau zerbitzarian bertan dago irekita eta ezin du zerbitzariaren ordua egiaztatu. Ireki orri hau telefono batean, tableta batean edo beste ordenagailu batean.",
+  "done.clock.set_refused":
+    "Zerbitzariak ezin izan du ordua gailu honetatik ezarri. Egiaztatu bi orduak eta saiatu berriro.",
+  "done.clock.key_refused":
+    "Zerbitzariak ez du orri honetan gordetako gako nagusia onartu eta ezin da hemen ordua berretsi. Ireki zerbitzariaren helbidea beste fitxa batean eta berretsi ordua han.",
   "done.clock.unanswered":
-    "Orri honek ezin izan ditu bi orduak Waitron zerbitzaritik eskuratu. «Berretsi ordua» eta «Gailu hau» desgaituta daude. Orriak automatikoki egiaztatuko du berriro.",
+    "Orri honek ezin izan ditu bi orduak zerbitzaritik eskuratu eta oraindik ezin duzu zerbitzariaren ordua berretsi. Orri honek automatikoki egiaztatuko du berriro.",
   "done.link.till": "Salmenta-puntua",
   "done.link.dashboard": DASHBOARD_NAMES.eu,
   "done.link.server": "Waitron zerbitzaria",
@@ -93,12 +98,14 @@ export const finishEu: Record<keyof typeof finishEn, string> = {
   "done.devices.print_agent":
     "Waitron zerbitzari honetako inprimatze-agentea berez konektatuko da berriro. Beste ordenagailu bateko agente bati IP helbide bat eman badiozu, aldatu zerbitzariaren helbidea ordenagailu horretako agentearen orrian, 9110 atakan.",
   "done.pack.replace":
-    "Erabili {email} helbideko kontuaren pasahitza gako nagusi eta berreskuratze-pakete berriak sortzeko.",
+    "Idatzi {email} kontuaren pasahitza gako nagusi berri bat eta berreskuratze-pakete berri bat sortzeko.",
   "done.pack.make": "Sortu berreskuratze-paketea",
   "done.pack.invalid": "Pasahitza okerra da",
-  "done.pack.sign_out_failed": "Ezin izan da saioa amaitu.",
-  "done.pack.expired": "Zure saioa iraungi da.",
-  "done.pack.permission": "Ez duzu berreskuratze-paketea sortzeko baimenik.",
+  "done.pack.sign_out_failed":
+    "Ezin izan da saioa amaitu. Baliteke nabigatzaile honetan saioa oraindik irekita egotea. Sakatu «Amaitu saioa» berriro saiatzeko.",
+  "done.pack.expired":
+    "Zure saioa iraungi da eta ez da berreskuratze-paketea sortu. Idatzi pasahitza berriro.",
+  "done.pack.permission": "Kontu honek ez du berreskuratze-paketea sortzeko baimenik.",
   "done.pack.heading": "Berreskuratze-paketea",
   "done.pack.lead": SETUP_PACK_LEAD["eu-ES"],
   "done.pack.warning": PACK_WARNING["eu-ES"],
@@ -108,8 +115,10 @@ export const finishEu: Record<keyof typeof finishEn, string> = {
   "done.pack.print": "Inprimatu",
   "done.pack.copy": "Kopiatu",
   "done.pack.copied": "Kopiatu da.",
-  "done.pack.copy_failed": "Ezin izan da kopiatu.",
-  "done.pack.print_failed": "Nabigatzaileak inprimatzea blokeatu du.",
+  "done.pack.copy_failed":
+    "Gako nagusi hau ez da kopiatu. Hautatu gako nagusia orri honetan eta kopiatu zeuk.",
+  "done.pack.print_failed":
+    "Nabigatzaileak berreskuratze-pakete hau inprimatzea blokeatu du. Sakatu «Deskargatu» eta inprimatu fitxategia.",
   "done.pack.continue": "Jarraitu",
   "done.joining.heading": "Waitron zerbitzari hau bat egiten ari da",
   "done.joined.heading": "Waitron zerbitzari honek bat egin du",
@@ -121,7 +130,7 @@ export const finishEu: Record<keyof typeof finishEn, string> = {
   "done.joining.copy_ready":
     "Bat egiten. Kopia osatu da eta Waitron zerbitzari hau berrabiarazten ari da.",
   "done.joining.copy_older":
-    "Zerbitzari honen Waitron bertsioa zerbitzari nagusiarena baino zaharragoa da.",
+    "Zerbitzari honen Waitron bertsioa zerbitzari nagusiarena baino zaharragoa da, eta ezin du bat egin. Instalatu hemen zerbitzari nagusiaren Waitron bertsioa eta egin bat berriro.",
   "done.joining.older_heading": "Waitron zerbitzari honek ezin du bat egin",
   "done.joining.older_guide": "Nola instalatu Waitron",
   "done.joining.ended_heading": "Waitron zerbitzari nagusiak zerbitzari hau kendu du",

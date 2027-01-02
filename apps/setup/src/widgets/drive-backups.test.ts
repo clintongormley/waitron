@@ -173,7 +173,7 @@ describe("setup-drive-backups", () => {
     expect(rows(el)).toEqual([]);
     expect(root(el).querySelector(".empty-read-message")).not.toBeNull();
     expect(text(el, "none-found")).toBe(
-      "No backup files found on USB sticks or drives plugged into this box.",
+      "No backup files were found on USB drives plugged into this box. Plug in the drive with the backup, then press Look again.",
     );
     expect(text(el, "look-again")).toBe("Look again");
   });
@@ -242,12 +242,24 @@ describe("setup-drive-backups", () => {
   });
 
   it.each([
-    ["box_host.busy", "This box is busy with another request."],
-    ["box_host.unavailable", "This box cannot read USB drives."],
-    ["box_host.failed", "The box could not read its USB drives."],
-    ["setup.not_ready", "This box cannot read USB drives."],
-    ["setup.drive_list_failed", "Backup files could not be loaded."],
-    ["server.internal", "Backup files could not be loaded."],
+    [
+      "box_host.busy",
+      "This box is busy with another request, so it couldn't look for backup files. Wait a moment, then press Look again.",
+    ],
+    [
+      "box_host.unavailable",
+      "This box can't read USB drives, so it can't list the backup files on them.",
+    ],
+    [
+      "box_host.failed",
+      "This box couldn't read its USB drives. Unplug the drive, plug it in again, then press Look again.",
+    ],
+    [
+      "setup.not_ready",
+      "This box can't read USB drives, so it can't list the backup files on them.",
+    ],
+    ["setup.drive_list_failed", "The list of backup files couldn't be loaded. Press Look again."],
+    ["server.internal", "The list of backup files couldn't be loaded. Press Look again."],
     [
       "setup.owner_required",
       "This box refused this request, because it didn't come from the box's own page over a secure connection. Open this box's own address, starting with https://, then try again.",
@@ -577,13 +589,16 @@ describe("setup-drive-backups", () => {
   it("follows the Forms contract: required, marked invalid with its message, and focusable", async () => {
     const { el } = await mount({ list: lists([NEWEST]), file: undefined, required: true });
     el.file = undefined;
-    el.error = "The backup file changed after you reviewed it.";
+    el.error =
+      "This backup file isn't the one you reviewed, or it changed after you reviewed it, so nothing was restored. Check this backup's details again before you restore it.";
     await el.updateComplete;
     expect(root(el).querySelector("[data-test=label] [data-required]")?.textContent).toBe("*");
     const fieldset = root(el).querySelector("fieldset")!;
     expect(fieldset.getAttribute("aria-invalid")).toBe("true");
     const error = root(el).querySelector("[data-test=error]")!;
-    expect(error.textContent!.trim()).toBe("The backup file changed after you reviewed it.");
+    expect(error.textContent!.trim()).toBe(
+      "This backup file isn't the one you reviewed, or it changed after you reviewed it, so nothing was restored. Check this backup's details again before you restore it.",
+    );
     expect(fieldset.getAttribute("aria-describedby")).toContain(error.id);
     expect(radios(el).every((radio) => radio.required)).toBe(true);
     expect(await focusFirstInvalid(el.parentElement!)).toBe(fieldset);
@@ -616,7 +631,8 @@ describe("setup-drive-backups", () => {
     const { el } = await mount({ list: lists([NEWEST, OLDER]), required: true });
     el.parentElement!.style.setProperty("--wt-color-danger", "rgb(4, 5, 6)");
     el.file = undefined;
-    el.error = "The backup file changed after you reviewed it.";
+    el.error =
+      "This backup file isn't the one you reviewed, or it changed after you reviewed it, so nothing was restored. Check this backup's details again before you restore it.";
     await el.updateComplete;
     await userEvent.tab();
     const radio = radios(el)[0]!;

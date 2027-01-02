@@ -728,13 +728,13 @@ describe("setup-done-screen", () => {
       "a refused This device",
       { set: { status: "refused", reason: "challenge" } },
       "clock-this-device",
-      "The box could not set its clock from this device.",
+      "The box couldn't set its time from this device. Check both times, then try again.",
     ],
     [
       "a screen on the box itself",
       { compare: { result: "same_machine" } },
       undefined,
-      "This screen is on the box itself, so its time does not count.",
+      "This page is open on the box itself, so it can't check the box's time. Open this page on a phone, a tablet or another computer.",
     ],
   ] as const)("says what happened after %s", async (_label, answers, press, line) => {
     const clock = clockApi(answers);
@@ -753,7 +753,10 @@ describe("setup-done-screen", () => {
   });
 
   it.each([
-    ["en-GB", "The box did not accept the master key this page holds."],
+    [
+      "en-GB",
+      "The box didn't accept the master key saved in this page, so its time can't be confirmed here. Open the box's address in a new tab and confirm its time there.",
+    ],
     ["es-ES", setupEs["done.clock.key_refused"]],
   ] as const)(
     "on the completion screen, says what failed when the box refuses the saved master key in %s",
@@ -764,7 +767,7 @@ describe("setup-done-screen", () => {
       await vi.waitFor(() => expect(clockRefusal(el)?.textContent?.trim()).toBe(line));
       expect(q(el, "[data-test=status]")?.textContent?.trim()).toBe(
         locale === "en-GB"
-          ? "The box needs you to confirm its time again."
+          ? "The box is waiting for somebody to confirm its time before it carries on."
           : setupEs["done.clock_needed"],
       );
       expect(q(el, ".clock dl")!.checkVisibility()).toBe(false);
@@ -813,7 +816,7 @@ describe("setup-done-screen", () => {
   it.each([
     [
       "en-GB",
-      "This page could not get the two times from the box, so Confirm the time and This device stay off. This page checks again automatically.",
+      "This page couldn't get both times from the box, so you can't confirm the box's time yet. This page checks again automatically.",
     ],
     ["es-ES", setupEs["done.clock.unanswered"]],
   ] as const)(
@@ -972,7 +975,7 @@ describe("setup-done-screen", () => {
     q(el, "[data-test=clock-confirm]")!.click();
     await vi.waitFor(() =>
       expect(q(el, "[data-test=clock-note]")?.textContent?.trim()).toMatch(
-        /^This page could not get the two times from the box/,
+        /^This page couldn't get both times from the box/,
       ),
     );
     expect(q(el, "[data-test=clock-server]")?.textContent).toBe("");
@@ -1693,7 +1696,7 @@ describe("setup-done-screen layout", () => {
 });
 
 describe("setup-done-screen after a start that failed", () => {
-  const FAILED_EN = "The box did not start.";
+  const FAILED_EN = "The box didn't start. Open Box below to see why and what you can do.";
   const GONE = { code: "server.internal", status: 404 };
   const RECOVERY = {
     failures: 3,
@@ -1865,7 +1868,7 @@ describe("setup-done-screen after a start that failed", () => {
       vi.fn().mockResolvedValue(RECOVERY),
     );
     await vi.waitFor(() =>
-      expect(q(el, "[data-test=status]")?.textContent?.trim()).toBe("El servidor no ha arrancado."),
+      expect(q(el, "[data-test=status]")?.textContent?.trim()).toBe(setupEs["done.start_failed"]),
     );
     expect(q(el, "[data-test=link-server]")?.textContent?.trim()).toBe("");
   });
@@ -2253,11 +2256,17 @@ describe("setup-done-screen after a restore, when the box stops answering", () =
     const el = await mountRestored(getStatus, { api: apiWith(getStatus, { getRecoveryStatus }) });
     await vi.waitFor(() => expect(statusText(el)).toBe(OPEN_EN));
     getStatus.mockImplementation(readySetupRoute);
-    await vi.waitFor(() => expect(statusText(el)).toBe("The box did not start."));
+    await vi.waitFor(() =>
+      expect(statusText(el)).toBe(
+        "The box didn't start. Open Box below to see why and what you can do.",
+      ),
+    );
     getStatus.mockImplementation(offline);
     const polls = getStatus.mock.calls.length;
     await vi.waitFor(() => expect(getStatus.mock.calls.length).toBeGreaterThan(polls + 2));
-    expect(statusText(el)).toBe("The box did not start.");
+    expect(statusText(el)).toBe(
+      "The box didn't start. Open Box below to see why and what you can do.",
+    );
     expect(rows(el).map(([row]) => row)).toEqual(["link-server"]);
   });
 });
@@ -2492,7 +2501,8 @@ describe("the joining page", () => {
     expect(q(el, "[data-test=older-box-guide]")).toBeNull();
 
     copy = "older";
-    const older = "This box has an older version of Waitron than the main box.";
+    const older =
+      "This box has an older version of Waitron than the main box, so it can't join. Install the main box's version of Waitron on this box, then join again.";
     await vi.waitFor(() => expect(statusText(el)).toBe(older));
     expect(status(el)).toBe(liveStatus);
     expect(liveStatus.getAttribute("role")).toBe("status");

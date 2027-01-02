@@ -164,7 +164,7 @@ En **Antes de restaurar**, marca cada casilla solo cuando hayas comprobado que s
 
 Elige **Restaurar la copia**.
 
-Si aparece «Puede que el servidor anterior siga funcionando» al revisar una copia en directo de Cloud, mantén apagado el servidor anterior, espera 11 minutos desde la última subida y vuelve a elegir **Revisar copia**.
+Si aparece «El servidor anterior ha estado activo hace poco, así que puede que siga funcionando» al revisar una copia en directo de Cloud, asegúrate de que el servidor anterior esté apagado, espera 11 minutos y vuelve a elegir **Revisar copia**.
 
 Si aparece «Este servidor no puede restaurar esta copia», **Elegir otra copia** te devuelve
 a «Unirse a un restaurante existente o recuperarlo». Para una copia de Waitron Cloud, te

@@ -178,7 +178,7 @@ A **Abans de restaurar**, marca cada casella només quan hagis comprovat que l�
 
 Tria **Restaura la còpia**.
 
-Si veus «Pot ser que el servidor anterior encara funcioni» en revisar una còpia en directe de Cloud, mantén apagat el servidor anterior, espera 11 minuts des de la darrera pujada i torna a triar **Revisa la còpia**.
+Si veus «El servidor anterior ha tingut activitat fa poc i pot ser que encara funcioni» en revisar una còpia en directe de Cloud, assegura’t que el servidor anterior estigui apagat, espera 11 minuts i torna a triar **Revisa la còpia**.
 
 Si veus «Aquest servidor no pot restaurar aquesta còpia», **Tria una altra còpia** et torna a
 «Uneix-te a un restaurant existent o recupera’l». Per a una còpia de Waitron Cloud, et torna a la llista de

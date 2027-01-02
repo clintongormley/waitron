@@ -51,7 +51,7 @@ it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
     setLocale(locale);
     const english = {
       connecting: "Connecting to Waitron Cloud…",
-      no: "Could not connect to Waitron Cloud.",
+      no: "This box couldn't connect to Waitron Cloud. This page checks again automatically.",
       yes: "Connected to Waitron Cloud.",
     };
     const { line, next, cloudResult } = await mount(says("not_yet"));
@@ -82,10 +82,14 @@ it("keeps what it knew while the box does not answer, and goes on asking", async
   await asked(cloudResult);
   expect(line()).toBe("Connecting to Waitron Cloud…");
   next(says("no"));
-  await expect.poll(line).toBe("Could not connect to Waitron Cloud.");
+  await expect
+    .poll(line)
+    .toBe("This box couldn't connect to Waitron Cloud. This page checks again automatically.");
   next(() => Promise.reject({ code: "server.internal", status: 404 }));
   await asked(cloudResult);
-  expect(line()).toBe("Could not connect to Waitron Cloud.");
+  expect(line()).toBe(
+    "This box couldn't connect to Waitron Cloud. This page checks again automatically.",
+  );
 });
 
 it("says nothing when the box stays silent, never that it could not connect, and goes on asking", async () => {
@@ -117,7 +121,9 @@ it("asks at once when it is put on the page, and again when it is put back", asy
     pollIntervalMs: 100_000,
   });
   expect(cloudResult).toHaveBeenCalledOnce();
-  await expect.poll(line).toBe("Could not connect to Waitron Cloud.");
+  await expect
+    .poll(line)
+    .toBe("This box couldn't connect to Waitron Cloud. This page checks again automatically.");
   el.remove();
   next(says("yes"));
   host.append(el);
@@ -174,6 +180,8 @@ it("stops asking when the page goes", async () => {
 
 it.each(["light", "dark"] as const)("has no accessibility violations (%s)", async (theme) => {
   const { host, line } = await mount(says("no"), theme);
-  await expect.poll(line).toBe("Could not connect to Waitron Cloud.");
+  await expect
+    .poll(line)
+    .toBe("This box couldn't connect to Waitron Cloud. This page checks again automatically.");
   await expectNoA11yViolations(host);
 });

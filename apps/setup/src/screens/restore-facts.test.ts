@@ -57,7 +57,7 @@ function row(root: ParentNode, label: string): HTMLElement {
 const KEEP =
   "The tax agency may not have those sales either. Keep the paper receipts and the cash in the drawer.";
 const lossAfter = (iso: string) =>
-  `Sales and changes made after ${localTime(iso, "absolute")} are not in this backup.`;
+  `Sales and changes after ${localTime(iso, "absolute")} aren't in this backup.`;
 
 const text = (node: Node) => node.textContent?.replace(/\s+/g, " ").trim() ?? "";
 const lines = (element: HTMLElement) =>
@@ -128,7 +128,7 @@ it("says later sales are not in the backup only where asked", () => {
   const asked = mount(restoreFacts(preview(), { lossLine: true }));
   expect(lines(row(asked, t("restore.preview_date")))).toEqual([
     "10 Dec 2026 07:51",
-    "Sales and changes made after 10 Dec 2026 07:51 are not in this backup.",
+    "Sales and changes after 10 Dec 2026 07:51 aren't in this backup.",
     KEEP,
   ]);
   const named = asked.querySelector<HTMLTimeElement>(".loss time")!;
@@ -136,7 +136,7 @@ it("says later sales are not in the backup only where asked", () => {
   expect(getComputedStyle(named).whiteSpace).toBe("nowrap");
   host!.remove();
   const notAsked = mount(restoreFacts(preview(), { lossLine: false }));
-  expect(text(notAsked)).not.toContain("not in this backup");
+  expect(text(notAsked)).not.toContain("aren't in this backup");
   expect(notAsked.querySelector(".loss")).toBeNull();
 });
 
@@ -174,7 +174,7 @@ it.each([
   const made = row(root, t("restore.preview_date"));
   expect(lines(made)).toEqual([shown]);
   expect(made.querySelector("time")).toBeNull();
-  expect(text(root)).not.toContain("not in this backup");
+  expect(text(root)).not.toContain("aren't in this backup");
   expect(root.querySelector(".loss")).toBeNull();
 });
 
@@ -315,12 +315,12 @@ it("Spanish names a preproduction backup in the mode badge's Spanish words", () 
   expect(text(row(root, spanish("restore.facts.mode")))).toBe(spanish("mode_pill.not_live"));
 });
 
-it("names its rows Venue, Business, Backup made and Mode, and the box Box; in Spanish their Spanish words", () => {
+it("names its rows Venue, Business, Backup date and Mode, and the box Box; in Spanish their Spanish words", () => {
   const rows = (root: ParentNode) => [...root.querySelectorAll("dt")].map(text);
   expect(rows(mount(restoreFacts(preview(), { lossLine: false })))).toEqual([
     "Venue",
     "Business",
-    "Backup made",
+    "Backup date",
     "Mode",
   ]);
   host!.remove();

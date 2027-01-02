@@ -66,9 +66,9 @@ about this backup** shows its master key's name and its saved box
 (`apps/setup/src/screens/restore-facts.ts`). Keep production and preproduction separate.
 
 For a file, a backup location or Waitron Cloud, **Review backup** opens "Restore this backup?".
-For a location, **Backup made** shows the last write the box could establish, or **Unknown**
+For a location, **Backup date** shows the last write the box could establish, or **Unknown**
 when it has no such time. The settings date could be earlier than the last sale
-(`apps/setup/src/screens/restore-bucket-screen.test.ts`, the **Backup made** cases).
+(`apps/setup/src/screens/restore-bucket-screen.test.ts`, the **Backup date** cases).
 
 For a file, Review also reads the backup location the file names, for up to 15 seconds. If that
 location was written more than 2 minutes after the file was made, the page shows **Live backup**
@@ -160,15 +160,15 @@ file's "Restore works before the first press, is greyed after a press that fails
 once every answer is given").
 
 When the box cannot use or read the file after **Restore backup** is pressed, the page goes back to
-choosing the file, with "The backup file was not accepted." under the list, and restores nothing
+choosing the file, explains under the list that the box could not open the file, and restores nothing
 (`restore-screen.test.ts`, "a drive file %o refused while the box copies it at Restore goes back to
 the list and says so under it" and "a drive file refused %s for the countdown, the old box confirmed
 off, goes back to the list and says so under it (%o)"). If another file was uploaded meanwhile, the
-page also goes back to choosing the file, chooses the newer one and says "The backup file changed
-after you reviewed it." under the list (`restore-screen-upload.test.ts`, "says once, under the list,
+page also goes back to choosing the file, chooses the newer one and asks you to review
+the changed file under the list (`restore-screen-upload.test.ts`, "says once, under the list,
 that the file was replaced before %s"). If you remove the USB stick and no backups
 remain, “Backup file” turns red without a sentence underneath. Above the buttons you see
-“The backup file could not be read. 1 field is not valid.” until you choose another file
+“This box couldn't read this backup file. Check that the USB drive is still plugged into the box, then choose the file again. 1 field is not valid.” until you choose another file
 or change the master key (`restore-screen.test.ts`, "a file that could not be read because its stick is gone says so
 on the page before, until %s").
 
@@ -187,7 +187,7 @@ If the box refuses the restore at the end for a reason other than the file or it
 page reviews the file again by itself. When it is still the same backup, the page keeps both
 ticks and shows the refusal (`apps/setup/src/setup-app-recover.test.ts`, "a send refused at the
 minute returns to the check page with its words"). When it is another backup, the page has no ticks
-and says "The backup file changed after you reviewed it." whatever the refusal was (the same file's
+and asks you to review the changed file whatever the refusal was (the same file's
 "a send refused because the file changed opens the swapped backup's check page with no ticks" and "a
 send refused because %s opens a swapped backup's check page saying the file changed, with no ticks
 and the title focused"). If the box refuses the replacement confirmation, choose main or spare again (the same file's "a send refused because a replacement %s was not confirmed off

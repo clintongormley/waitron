@@ -344,7 +344,8 @@ describe("SetupRestoreScreen", () => {
     const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
       request,
       invalidField: "file",
-      errorMessage: "The backup file could not be read.",
+      errorMessage:
+        "This box couldn't read this backup file. Check that the USB drive is still plugged into the box, then choose the file again.",
       refusal: {},
     });
     const picker = filePicker(el);
@@ -355,7 +356,9 @@ describe("SetupRestoreScreen", () => {
     expect(picker.file).toBeUndefined();
     const radios = picker.shadowRoot!.querySelectorAll<HTMLInputElement>("input[type=radio]");
     expect([...radios].map((radio) => radio.checked)).toEqual([false]);
-    expect(picker.error).toBe("The backup file could not be read.");
+    expect(picker.error).toBe(
+      "This box couldn't read this backup file. Check that the USB drive is still plugged into the box, then choose the file again.",
+    );
     const copy = q<SetupRecoveryCopy>(el, "setup-recovery-copy")!;
     const previewRestore = vi.spyOn(copy.api, "previewRestore");
     await copy.updateComplete;
@@ -644,12 +647,21 @@ describe("SetupRestoreScreen drive file refusals", () => {
 
   it.each([
     [{ code: "setup.request_invalid", params: { field: "file" } }, ""],
-    [{ code: "restore.drive_file_unreadable" }, "The backup file could not be read."],
+    [
+      { code: "restore.drive_file_unreadable" },
+      "This box couldn't read this backup file. Check that the USB drive is still plugged into the box, then choose the file again.",
+    ],
   ])("a refused drive file %o at Review shows under the list", async (refusal, bottom) => {
     const { el, copy } = await mountWith(previewsAs(refusal));
     q(el, "[data-test=review]")!.click();
-    await vi.waitFor(() => expect(filePicker(el).error).toBe("The backup file was not accepted."));
-    expect(fieldMessages(el)).toEqual(["The backup file was not accepted."]);
+    await vi.waitFor(() =>
+      expect(filePicker(el).error).toBe(
+        "This box couldn't open this backup file. Check the master key, or choose another file.",
+      ),
+    );
+    expect(fieldMessages(el)).toEqual([
+      "This box couldn't open this backup file. Check the master key, or choose another file.",
+    ]);
     await copy.updateComplete;
     await el.updateComplete;
     expect(await bottomOf(el)).toBe(
@@ -667,7 +679,8 @@ describe("SetupRestoreScreen drive file refusals", () => {
       const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", { api });
       await fill(el, { file: true, masterKey: true });
       q(el, "[data-test=review]")!.click();
-      const sentence = "The backup file was not accepted.";
+      const sentence =
+        "This box couldn't open this backup file. Check the master key, or choose another file.";
       await vi.waitFor(() => expect(filePicker(el).error).toBe(sentence));
       expect(timesShown(el, sentence)).toBe(1);
       expect(await bottomOf(el)).toBe("1 field is not valid.");
@@ -675,7 +688,7 @@ describe("SetupRestoreScreen drive file refusals", () => {
   );
 
   it.each([
-    [{}, "The master key was not accepted."],
+    [{}, "This box didn't accept this master key. Check it, then try again."],
     [{ masterKeyId: "13b5f8e1798205df" }, "Wrong master key."],
   ] as const)("Review marks the refused key once (%j)", async (params, sentence) => {
     const api = new SetupApi("", async () =>
@@ -695,7 +708,10 @@ describe("SetupRestoreScreen drive file refusals", () => {
 
   it.each([
     [{ code: "setup.request_invalid", params: { field: "file" } }, ""],
-    [{ code: "restore.drive_file_unreadable", params: {} }, "The backup file could not be read. "],
+    [
+      { code: "restore.drive_file_unreadable", params: {} },
+      "This box couldn't read this backup file. Check that the USB drive is still plugged into the box, then choose the file again. ",
+    ],
   ])(
     "a drive file %o refused while the box copies it at Restore goes back to the list and says so under it",
     async (refusal, line) => {
@@ -709,8 +725,12 @@ describe("SetupRestoreScreen drive file refusals", () => {
       inCheck(el, "[data-test=restore]")!.click();
       await vi.waitFor(() => expect(checkOf(el)).toBeNull());
       await el.updateComplete;
-      expect(filePicker(el).error).toBe("The backup file was not accepted.");
-      expect(fieldMessages(el)).toEqual(["The backup file was not accepted."]);
+      expect(filePicker(el).error).toBe(
+        "This box couldn't open this backup file. Check the master key, or choose another file.",
+      );
+      expect(fieldMessages(el)).toEqual([
+        "This box couldn't open this backup file. Check the master key, or choose another file.",
+      ]);
       expect(await bottomOf(el)).toBe(`${line}1 field is not valid.`);
       expect(stageRecovery).toHaveBeenCalledOnce();
       expect(prepareRecovery).not.toHaveBeenCalled();
@@ -1102,7 +1122,10 @@ describe("the backup file's check page", () => {
 
   const FILE_REFUSALS = [
     [{ code: "setup.request_invalid", params: { field: "file" } }, ""],
-    [{ code: "restore.drive_file_unreadable", params: {} }, "The backup file could not be read. "],
+    [
+      { code: "restore.drive_file_unreadable", params: {} },
+      "This box couldn't read this backup file. Check that the USB drive is still plugged into the box, then choose the file again. ",
+    ],
   ] as const;
   it.each([
     ...FILE_REFUSALS.map((refusal) => ["when the box copies it", ...refusal] as const),
@@ -1134,8 +1157,12 @@ describe("the backup file's check page", () => {
       await settle();
       expect(words(q(el, "h1"))).toBe("Restore from backup");
       expect(filePicker(el).file).toEqual(BACKUP);
-      expect(filePicker(el).error).toBe("The backup file was not accepted.");
-      expect(fieldMessages(el)).toEqual(["The backup file was not accepted."]);
+      expect(filePicker(el).error).toBe(
+        "This box couldn't open this backup file. Check the master key, or choose another file.",
+      );
+      expect(fieldMessages(el)).toEqual([
+        "This box couldn't open this backup file. Check the master key, or choose another file.",
+      ]);
       expect(await bottomOf(el)).toBe(`${line}1 field is not valid.`);
       expect(refusals.at(-1)).toBe("file");
       expect(checkRecoverySource).toHaveBeenCalledTimes(copies ? 1 : 2);
@@ -1166,7 +1193,9 @@ describe("the backup file's check page", () => {
       await tickAll(el);
       await restoreWithStickGone(el);
       expect(fieldMessages(el)).toEqual([EMPTY_REQUIRED]);
-      expect(await bottomOf(el)).toBe("The backup file could not be read. 1 field is not valid.");
+      expect(await bottomOf(el)).toBe(
+        "This box couldn't read this backup file. Check that the USB drive is still plugged into the box, then choose the file again. 1 field is not valid.",
+      );
       expect(prepareRecovery).not.toHaveBeenCalled();
       expect(requests).toEqual([]);
 
@@ -1205,7 +1234,9 @@ describe("the backup file's check page", () => {
       await vi.waitFor(() => expect(checkOf(el)).not.toBeNull());
       await checkOf(el)!.updateComplete;
       await restoreWithStickGone(el);
-      expect(fieldMessages(el)).toEqual(["The backup file was not accepted."]);
+      expect(fieldMessages(el)).toEqual([
+        "This box couldn't open this backup file. Check the master key, or choose another file.",
+      ]);
       expect(await bottomOf(el)).toBe(`${line}1 field is not valid.`);
     },
   );
@@ -1267,7 +1298,9 @@ describe("the backup file's check page", () => {
     );
     expect(inCheck(el, "[data-test=cancel]")).toBeNull();
     const bottom = () => inCheck<HTMLElement & { error: string }>(el, "wt-form-actions")!.error;
-    expect(bottom()).toBe("The backup file changed after you reviewed it.");
+    expect(bottom()).toBe(
+      "This backup file isn't the one you reviewed, or it changed after you reviewed it, so nothing was restored. Check this backup's details again before you restore it.",
+    );
     expect(requests).toEqual([]);
 
     expect(inCheck(el, "[data-test=restore]")).toBeNull();
@@ -1298,7 +1331,8 @@ describe("the backup file's check page", () => {
   ])(
     "a send and the Review after it refused in %s say each sentence once above Review backup",
     async (_, code, second) => {
-      const words = "The connection to the box dropped before it finished.";
+      const words =
+        "The connection to the box was lost before this step finished. Check that the box is switched on and connected to the network, then try again.";
       const { api, previewRestore } = fakeFileRestoreApi();
       previewRestore.mockRejectedValueOnce({ code });
       stubRestoreDrives(DRIVE_BACKUP);

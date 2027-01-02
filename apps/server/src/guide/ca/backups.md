@@ -6,7 +6,7 @@ A **Còpies de seguretat**, al tauler, tria on vols desar les còpies i prepara 
 
 Si veus un codi a la pantalla del servidor, escaneja’l amb un telèfon connectat a la mateixa xarxa. Inicia la sessió al telèfon. Escanejar el codi no crea cap paquet ni cap clau mestra nova.
 
-Si ningú no va desar el paquet de recuperació, inicia la sessió com a administrador al tauler del restaurant real. A **Visió general**, a **Pendent de fer**, tria **Descarrega un paquet de recuperació nou**. Desa també el paquet anterior si el tens. El necessites per obrir les còpies de seguretat anteriors.
+Si ningú no va desar el paquet de recuperació, inicia la sessió com a administrador al tauler del restaurant real. A **Visió general**, a **Pendent de fer**, tria **Genera el paquet de recuperació**. Desa també el paquet anterior si el tens. El necessites per obrir les còpies de seguretat anteriors.
 
 A **Còpies de seguretat**, obre **Paquet de recuperació** i tria **Imprimeix**. Escriu la clau mestra, torna a triar **Imprimeix el paquet de recuperació** i torna a iniciar la sessió si se’t demana. Tria **Descarrega el PDF** o **Obre per imprimir** i imprimeix el paquet dues vegades. Guarda cada un sota clau en un lloc diferent, fora del servidor: si perds el servidor i un dels paquets, l’altre encara obre les teves còpies.
 

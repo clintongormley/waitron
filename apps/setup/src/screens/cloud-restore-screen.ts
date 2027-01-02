@@ -129,7 +129,7 @@ export class SetupCloudRestoreScreen extends LitElement {
   }
   #result(point: { id: string; status?: string }) {
     if (point.status === "checking") return t("handover.emergency.step_check");
-    if (point.status === "failed") return t("handover.emergency.copy_unchecked");
+    if (point.status === "failed") return t("cloud_restore.check_failed");
     if (point.status === "damaged") return t("shell.cloud.unopenable");
     return this.#passed.has(point.id) ? t("cloud_restore.checked") : "";
   }

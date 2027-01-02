@@ -77,10 +77,41 @@ describe("the setup string catalogue", () => {
   );
 });
 
+it.each([
+  [
+    "done.pack.copy_failed",
+    "Esta clave maestra no se ha copiado. Selecciona la clave maestra en esta página y cópiala tú.",
+  ],
+  [
+    "done.start_failed",
+    "El servidor no ha arrancado. Abre «Servidor» abajo para ver por qué y qué puedes hacer.",
+  ],
+  [
+    "restore_bucket.folder_required",
+    "Este servidor no ha podido saber qué copia usar en esta ubicación de la copia de seguridad. Introduce la carpeta exacta de la copia.",
+  ],
+  [
+    "restore.preview_no_master_key",
+    "Esta copia de seguridad no incluye ninguna clave maestra, así que no se puede restaurar. Elige otra copia.",
+  ],
+  [
+    "shell.cloud.request_invalid",
+    "Este servidor no ha aceptado estos datos. Revísalos y vuelve a intentarlo.",
+  ],
+  [
+    "handover.emergency.passkey_again",
+    "Hay que volver a comprobar tu llave de acceso antes de que este servidor pueda continuar. Úsala otra vez o usa tu contraseña.",
+  ],
+] as const)("explains the Spanish setup failure for %s", (key, message) => {
+  expect(es[key]).toBe(message);
+});
+
 it("describes Spanish handover connection refusals in the catalogue", () => {
-  expect(es["handover.source"]).toBe("El último intento no pudo completar este paso del traspaso.");
+  expect(es["handover.source"]).toBe(
+    "Este servidor no ha recibido una respuesta válida del servidor principal. Asegúrate de que los dos servidores estén conectados y puedan comunicarse. Este traspaso continuará automáticamente.",
+  );
   expect(es["handover.emergency.connection"]).toBe(
-    "Esta operación necesita una conexión cifrada desde la página del propio servidor.",
+    "Esta página no usa una conexión segura, así que no se puede cambiar a este servidor desde ella. Abre la página de este servidor en una dirección que empiece por https:// y vuelve a intentarlo.",
   );
 });
 
@@ -123,24 +154,24 @@ it.each(["ca-ES", "ca-ES-valencia", "eu-ES"])(
 );
 
 it.each([
-  ["en-GB", "this box", "this spare"],
+  ["en-GB", "this box", "this spare box"],
   ["es-ES", "este servidor", "este servidor de reserva"],
   ["ca-ES", "aquest servidor", "aquest servidor de reserva"],
   ["ca-ES-valencia", "este servidor", "este servidor de reserva"],
   ["gl-ES", "este servidor", "este servidor de reserva"],
 ] as const)(
-  "with no backup file found, says in one sentence which box's USB drives were searched, naming neither Waitron Cloud nor what to press, in %s",
+  "with no backup file found, names the box whose USB drives were searched and how to search again without mentioning Cloud, in %s",
   (locale, thisBox, thisSpare) => {
     const [box, spare] = (
       ["restore.drive.none_found", "restore.drive.none_found_spare"] as const
     ).map((key) => t(key, locale));
-    expect(box!.endsWith(` ${thisBox}.`)).toBe(true);
-    expect(spare!.endsWith(` ${thisSpare}.`)).toBe(true);
+    expect(box!.includes(` ${thisBox}.`)).toBe(true);
+    expect(spare!.includes(` ${thisSpare}.`)).toBe(true);
     for (const words of [box, spare]) {
       expect(words).toContain("USB");
-      expect(words!.match(/\./g)).toHaveLength(1);
+      expect(words!.match(/\./g)).toHaveLength(2);
       expect(words).not.toContain("Cloud");
-      expect(words).not.toContain(t("restore.drive.look_again", locale));
+      expect(words).toContain(t("restore.drive.look_again", locale));
     }
   },
 );
@@ -174,11 +205,11 @@ it("says in every language that a box with an older version cannot join", () => 
       `${t("done.joining.older_heading", locale)}. ${t("done.joining.copy_older", locale)} ${t("done.joining.older_guide", locale)}`,
   );
   expect(told).toEqual([
-    "Este servidor no se puede unir. Este servidor tiene una versión de Waitron más antigua que la del servidor principal. Cómo instalar Waitron",
-    "Waitron zerbitzari honek ezin du bat egin. Zerbitzari honen Waitron bertsioa zerbitzari nagusiarena baino zaharragoa da. Nola instalatu Waitron",
-    "Este servidor non se pode incorporar. Este servidor ten unha versión de Waitron máis antiga que a do servidor principal. Como instalar Waitron",
-    "Aquest servidor no es pot incorporar. Aquest servidor té una versió de Waitron més antiga que la del servidor principal. Com instal·lar Waitron",
-    "Este servidor no es pot incorporar. Este servidor té una versió de Waitron més antiga que la del servidor principal. Com instal·lar Waitron",
+    "Este servidor no se puede unir. Este servidor tiene una versión de Waitron más antigua que la del servidor principal, así que no se puede unir. Instala en este servidor la versión del servidor principal y vuelve a unirlo. Cómo instalar Waitron",
+    "Waitron zerbitzari honek ezin du bat egin. Zerbitzari honen Waitron bertsioa zerbitzari nagusiarena baino zaharragoa da, eta ezin du bat egin. Instalatu hemen zerbitzari nagusiaren Waitron bertsioa eta egin bat berriro. Nola instalatu Waitron",
+    "Este servidor non se pode incorporar. Este servidor ten unha versión de Waitron máis antiga que a do servidor principal, polo que non se pode incorporar. Instala neste servidor a versión do servidor principal e volve incorporalo. Como instalar Waitron",
+    "Aquest servidor no es pot incorporar. Aquest servidor té una versió de Waitron més antiga que la del servidor principal i no es pot incorporar. Instal·la la versió del servidor principal en aquest servidor i torna a incorporar-lo. Com instal·lar Waitron",
+    "Este servidor no es pot incorporar. Este servidor té una versió de Waitron més antiga que la del servidor principal i no es pot incorporar. Instal·la la versió del servidor principal en este servidor i torna a incorporar-lo. Com instal·lar Waitron",
   ]);
 });
 
@@ -279,4 +310,41 @@ it.each([
   ["shell.first_setup.attempt_invalid", "carregar esta pàgina"],
 ] as const)("uses Valencian wording for %s including %s", (key, words) => {
   expect(t(key, "ca-ES-valencia")).toContain(words);
+});
+
+it.each([
+  ["ca-ES", "a partir del {retryAt}", "posteriors al {time}"],
+  ["ca-ES-valencia", "a partir del {retryAt}", "posteriors al {time}"],
+  ["gl-ES", "despois do {retryAt}", "posteriores ao {time}"],
+])("introduces a full date for join limits and missing sales in %s", (locale, retry, loss) => {
+  expect(t("connect.refusal.join_full_recent", locale)).toContain(retry);
+  expect(t("restore.facts.missing", locale)).toContain(loss);
+});
+
+it.each([
+  ["ca-ES", "no es podria reiniciar", "i torna-ho a provar, o tria"],
+  ["ca-ES-valencia", "no es podria reiniciar", "i torna-ho a provar, o tria"],
+  ["gl-ES", "non podería reiniciarse", "e téntao de novo, ou escolle"],
+  ["eu-ES", "ezin izango litzatekeelako berrabiarazi", "eta saiatu berriro, edo aukeratu"],
+])(
+  "distinguishes a restart check from a retry after installing Waitron in %s",
+  (locale, check, retry) => {
+    expect(t("shell.adopt.setting_unusable", locale)).toContain(check);
+    for (const source of ["restore", "bucket", "cloud"] as const) {
+      expect(t(`shell.${source}.other_version`, locale)).toContain(retry);
+    }
+  },
+);
+
+it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
+  "names the review action after the 11-minute wait in %s",
+  (locale) => {
+    const warning = t("cloud_restore.recent", locale);
+    expect(warning).toContain("11");
+    expect(warning).toContain(t("restore.preview_action", locale));
+  },
+);
+
+it("uses the Spanish backup location name for an incompatible backup", () => {
+  expect(t("shell.bucket.other_version", "es-ES")).toContain("ubicación de la copia de seguridad");
 });

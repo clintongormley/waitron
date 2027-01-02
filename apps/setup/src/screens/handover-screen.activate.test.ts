@@ -230,7 +230,9 @@ it("keeps the successful restart visible while every progress read fails", async
   await el.updateComplete;
   expect(q(el, "[data-test=authenticate]")).toBeNull();
   expect(q(el, "wt-form-actions")).toBeNull();
-  expect(el.shadowRoot!.textContent).not.toContain("Could not read handover progress");
+  expect(el.shadowRoot!.textContent).not.toContain(
+    "This page couldn't check how this handover is going",
+  );
 }, 10_000);
 
 it.each(["password", "code"] as const)(
@@ -557,7 +559,7 @@ it.each([
   [
     "en-GB",
     "Proceed",
-    "The prepared handover no longer matches your sign-in or the current details.",
+    "This handover changed after you confirmed it, so the venue hasn't started on this box. Sign in again to confirm the current details.",
   ],
   ["es-ES", "Continuar", handoverEs["handover.preparation_mismatch"]],
 ] as const)(

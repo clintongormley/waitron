@@ -2258,7 +2258,7 @@ export const en = {
   "todo.title": "Still to do",
   "todo.tills_title": "Tills",
   "todo.pack": "It has not been downloaded, printed or copied. You need it to open your backups.",
-  "todo.pack_action": "Download a new recovery pack",
+  "todo.pack_action": "Generate recovery pack",
   "todo.tills": "No till has been added yet.",
   "todo.tills_action": "Add a till",
   "todo.cards": "No card reader can be used yet.",
@@ -3394,7 +3394,7 @@ export const en = {
   "backup.fault.older_key.reason":
     "Backups are still being saved. Restart this box, or save the scheduled backup settings again, to load the new backup key.",
   "backup.fault.pack_not_received.reason":
-    "You need the recovery pack to open your backups on another box. Download a new recovery pack from Overview.",
+    "You need the recovery pack to open your backups on another box. Generate a new recovery pack from Overview.",
   "backup.go_live.pack_not_received":
     "The recovery pack hasn't been downloaded, printed or copied. You need the recovery pack to open your backups on another box.",
   "backup.fault.pack_not_received.first":
@@ -7953,7 +7953,7 @@ export const es: Record<StringKey, string> = {
   "todo.tills_title": "Cajas",
   "todo.pack":
     "No se ha descargado, impreso ni copiado. Lo necesitas para abrir tus copias de seguridad.",
-  "todo.pack_action": "Descargar un nuevo paquete de recuperación",
+  "todo.pack_action": "Generar paquete de recuperación",
   "todo.tills": "Todavía no se ha añadido ninguna caja.",
   "todo.tills_action": "Añadir una caja",
   "todo.cards": "Todavía no se puede usar ningún lector de tarjetas.",
@@ -9120,7 +9120,7 @@ export const es: Record<StringKey, string> = {
   "backup.fault.older_key.reason":
     "Las copias se siguen guardando. Reinicia este servidor, o vuelve a guardar los ajustes de las copias programadas, para cargar la clave nueva.",
   "backup.fault.pack_not_received.reason":
-    "Necesitas el paquete de recuperación para abrir tus copias en otro servidor. Descarga un paquete de recuperación nuevo desde Resumen.",
+    "Necesitas el paquete de recuperación para abrir tus copias en otro servidor. Genera un paquete de recuperación nuevo desde Resumen.",
   "backup.go_live.pack_not_received":
     "El paquete de recuperación no se ha descargado, impreso ni copiado. Necesitas el paquete de recuperación para abrir tus copias en otro servidor.",
   "backup.fault.pack_not_received.first":

@@ -616,8 +616,8 @@ it.each(["invalid", "unsupported"])(
       .poll(() => el.reviewRefusal)
       .toBe(
         reason === "unsupported"
-          ? "This backup uses an unsupported format."
-          : "The backup manifest is damaged or incomplete.",
+          ? "This backup uses a format that this version of Waitron can't restore. Choose another backup."
+          : "This backup's list of contents is damaged or incomplete, so this backup can't be restored. Choose another backup.",
       );
     expect(el.shadowRoot!.querySelector("setup-restore-check")).toBeNull();
   },
@@ -632,7 +632,7 @@ it.each([
       el.file = driveChoice(DRIVE_BACKUP);
       el.masterKey = "key";
     },
-    "This backup file was made by a different version of Waitron. This box's version cannot restore it.",
+    "This version of Waitron can't restore this backup file. Install the latest version of Waitron on this box and try again, or choose another backup.",
   ],
   [
     "file",
@@ -642,7 +642,7 @@ it.each([
       el.file = driveChoice(DRIVE_BACKUP);
       el.masterKey = "key";
     },
-    "This backup file was made by a different version of Waitron. This box's version cannot restore it.",
+    "This version of Waitron can't restore this backup file. Install the latest version of Waitron on this box and try again, or choose another backup.",
   ],
   [
     "bucket",
@@ -662,7 +662,7 @@ it.each([
       el.cloudPointId = "point";
       el.masterKey = REVIEWED_BUCKET.masterKey;
     },
-    "The backup was made by a different version of Waitron. This box's version cannot restore it.",
+    "This version of Waitron can't restore this backup from Waitron Cloud. Install the latest version of Waitron on this box and try again, or choose another backup.",
   ],
 ])(
   "says a %s copy is from another Waitron version (%s) when its review is refused %s",
@@ -696,8 +696,18 @@ const sources = {
 };
 it.each([
   ["file", "backup.archive_invalid", "file", ""],
-  ["bucket", "backup.archive_invalid", "file", "The backup file was not accepted."],
-  ["Cloud", "backup.archive_invalid", "file", "The backup file was not accepted."],
+  [
+    "bucket",
+    "backup.archive_invalid",
+    "file",
+    "This box couldn't open this backup file. Check the master key, or choose another file.",
+  ],
+  [
+    "Cloud",
+    "backup.archive_invalid",
+    "file",
+    "This box couldn't open this backup file. Check the master key, or choose another file.",
+  ],
   ["file", "promotion.break_glass_invalid", "masterKey", ""],
   ["bucket", "promotion.break_glass_invalid", "masterKey", ""],
   ["Cloud", "promotion.break_glass_invalid", "masterKey", ""],
@@ -740,7 +750,9 @@ it("a Cloud review refused for its environment shows Cloud's sentence", async ()
   await el.review();
   await expect
     .poll(() => el.reviewRefusal)
-    .toBe("This backup is from a venue in a different mode.");
+    .toBe(
+      "This backup and this box don't match: one is for real sales and the other for testing. Choose a backup that matches this box.",
+    );
 });
 
 it.each([
@@ -773,9 +785,9 @@ it.each([
     }
     const after = localTime(locationWrittenAt || copy.createdAt, "absolute");
     expect(
-      panel.textContent!.includes(`Sales and changes made after ${after} are not in this backup.`),
+      panel.textContent!.includes(`Sales and changes after ${after} aren't in this backup.`),
     ).toBe(shown);
-    expect(panel.textContent!.includes("not in this backup")).toBe(shown);
+    expect(panel.textContent!.includes("aren't in this backup")).toBe(shown);
   },
 );
 

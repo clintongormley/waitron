@@ -101,7 +101,7 @@ En **Antes de restaurar**, marca cada afirmación só cando saibas que se cumpre
 
 Escolle **Restaura a copia**.
 
-Se ves «É posible que o servidor anterior siga funcionando» ao revisar unha copia en directo de Cloud, mantén apagado o servidor anterior, agarda 11 minutos desde a última subida e volve escoller **Revisa a copia**.
+Se ves «O servidor anterior estivo activo hai pouco e pode que siga funcionando» ao revisar unha copia en directo de Cloud, asegúrate de que o servidor anterior estea apagado, agarda 11 minutos e volve escoller **Revisa a copia**.
 
 Se ves «Este servidor non pode restaurar esta copia», **Escolle outra copia** lévate de volta a «Incorpórate a un restaurante existente ou recupérao». Para Waitron Cloud, lévate de volta á lista de copias.
 

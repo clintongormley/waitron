@@ -226,7 +226,7 @@ export const catalanBackups = {
   "backup.fault.older_key.reason":
     "Les còpies es continuen desant. Reinicia aquest servidor o torna a desar els ajustos de les còpies programades per carregar la clau nova.",
   "backup.fault.pack_not_received.reason":
-    "Necessites el paquet de recuperació per obrir les còpies en un altre servidor. Descarrega un paquet de recuperació nou des de Visió general.",
+    "Necessites el paquet de recuperació per obrir les còpies en un altre servidor. Genera un paquet de recuperació nou des de Visió general.",
   "backup.go_live.pack_not_received":
     "El paquet de recuperació no s’ha descarregat, imprès ni copiat. Necessites el paquet de recuperació per obrir les còpies en un altre servidor.",
   "backup.fault.pack_not_received.first":
@@ -507,7 +507,7 @@ export const valencianBackups = {
   "backup.fault.older_key.reason":
     "Les còpies es continuen guardant. Reinicia este servidor o torna a guardar els ajustos de les còpies programades per a carregar la clau nova.",
   "backup.fault.pack_not_received.reason":
-    "Necessites el paquet de recuperació per a obrir les còpies en un altre servidor. Descarrega un paquet de recuperació nou des de Visió general.",
+    "Necessites el paquet de recuperació per a obrir les còpies en un altre servidor. Genera un paquet de recuperació nou des de Visió general.",
   "backup.go_live.pack_not_received":
     "El paquet de recuperació no s’ha descarregat, imprés ni copiat. Necessites el paquet de recuperació per a obrir les còpies en un altre servidor.",
   "backup.fault.pack_not_received.first":

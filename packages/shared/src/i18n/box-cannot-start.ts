@@ -8,7 +8,8 @@ export const BOX_CANNOT_START = {
     dataClosed: "Waitron cannot open this restaurant's data",
     settingsFault: "This box's settings are damaged or missing.",
     restartTitle: "The box is restarting",
-    restartSlow: "Restarting is taking longer than expected.",
+    restartSlow:
+      "Restarting is taking longer than expected. Keep this page open: it continues automatically when the box is ready.",
     switchToSpare: "Switch to the spare box",
     shutDown: "Shut down this box.",
     scanSpare:
@@ -30,7 +31,8 @@ export const BOX_CANNOT_START = {
     dataClosed: "Waitron no puede abrir los datos de este restaurante",
     settingsFault: "Los ajustes de este servidor están dañados o faltan.",
     restartTitle: "El servidor se está reiniciando",
-    restartSlow: "El reinicio está tardando más de lo previsto.",
+    restartSlow:
+      "El reinicio está tardando más de lo previsto. Mantén esta página abierta: continuará automáticamente cuando el servidor esté listo.",
     switchToSpare: "Cambia al servidor de reserva",
     shutDown: "Apaga este servidor.",
     scanSpare:
@@ -53,7 +55,8 @@ export const BOX_CANNOT_START = {
     dataClosed: "Waitron no pot obrir les dades d’aquest restaurant",
     settingsFault: "La configuració d’aquest servidor està malmesa o falta.",
     restartTitle: "El servidor s’està reiniciant",
-    restartSlow: "El reinici triga més del previst.",
+    restartSlow:
+      "El reinici triga més del previst. Deixa aquesta pàgina oberta. Continuarà automàticament quan el servidor estigui a punt.",
     switchToSpare: "Canvia al servidor de reserva",
     shutDown: "Apaga aquest servidor.",
     scanSpare:
@@ -76,7 +79,8 @@ export const BOX_CANNOT_START = {
     dataClosed: "Waitron no pot obrir les dades d’este restaurant",
     settingsFault: "La configuració d’este servidor està malmesa o falta.",
     restartTitle: "El servidor s’està reiniciant",
-    restartSlow: "El reinici tarda més del previst.",
+    restartSlow:
+      "El reinici tarda més del previst. Deixa esta pàgina oberta. Continuarà automàticament quan el servidor estiga a punt.",
     switchToSpare: "Canvia al servidor de reserva",
     shutDown: "Apaga este servidor.",
     scanSpare:
@@ -99,7 +103,8 @@ export const BOX_CANNOT_START = {
     dataClosed: "Waitron non pode abrir os datos deste restaurante",
     settingsFault: "Falta a configuración deste servidor ou está danada.",
     restartTitle: "O servidor está a reiniciarse",
-    restartSlow: "O reinicio está tardando máis do previsto.",
+    restartSlow:
+      "O reinicio está tardando máis do previsto. Mantén aberta esta páxina. Continuará automaticamente cando o servidor estea listo.",
     switchToSpare: "Cambia ao servidor de reserva",
     shutDown: "Apaga este servidor.",
     scanSpare:
@@ -122,7 +127,8 @@ export const BOX_CANNOT_START = {
     dataClosed: "Waitronek ezin ditu jatetxe honen datuak ireki",
     settingsFault: "Zerbitzari honen ezarpenak hondatuta daude edo falta dira.",
     restartTitle: "Zerbitzaria berrabiarazten ari da",
-    restartSlow: "Berrabiaraztea espero baino gehiago luzatzen ari da.",
+    restartSlow:
+      "Berrabiaraztea espero baino gehiago luzatzen ari da. Utzi orri hau irekita. Zerbitzaria prest dagoenean, orriak automatikoki jarraituko du.",
     switchToSpare: "Aldatu ordezko Waitron zerbitzarira",
     shutDown: "Itzali zerbitzari hau.",
     scanSpare:

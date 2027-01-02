@@ -46,7 +46,7 @@ Quan la pàgina diu que el teu restaurant ja està En servei, totes les vendes s
 
 Tria de seguida **Següent: paquet de recuperació** i descarrega, imprimix o copia el paquet. El necessites per a obrir les còpies de seguretat, així que guarda’l en un lloc segur, lluny del servidor. Guarda també el que tenies a Preparació, perquè obri les còpies anteriors. Després tria **Ves al Tauler**.
 
-Si vas eixir sense guardar-lo, obri **Visió general** i, a **Pendent de fer**, tria **Descarrega un paquet de recuperació nou**. La mateixa llista mostra què més falta, com ara connectar Stripe.
+Si vas eixir sense guardar-lo, obri **Visió general** i, a **Pendent de fer**, tria **Genera el paquet de recuperació**. La mateixa llista mostra què més falta, com ara connectar Stripe.
 
 ## Si falla {#if-it-fails}
 

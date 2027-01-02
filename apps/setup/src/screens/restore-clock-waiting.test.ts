@@ -20,7 +20,8 @@ const config: RestoreClockPage = {
   setRefused: "Request unsuccessful, please try again.",
   clockLines: {
     synchronised: "The box is already keeping time over the internet.",
-    same_machine: "This screen is on the box itself, so its time does not count.",
+    same_machine:
+      "This page is open on the box itself, so it can't check the box's time. Open this page on a phone, a tablet or another computer.",
     challenge: "The box could not compare its time with this device's time.",
   },
 };

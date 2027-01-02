@@ -210,16 +210,19 @@ it("cancels a pending read on disconnect and ignores its late answer on reopenin
 it.each([
   [
     "storage.disk_full",
-    "The last attempt found too little room on this box. This page checks again automatically.",
+    "This box doesn't have enough free space for this handover, so this handover is waiting. This page checks again automatically.",
   ],
   [
     "handover.no_room_to_place",
-    "The last attempt found too little room on this box. This page checks again automatically.",
+    "This box doesn't have enough free space for this handover, so this handover is waiting. This page checks again automatically.",
   ],
-  ["handover.source_unreachable", "The last attempt could not complete this handover step."],
+  [
+    "handover.source_unreachable",
+    "This box didn't get a usable reply from the main box. Ensure that both boxes are online and can talk to each other. This handover will continue automatically.",
+  ],
   [
     "handover.copy_pending",
-    "The last attempt could not continue. This page checks again automatically.",
+    "This handover is waiting, because its last step didn't finish. This page checks again automatically.",
   ],
 ] as const)("explains why the handover is waiting: %s", async (waitingReason, words) => {
   const { mountWidget, cleanupWidgets } = await import("../widgets/test-helpers.js");
@@ -441,7 +444,7 @@ it.each(["en", "es"])(
       await vi.waitFor(() =>
         expect(el.shadowRoot!.textContent).toContain(
           locale === "en"
-            ? "The copy check failed. This box has not taken over. It will retry automatically."
+            ? "The copy from the main box didn't pass its checks, so this box hasn't taken over. This box will try again automatically."
             : handoverEs["handover.check_failed"],
         ),
       );
@@ -467,7 +470,10 @@ it.each(["en", "es"])(
 );
 
 it.each([
-  ["en-GB", "The last attempt could not complete this handover step."],
+  [
+    "en-GB",
+    "This box didn't get a usable reply from the main box. Ensure that both boxes are online and can talk to each other. This handover will continue automatically.",
+  ],
   ["es-ES", handoverEs["handover.source"]],
 ])("describes a failed source attempt before and after acceptance in %s", async (locale, words) => {
   const { mountWidget, cleanupWidgets } = await import("../widgets/test-helpers.js");

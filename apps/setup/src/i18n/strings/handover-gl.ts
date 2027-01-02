@@ -4,23 +4,25 @@ export const handoverGl: Record<keyof typeof handoverEn, string> = {
   "handover.heading": "Traspasa o local",
   "handover.copy":
     "Obtendo a copia máis recente do servidor principal. Mantén os dous servidores conectados. As vendas seguirán detidas ata que o novo servidor estea listo.",
-  "handover.read_failed": "Non se puido consultar o progreso do traspaso.",
+  "handover.read_failed": "Esta páxina non puido comprobar como vai o traspaso. Téntao de novo.",
   "handover.wait":
-    "O último intento non puido continuar. Esta páxina volve comprobalo automaticamente.",
+    "O traspaso está en espera porque non rematou o último paso. Esta páxina volverá comprobalo automaticamente.",
   "handover.check_failed":
-    "A comprobación da copia fallou. Este servidor non tomou o relevo. Volverá intentalo automaticamente.",
+    "A copia do servidor principal non superou as comprobacións, polo que este servidor non pasou a levar o local. Este servidor volverá tentalo automaticamente.",
   "handover.check_help": "Se segue fallando, consulta como cambiar ao servidor de reserva",
   "handover.space":
-    "O último intento detectou pouco espazo neste servidor. Esta páxina volve comprobalo automaticamente.",
-  "handover.source": "O último intento non puido completar este paso do traspaso.",
+    "Este servidor non ten espazo libre abondo para o traspaso, polo que o traspaso está en espera. Esta páxina volverá comprobalo automaticamente.",
+  "handover.source":
+    "Este servidor non recibiu unha resposta válida do servidor principal. Asegúrate de que os dous servidores estean conectados e poidan comunicarse. O traspaso continuará automaticamente.",
   "handover.done": "Este servidor pasou a levar o local.",
   "handover.restarting": "O local iniciouse aquí; este servidor estase a reiniciar.",
   "handover.continue": "Continúa neste servidor",
-  "handover.closed": "Este traspaso rematou sen activar este servidor.",
+  "handover.closed":
+    "O traspaso rematou antes de que este servidor pasase a levar o local, polo que o local non está en funcionamento neste servidor.",
   "handover.sign_in":
     "Identifícate como administrador para confirmar os datos e iniciar o local aquí. Usa un código novo do autenticador.",
   "handover.preparation_mismatch":
-    "O traspaso preparado xa non coincide co teu inicio de sesión ou cos datos actuais.",
+    "O traspaso cambiou despois de o confirmares, polo que o local non se iniciou neste servidor. Volve iniciar sesión para confirmar os datos actuais.",
   "handover.email": "Correo electrónico do administrador",
   "handover.password": "Contrasinal",
   "handover.code": "Código do autenticador, se está configurado",
@@ -37,27 +39,29 @@ export const handoverGl: Record<keyof typeof handoverEn, string> = {
   "handover.emergency.use_password": "Usa o teu contrasinal",
   "handover.emergency.use_passkey": "Usa a túa clave de acceso",
   "handover.emergency.sign_in_password": "Inicia sesión co contrasinal",
-  "handover.emergency.passkey_failed": "A túa clave de acceso non te identificou.",
+  "handover.emergency.passkey_failed":
+    "Non puideches iniciar sesión con esta clave de acceso. Volve tentalo coa clave ou usa o teu contrasinal.",
   "handover.emergency.passkey_wrong_address":
-    "As claves de acceso do servidor en {address} non se poden usar neste enderezo.",
-  "handover.emergency.passkey_again": "Hai que volver comprobar a túa clave de acceso.",
+    "A túa clave de acceso só funciona se abres este servidor en {address}. Abre esta páxina nese enderezo ou usa o teu contrasinal.",
+  "handover.emergency.passkey_again":
+    "Hai que volver comprobar a túa clave de acceso para que este servidor poida continuar. Volve usar a clave de acceso ou usa o teu contrasinal.",
   "handover.emergency.passkey_lapsed":
-    "A túa identificación con clave de acceso no servidor de reserva caducou.",
+    "A sesión que iniciaches coa clave de acceso neste servidor de reserva caducou. Volve iniciar sesión.",
   "handover.emergency.held_passkey_refused":
-    "A copia deste servidor de reserva non aceptou a túa clave de acceso.",
+    "A copia deste servidor de reserva non aceptou a túa clave de acceso. Inicia sesión co teu contrasinal.",
   "handover.emergency.copy": "Copia gardada neste servidor de reserva",
   "handover.emergency.selected_backup": "Copia de seguridade seleccionada",
   "handover.emergency.followed": "Última copia do servidor principal",
   "handover.emergency.still_catching_up":
-    "Pode tardar. Segue esperando, usa a copia que garda este servidor de reserva ou escolle unha copia de seguridade.",
+    "Pode levar un tempo. Segue agardando ou preme «Usa a copia que garda este servidor de reserva».",
   "handover.emergency.followed_restarting":
     "Actualizando a copia. Mantén esta páxina aberta mentres se reinicia o servidor.",
   "handover.emergency.followed_not_admitted":
-    "A última copia do servidor principal non admite este servidor de reserva.",
+    "Este servidor non figura como reserva na última copia do servidor principal, polo que non pode usala. Usa a copia que xa garda este servidor de reserva ou un ficheiro de copia de seguridade.",
   "handover.emergency.followed_ahead":
-    "A última copia do servidor principal precisa unha versión máis nova que a deste servidor de reserva.",
+    "A última copia do servidor principal precisa dunha versión de Waitron máis recente ca a deste servidor de reserva. Usa a copia que xa garda este servidor de reserva ou un ficheiro de copia de seguridade.",
   "handover.emergency.followed_failed":
-    "A última copia do servidor principal non superou as comprobacións neste servidor de reserva.",
+    "A última copia do servidor principal non superou as comprobacións neste servidor de reserva, polo que non se pode usar. Usa a copia que xa garda este servidor de reserva ou un ficheiro de copia de seguridade.",
   "handover.emergency.use_held": "Usa a copia que garda este servidor de reserva",
   "handover.emergency.held_waiting":
     "Este servidor de reserva se está reiniciando. Mantén esta páxina aberta.",
@@ -74,9 +78,11 @@ export const handoverGl: Record<keyof typeof handoverEn, string> = {
   "handover.emergency.backup_restarting":
     "Aplicando a copia seleccionada. Mantén esta páxina aberta mentres se reinicia o servidor.",
   "handover.emergency.backup_too_old":
-    "Esta copia non admite este servidor de reserva baixo o seu servidor principal actual.",
-  "handover.emergency.backup_invalid": "Non se puido abrir a copia.",
-  "handover.emergency.copy_changed": "A copia cambiou mentres a leías.",
+    "Este servidor non figura nesta copia como reserva do servidor principal actual, polo que non pode usala. Escolle unha copia de seguridade máis recente.",
+  "handover.emergency.backup_invalid":
+    "Non se puido abrir esta copia de seguridade. Escolle outra copia.",
+  "handover.emergency.copy_changed":
+    "Esta copia cambiou mentres lías os seus datos, polo que non se cambiou de servidor. Revisa os novos datos e continúa.",
   "handover.emergency.latest_activity": "Última venda ou pedido nesta copia",
   "handover.emergency.no_date": "Esta copia non ten ningunha venda nin pedido con data.",
   "handover.emergency.servers": "Abre a páxina Sistema → Servidores no servidor principal anterior",
@@ -92,21 +98,30 @@ export const handoverGl: Record<keyof typeof handoverEn, string> = {
   "handover.emergency.leave_till": "Volve a Punto de venda",
   "handover.emergency.progress": "Abre o progreso do traspaso",
   "handover.emergency.controlled_link": "Abre o traspaso pendente",
-  "handover.emergency.code_expired": "Pode que o teu código de autenticador caducara.",
-  "handover.emergency.sign_in_failed": "Non se puido confirmar a túa identidade.",
+  "handover.emergency.code_expired":
+    "Pode que o código do autenticador caducase. Introduce un código novo e volve iniciar sesión.",
+  "handover.emergency.sign_in_failed":
+    "Non puideches iniciar sesión neste servidor. Comproba o correo electrónico, o contrasinal e o código do autenticador e téntao de novo.",
   "handover.emergency.connection":
-    "Esta operación precisa unha conexión cifrada dende a páxina do propio servidor.",
-  "handover.emergency.permission": "Esta conta non pode iniciar o local.",
-  "handover.emergency.throttled": "Demasiados intentos de acceso.",
-  "handover.emergency.source_answered": "O servidor principal anterior respondeu.",
-  "handover.emergency.controlled": "Hai un traspaso controlado pendente.",
+    "Esta páxina non usa unha conexión segura, polo que non podes cambiar a este servidor desde aquí. Abre a páxina deste servidor nun enderezo que comece por https:// e téntao de novo.",
+  "handover.emergency.permission":
+    "Esta conta non ten permiso para iniciar o local neste servidor. Inicia sesión con outra conta.",
+  "handover.emergency.throttled":
+    "Demasiados intentos de inicio de sesión. Agarda un minuto e téntao de novo.",
+  "handover.emergency.source_answered":
+    "O servidor principal anterior segue respondendo, polo que este servidor aínda non pode pasar a levar o local. Apaga o servidor principal anterior e téntao de novo.",
+  "handover.emergency.controlled":
+    "Hai un traspaso planificado sen rematar, polo que este servidor aínda non pode pasar a levar o local. Abre ese traspaso e remátao primeiro.",
   "handover.emergency.copy_failed":
-    "Non se puido verificar esta copia co cambio gardado. Calquera dos dous servidores pode ter datos que o outro non ten.",
-  "handover.emergency.copy_unchecked": "Non se puido comprobar esta copia.",
-  "handover.emergency.copy_unchecked_only": "Non se puido comprobar esta copia.",
-  "handover.emergency.changed": "O local ou o traspaso cambiou.",
+    "Este servidor non puido confirmar que a súa copia coincida co cambio rexistrado, polo que non pasou a levar o local. Cada servidor pode ter datos que non ten o outro.",
+  "handover.emergency.copy_unchecked":
+    "Esta copia non superou as comprobacións, polo que este servidor non pode usala. Téntao de novo ou usa un ficheiro de copia de seguridade.",
+  "handover.emergency.copy_unchecked_only":
+    "Esta copia non superou as comprobacións, polo que este servidor non pode usala.",
+  "handover.emergency.changed":
+    "O local ou o cambio de servidor xa non coincide co que leu esta páxina, polo que non se realizou este paso. Recarga a páxina para ver o estado actual.",
   "handover.emergency.trust":
-    "Non se puido comprobar a identidade ou enderezo do servidor principal anterior.",
+    "Este servidor non puido confirmar que o servidor principal anterior estea apagado, polo que aínda non pode pasar a levar o local. Apaga o servidor principal anterior, comproba que este servidor estea conectado á rede do local e téntao de novo.",
   "handover.emergency.disk_full": "O disco deste servidor está cheo.",
   "handover.emergency.failed": "Non se puido completar a solicitude. Téntao de novo.",
   "handover.emergency.checking_heading": "Comprobando o servidor principal",

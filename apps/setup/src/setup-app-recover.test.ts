@@ -206,7 +206,9 @@ it("a send refused at the minute returns to the check page with its words", asyn
   await expect.poll(() => checkPage(app)).not.toBeNull();
   const check = checkPage(app)!;
   await expect.poll(() => checkBottom(check)).toBe(say("restore.allocation_invalid"));
-  expect(say("restore.allocation_invalid")).toBe("The box could not make the new invoice numbers.");
+  expect(say("restore.allocation_invalid")).toBe(
+    "This box couldn't generate the new invoice numbering, so nothing was restored. Try again.",
+  );
   expect(checkTicks(check)).toEqual([true, true]);
   expect(check.shadowRoot!.querySelector("[data-test=successor-heading]")).toBeNull();
   expect(restoreScreen(app)!.shadowRoot!.querySelector("[data-test=review]")).toBeNull();
@@ -251,7 +253,9 @@ it.each([true, false])(
     expect(Boolean(inPage(check, "main"))).toBe(!same);
     if (!same) await chooseMain(check);
     expect(checkTicks(check)).toEqual([true, true]);
-    expect(await checkBottom(check)).toBe("The box could not make the new invoice numbers.");
+    expect(await checkBottom(check)).toBe(
+      "This box couldn't generate the new invoice numbering, so nothing was restored. Try again.",
+    );
   },
 );
 
@@ -292,7 +296,9 @@ it.each(["file", "cloud"])("%s explains a different write at final send", async 
   await chooseMain(first);
   inPage(first, "restore")!.click();
   await expect.poll(() => check() !== null && check() !== first).toBe(true);
-  expect(await checkBottom(check()!)).toBe("The other box is still running.");
+  expect(await checkBottom(check()!)).toBe(
+    "The other box may still be running, because the time of its last activity has changed since this page last checked. Ensure that the other box is switched off before you restore this box as the main box.",
+  );
 });
 
 it("a second send refused for another reason, focuses the check page's heading", async () => {
@@ -313,7 +319,9 @@ it("a second send refused for another reason, focuses the check page's heading",
   const second = checkPage(app)!;
   await expect
     .poll(() => checkBottom(second))
-    .toBe("The box could not make the new invoice numbers.");
+    .toBe(
+      "This box couldn't generate the new invoice numbering, so nothing was restored. Try again.",
+    );
   expect(question(second)).toBeNull();
   const heading = second.shadowRoot!.querySelector("h1");
   await expect.poll(() => second.shadowRoot!.activeElement).toBe(heading);
@@ -374,7 +382,9 @@ it("a send refused at the minute by the box's clock check returns to the check p
   const check = checkPage(app)!;
   await expect
     .poll(() => checkBottom(check))
-    .toBe("The box could not make the new invoice numbers.");
+    .toBe(
+      "This box couldn't generate the new invoice numbering, so nothing was restored. Try again.",
+    );
   expect(checkTicks(check)).toEqual([true, true]);
 });
 
@@ -388,7 +398,9 @@ async function chooseMainForChangedCopy(check: SetupRestoreCheck) {
   expect(inPage(check, "restore")).toBeNull();
   expect(inPage(check, "spare")).not.toBeNull();
   expect(await checkBottom(check)).toBe(
-    file ? say("shell.restore.copy_changed") : "The backup changed after you reviewed it.",
+    file
+      ? say("shell.restore.copy_changed")
+      : "This backup changed after you reviewed it, so nothing was restored. Check this backup's details again before you restore it.",
   );
   await chooseMain(check);
   expect(checkTicks(check)).toEqual([false, false]);
@@ -520,7 +532,9 @@ it("does not blame a different current key for an opening key refusal", async ()
   await check.updateComplete;
   check.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
   await expect.poll(() => api.restore.mock.calls.length).toBe(2);
-  await expect.poll(() => otherKeyField(app)?.error).toBe("The master key was not accepted.");
+  await expect
+    .poll(() => otherKeyField(app)?.error)
+    .toBe("This box didn't accept this master key. Check it, then try again.");
 });
 
 it("the other master key asked for after a refused send is kept through a language change, and is not asked for again once entered and sent", async () => {
@@ -572,7 +586,9 @@ it("the other master key asked for after a refused send is kept through a langua
   const returned = checkPage(app)!;
   await expect
     .poll(() => checkBottom(returned))
-    .toBe("The box could not make the new invoice numbers.");
+    .toBe(
+      "This box couldn't generate the new invoice numbering, so nothing was restored. Try again.",
+    );
   expect(otherKeyField(app)).toBeNull();
 });
 
@@ -606,7 +622,7 @@ it("a send refused naming another master key asks for it only on the same backup
 });
 
 it.each([
-  [{}, "The master key was not accepted."],
+  [{}, "This box didn't accept this master key. Check it, then try again."],
   [{ masterKeyId: "13b5f8e1798205df" }, "Wrong master key."],
 ] as const)("a refused file key marks the field (%j)", async (params, line) => {
   const { app, form, api } = await mountFileRestore();
@@ -743,7 +759,9 @@ it.each([
   api.restoreFromBucket.mockRejectedValueOnce(refusal);
   await confirmCheckPage(form);
   const check = await returnedLocationCheck(app, form);
-  expect(await checkBottom(check)).toBe("The box could not make the new invoice numbers.");
+  expect(await checkBottom(check)).toBe(
+    "This box couldn't generate the new invoice numbering, so nothing was restored. Try again.",
+  );
   expect(checkTicks(check)).toEqual([true, true]);
   expect(inPage(check, "successor-heading")).toBeNull();
   inPage(check, "restore")!.click();
@@ -844,7 +862,7 @@ it.each([
 );
 
 it.each([
-  [{}, "The master key was not accepted."],
+  [{}, "This box didn't accept this master key. Check it, then try again."],
   [{ masterKeyId: "1caa45f2d2fe567b", keyNumber: 2 }, "Wrong master key."],
 ] as const)("a refused location key marks the field (%j)", async (params, line) => {
   const { app, form, api } = await mountLocationRestore();
@@ -1148,7 +1166,9 @@ it.each([
   api.restoreFromCloud.mockRejectedValueOnce(refusal);
   await confirmCheckPage(form);
   const check = await returnedCloudCheck(app, form);
-  expect(await checkBottom(check)).toBe("The box could not make the new invoice numbers.");
+  expect(await checkBottom(check)).toBe(
+    "This box couldn't generate the new invoice numbering, so nothing was restored. Try again.",
+  );
   expect(checkTicks(check)).toEqual([true, true]);
   expect(inPage(check, "successor-heading")).toBeNull();
   inPage(check, "restore")!.click();
