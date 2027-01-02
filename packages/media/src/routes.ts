@@ -60,6 +60,8 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "image.invalid_file": 422,
   "image.too_many_pixels": 413,
   "content.language_invalid": 400,
+  "content.translation_invalid": 400,
+  "content.translation_batch_invalid": 400,
   "media.unsupported_type": 415,
 };
 const run = createErrorBoundary(STATUS, "image.request_failed");
@@ -188,6 +190,8 @@ export const MEDIA_ROUTES: ModuleRoutes = {
             file = form.file;
             input = {
               names: parseField(form.names),
+              reviewedNames:
+                form.reviewedNames === undefined ? undefined : parseField(form.reviewedNames),
               framing: parseField(form.framing),
               expectedRevision: parseField(form.expectedRevision),
             };
@@ -207,6 +211,7 @@ export const MEDIA_ROUTES: ModuleRoutes = {
             throw new AppError("image.changed", { imageId: id });
           const edit: ImageEditInput = {
             ...names,
+            reviewedNames: input.reviewedNames,
             framing,
             expectedRevision: input.expectedRevision as number,
             ...(file ? { originalFilename: file.name } : {}),

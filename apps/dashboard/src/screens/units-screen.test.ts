@@ -609,7 +609,7 @@ describe("units-screen", () => {
       ["abbreviation-es", "cj"],
     ])
       form
-        .shadowRoot!.querySelector(`[data-test=${testId}]`)!
+        .shadowRoot!.querySelector(`[name=${testId}]`)!
         .dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
     await chooseOption(form.shadowRoot!.querySelector("wt-combobox[name=precision]")!, "2");
     await form.updateComplete;
@@ -630,7 +630,8 @@ describe("units-screen", () => {
       form,
       bottom: message?.textContent?.trim() ?? "",
       fieldError: (testId: string) =>
-        form.shadowRoot!.querySelector(`[data-test=${testId}]`)!.getAttribute("error"),
+        form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(`[name=${testId}]`)!
+          .error,
     };
   }
 
@@ -662,11 +663,13 @@ describe("units-screen", () => {
   });
 
   it("puts a refused translation beside the language the server named, not the form's first", async () => {
-    const { bottom, fieldError } = await refusedCreate({
+    const { bottom, fieldError, form } = await refusedCreate({
       code: "unit.translation_required",
       params: { field: "name", language: "en" },
     });
-    expect(fieldError("name-en")).toBe(codeMessage("unit.translation_required"));
+    expect(form.shadowRoot!.querySelector("dl.name .error")?.textContent).toBe(
+      codeMessage("unit.translation_required"),
+    );
     expect(fieldError("name-es")).toBe("");
     expect(bottom).toBe("");
   });

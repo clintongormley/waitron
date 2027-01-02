@@ -140,6 +140,12 @@ describe("unit management routes", () => {
       abbreviation: { en: "sv" },
     });
 
+    const invalidReview = await send("PATCH", `/management-api/units/${unit.id}`, {
+      name: { en: "changed" },
+      reviewedNames: { edits: [] },
+    });
+    expect(invalidReview.status).toBe(400);
+
     const unchanged = await send("PATCH", `/management-api/units/${unit.id}`, {});
     expect(unchanged.status).toBe(200);
     expect(await unchanged.json()).toEqual({

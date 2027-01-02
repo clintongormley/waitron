@@ -1,3 +1,5 @@
+import { editName } from "./form-translations.test-fixture.js";
+import { formLanguageName } from "./form-fields.js";
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -33,7 +35,7 @@ it("shows the Valencian guest heading and omits the staff description", async ()
   setLocale("ca-ES-valencia");
   const { el } = await mountWidget<UnitForm>("dashboard-unit-form", { open: true });
   await expect.element(page.getByText("En els tiquets i en la carta dels clients")).toBeVisible();
-  expect(el.shadowRoot!.querySelector("fieldset:first-of-type .hint")).toBeNull();
+  expect(el.shadowRoot!.querySelector("fieldset .hint")).toBeNull();
   const legend = el.shadowRoot!.querySelector("legend")!;
   expect(
     legend.nextElementSibling!.getBoundingClientRect().top - legend.getBoundingClientRect().bottom,
@@ -41,7 +43,7 @@ it("shows the Valencian guest heading and omits the staff description", async ()
 });
 
 function change(el: UnitForm, testId: string, value: string): void {
-  const field = el.shadowRoot!.querySelector(`[data-test=${testId}]`)!;
+  const field = el.shadowRoot!.querySelector(`[name=${testId}]`)!;
   if (field.localName === "wt-combobox") {
     void chooseOption(field, value);
   } else {
@@ -57,7 +59,7 @@ async function bottomOf(el: UnitForm): Promise<string> {
 }
 
 const errorOf = (el: UnitForm, testId: string): string | null =>
-  el.shadowRoot!.querySelector(`[data-test=${testId}]`)!.getAttribute("error");
+  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(`[name=${testId}]`)!.error;
 
 const saveOf = (el: UnitForm): HTMLElementTagNameMap["wt-button"] =>
   el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=submit]")!;
@@ -109,10 +111,10 @@ describe("unit-form", () => {
         locales: ["es", "en"],
       });
       const edge = (field: string, side: "left" | "right") =>
-        el.shadowRoot!.querySelector(`[data-test=${field}]`)!.getBoundingClientRect()[side];
+        el.shadowRoot!.querySelector(`[name=${field}]`)!.getBoundingClientRect()[side];
       expect(edge("abbreviation-es", "left")).toBeCloseTo(edge("staffAbbreviation", "left"), 0);
-      expect(edge("abbreviation-en", "left")).toBeCloseTo(edge("staffAbbreviation", "left"), 0);
-      expect(edge("name-en", "right")).toBeCloseTo(edge("staffName", "right"), 0);
+      expect(el.shadowRoot!.querySelectorAll(".guests wt-input")).toHaveLength(2);
+      expect(edge("name-es", "right")).toBeCloseTo(edge("staffName", "right"), 0);
     } finally {
       await page.viewport(...before);
     }
@@ -233,8 +235,8 @@ describe("unit-form", () => {
       "Selling",
     ]);
     expect(groups[0]?.querySelector("[data-test=staffName]")).toBeTruthy();
-    expect(groups[1]?.querySelector("[data-test=name-es]")).toBeTruthy();
-    expect(groups[1]?.textContent).toContain("Español");
+    expect(groups[1]?.querySelector("[name=name-es]")).toBeTruthy();
+    expect(groups[1]?.querySelector("wt-input")?.label).toContain(formLanguageName("es"));
     expect(groups[1]?.textContent).toContain("English");
     expect(groups[2]?.querySelector("[data-test=measure]")).toBeTruthy();
   });
@@ -327,30 +329,24 @@ describe("unit-form", () => {
       ["staffName", EMPTY_REQUIRED],
       ["staffAbbreviation", EMPTY_REQUIRED],
     ])
-      expect(el.shadowRoot!.querySelector(`[data-test=${testId}]`)!.getAttribute("error")).toBe(
-        message,
-      );
+      expect(
+        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(`[name=${testId}]`)!.error,
+      ).toBe(message);
     expect(precisionBox(el).error).toBe(EMPTY_REQUIRED);
     expect(await bottomOf(el)).toBe("");
     expect(el.shadowRoot!.querySelector("wt-form-error-summary")).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-test=staffName]")!.hasAttribute("required")).toBe(
       true,
     );
-    expect(el.shadowRoot!.querySelector("[data-test=name-en]")!.hasAttribute("required")).toBe(
-      false,
-    );
+    expect(el.shadowRoot!.querySelector("[name=name-en]")).toBeNull();
     expect(
       el.shadowRoot!.querySelector("[data-test=staffAbbreviation]")!.hasAttribute("required"),
     ).toBe(true);
-    expect(
-      el.shadowRoot!.querySelector("[data-test=abbreviation-en]")!.hasAttribute("required"),
-    ).toBe(false);
-    expect(el.shadowRoot!.querySelector("[data-test=name-es]")!.hasAttribute("required")).toBe(
+    expect(el.shadowRoot!.querySelector("[name=abbreviation-en]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[name=name-es]")!.hasAttribute("required")).toBe(false);
+    expect(el.shadowRoot!.querySelector("[name=abbreviation-es]")!.hasAttribute("required")).toBe(
       false,
     );
-    expect(
-      el.shadowRoot!.querySelector("[data-test=abbreviation-es]")!.hasAttribute("required"),
-    ).toBe(false);
   });
 
   it("emits the abbreviation with the submitted unit", async () => {
@@ -431,10 +427,8 @@ describe("unit-form", () => {
         },
       }),
     );
-    expect(el.shadowRoot!.querySelector("[data-test=abbreviation-en]")!.getAttribute("error")).toBe(
-      "",
-    );
-    expect(el.shadowRoot!.querySelector("[data-test=name-en]")!.getAttribute("error")).toBe("");
+    expect(errorOf(el, "abbreviation-en")).toBe("");
+    expect(errorOf(el, "name-en")).toBe("");
   });
 
   it("saves when the default language became one the draft holds no name for", async () => {
@@ -474,7 +468,7 @@ describe("unit-form", () => {
         },
       }),
     );
-    expect(el.shadowRoot!.querySelector("[data-test=name-en]")!.getAttribute("error")).toBe("");
+    expect(errorOf(el, "name-en")).toBe("");
   });
 
   for (const field of ["name", "abbreviation"])
@@ -499,7 +493,7 @@ describe("unit-form", () => {
       });
       await el.updateComplete;
 
-      expect(errorOf(el, `${field}-en`)).toBe(message);
+      expect(el.shadowRoot!.querySelector(`dl.${field} .error`)?.textContent).toBe(message);
       expect(errorOf(el, `${field}-es`)).toBe("");
       expect(await bottomOf(el)).toBe("");
       expect(saveOf(el).disabled).toBe(false);
@@ -520,8 +514,8 @@ describe("unit-form", () => {
 
     expect(await bottomOf(el)).toBe(message);
     expect(saveOf(el).hasAttribute("disabled")).toBe(false);
-    for (const testId of ["name-es", "name-en", "abbreviation-es", "abbreviation-en"])
-      expect(errorOf(el, testId)).toBe("");
+    expect(el.shadowRoot!.querySelector("dl .error")).toBeNull();
+    for (const testId of ["name-es", "abbreviation-es"]) expect(errorOf(el, testId)).toBe("");
   });
 
   it("puts the duplicate staff name under Name and lets the manager correct it", async () => {
@@ -618,7 +612,7 @@ describe("unit-form", () => {
     el.locales = ["es"];
     await el.updateComplete;
     expect(
-      el.shadowRoot!.querySelector<HTMLElement & { value: string }>("[data-test=name-es]")!.value,
+      el.shadowRoot!.querySelector<HTMLElement & { value: string }>("[name=name-es]")!.value,
     ).toBe("carton");
   });
 
@@ -633,10 +627,16 @@ describe("unit-form", () => {
     change(el, "abbreviation-es", "cj");
     el.locales = ["es", "en", "fr"];
     await el.updateComplete;
-    const translations = ["name-en", "abbreviation-en"].map((testId) =>
-      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(`[data-test=${testId}]`),
-    );
-    expect(translations.map((field) => field?.inherited?.value)).toEqual(["carton", "cj"]);
+    for (const field of ["name", "abbreviation"]) {
+      const list = el.shadowRoot!.querySelector(`dl.${field}`)!;
+      expect(
+        [...list.querySelectorAll(".translation-missing")].map((row) => row.textContent),
+      ).toEqual([t("translations.filter_missing"), t("translations.filter_missing")]);
+      expect(
+        list.getBoundingClientRect().top -
+          list.previousElementSibling!.getBoundingClientRect().bottom,
+      ).toBeGreaterThanOrEqual(12);
+    }
     const submit = vi.fn();
     el.addEventListener("wt-submit", submit);
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=submit]")!.click();
@@ -665,7 +665,7 @@ describe("unit-form", () => {
     const submit = vi.fn();
     el.addEventListener("wt-submit", submit);
     const field =
-      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[data-test=name-en]")!;
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name-en]")!;
     await field.updateComplete;
     field
       .shadowRoot!.querySelector("input")!
@@ -1207,4 +1207,102 @@ describe("unit-form measure switch", () => {
     });
     expect(measureSwitch(el)!.disabled).toBe(true);
   });
+});
+
+function mountTranslatedUnit(existing: boolean, outdated = false) {
+  const value: UnitForm["value"] = {
+    id: "u",
+    staffName: "Box",
+    staffAbbreviation: "bx",
+    name: outdated ? { en: "Case", es: "Carton" } : { en: "Case" },
+    abbreviation: outdated ? { en: "cs", es: "ct" } : { en: "cs" },
+    precision: 0,
+  };
+  const locales = ["en", "es"];
+  const usage = { getUnitExtraUsage: vi.fn(), getUnitAttachedExtrasCount: vi.fn() };
+  const target = { kind: "unit", id: value.id };
+  const cells = locales.flatMap((language) =>
+    (["name", "abbreviation"] as const).map((field) => ({
+      ...target,
+      field,
+      language,
+      eligible: true,
+      expected: field,
+      text: language === "en" ? value[field].en : (value[field].es ?? null),
+      was: outdated && language === "es" ? "Old" : undefined,
+      inheritedText: null,
+    })),
+  );
+  const getContentTranslationTargets = vi.fn().mockResolvedValue({
+    config: { defaultLanguage: "en", languages: locales },
+    rows: [{ ...target, name: value.staffName, cells }],
+  });
+  return mountWidget<UnitForm>("dashboard-unit-form", {
+    open: true,
+    locales,
+    value: existing ? value : null,
+    api: { ...usage, getContentTranslationTargets },
+  });
+}
+
+it.each([true, false])(
+  "stages both unit fields together until Save (existing %s)",
+  async (existing) => {
+    const { el } = await mountTranslatedUnit(existing);
+    if (!existing) {
+      change(el, "staffName", "Box");
+      change(el, "staffAbbreviation", "bx");
+      change(el, "name-en", "Case");
+      change(el, "abbreviation-en", "cs");
+    }
+    await el.updateComplete;
+    const submit = vi.fn();
+    el.addEventListener("wt-submit", submit);
+    expect(el.shadowRoot!.querySelector("wt-input[name=name-es]")).toBeNull();
+    await editName(el, 2, "Carton");
+    await editName(el, 3, "ct");
+    el.locales = [...el.locales, "fr"];
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector(".translation-action")!.textContent).toContain(
+      t("translations.not_saved"),
+    );
+    expect(submit).not.toHaveBeenCalled();
+    saveOf(el).click();
+    const body = submit.mock.calls[0]![0].detail.value;
+    expect(body.name).toEqual({ en: "Case", es: "Carton" });
+    expect(body.abbreviation).toEqual({ en: "cs", es: "ct" });
+    if (existing)
+      expect(body.reviewedNames.edits).toMatchObject([
+        { language: "es", field: "name", text: "Carton", expected: "name" },
+        { language: "es", field: "abbreviation", text: "ct", expected: "abbreviation" },
+      ]);
+    else expect(body.reviewedNames).toBeUndefined();
+  },
+);
+
+it("keeps a unit name without clearing the abbreviation warning in the same language", async () => {
+  setLocale("en-GB");
+  const { el } = await mountTranslatedUnit(true, true);
+  const submit = vi.fn();
+  el.addEventListener("wt-submit", submit);
+  const keep = page.getByRole("button", { name: /Keep as it is.*Spanish/ });
+  await vi.waitFor(() => expect(keep.elements()).toHaveLength(2));
+  await keep.first().click();
+  expect(keep.elements()).toHaveLength(1);
+  await page.getByRole("button", { name: "Edit translations" }).click();
+  const dialog = el.shadowRoot!.querySelector("dashboard-form-translations")!;
+  const fields = dialog.shadowRoot!.querySelector(
+    "dashboard-content-translation-window",
+  )!.shadowRoot!;
+  expect(
+    fields.querySelector('[name="translation-unit-u-es-abbreviation"]')?.getAttribute("help-text"),
+  ).toContain("Old");
+  await page.elementLocator(dialog).getByRole("button", { name: "Cancel" }).click();
+  await vi.waitFor(() => expect(dialog.isConnected).toBe(false));
+  expect(el.shadowRoot!.textContent).toContain("Not saved yet");
+  expect(saveOf(el).disabled).toBe(false);
+  saveOf(el).click();
+  expect(submit.mock.calls[0]![0].detail.value.reviewedNames.edits).toEqual([
+    { kind: "unit", id: "u", language: "es", field: "name", text: "Carton", expected: "name" },
+  ]);
 });

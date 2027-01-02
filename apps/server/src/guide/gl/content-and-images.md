@@ -75,6 +75,10 @@ Un nome cunha suxestión pendente conta como **Por revisar**, non como **Sen tra
 Waitron ponlles nome ás súas unidades
 integradas, como os quilogramos, e por iso non aparecen na páxina **Traducións**.
 
+No formulario da unidade, escolle **Edita as traducións** para cambiar o nome e a abreviatura
+noutros idiomas. Preme **Feito** para volver ao formulario e **Garda** para conservar os cambios.
+Se un nome ou unha abreviatura coa marca **Sen actualizar** segue a ser correcto, escolle **Déixao como está** e logo **Garda**.
+
 Usa **Amosa**, **Tipo** e **Busca** para atopar o que queres traducir. Escolle
 **Menú pechado** para os textos dun menú pechado, **Quenda de pratos** para o nome dunha quenda,
 **Imaxe** para a biblioteca de imaxes ou **Motivo** para as anulacións e os descontos. Para editar
@@ -165,6 +169,7 @@ comproba o idioma en **Ao gardar**. Consulta [o papel das estacións](kitchen-se
 Abre **Biblioteca de imaxes** e preme **Sobe fotos** ou solta ficheiros JPEG, PNG ou WebP na páxina.
 No móbil, preme **Fai unha foto** para usar a cámara. Cada foto nova leva a marca **Nova**.
 Para cambiarlle o nome ou engadir unha tradución, abre o menú **⋮** da foto e escolle **Edita**.
+Para outros idiomas e variantes rexionais, escolle **Edita as traducións**, preme **Feito** e logo **Garda**.
 
 Para saltar os ficheiros que aínda agardan, preme **Detén**. A foto que xa se está a enviar
 remata de subir. Na tarxeta de resultados podes substituír unha foto borrosa, axustar o

@@ -357,6 +357,7 @@ it("deleting an uploaded photo removes its cached tile and New badge after a con
 });
 it("renaming a batch photo outside the query displays the saved name without losing its badge", async () => {
   const api = await mount();
+  setContentLanguages({ defaultLanguage: "en", languages: ["en", "es"] });
   const uploaded = image("outside", "Before");
   api.uploadImage.mockResolvedValue({ image: uploaded, created: true });
   api.updateImage.mockResolvedValue({

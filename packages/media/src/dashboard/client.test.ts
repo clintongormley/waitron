@@ -58,9 +58,26 @@ it("sends one multipart edit with replacement, accepted framing and revision zer
   const request = vi.fn().mockResolvedValue({});
   const api = new ImageApi(request as DashboardRequest);
   const file = new File(["replacement"], "new.png", { type: "image/png" });
+  const reviewedNames = {
+    edits: [
+      {
+        kind: "image",
+        id: "a/b",
+        language: "en",
+        field: "name",
+        expected: "old",
+        text: "Kept name",
+      },
+    ],
+  };
   await api.updateImage(
     "a/b",
-    { names: { en: "Kept name" }, framing: { x: 2500, y: 7500, zoom: 200 }, expectedRevision: 0 },
+    {
+      reviewedNames,
+      names: { en: "Kept name" },
+      framing: { x: 2500, y: 7500, zoom: 200 },
+      expectedRevision: 0,
+    },
     file,
   );
   expect(request).toHaveBeenCalledTimes(1);
@@ -73,7 +90,9 @@ it("sends one multipart edit with replacement, accepted framing and revision zer
     "file",
     "framing",
     "names",
+    "reviewedNames",
   ]);
+  expect((form as FormData).get("reviewedNames")).toBe(JSON.stringify(reviewedNames));
   expect((form as FormData).get("file")).toEqual(file);
   expect((form as FormData).get("expectedRevision")).toBe("0");
   expect((form as FormData).get("names")).toBe('{"en":"Kept name"}');

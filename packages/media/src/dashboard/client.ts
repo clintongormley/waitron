@@ -80,6 +80,8 @@ export class ImageApi {
     }
     const form = new FormData();
     form.set("file", file);
+    if (edit.reviewedNames !== undefined)
+      form.set("reviewedNames", JSON.stringify(edit.reviewedNames));
     form.set("names", JSON.stringify(edit.names));
     form.set("framing", JSON.stringify(edit.framing));
     form.set("expectedRevision", JSON.stringify(edit.expectedRevision));

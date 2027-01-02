@@ -74,6 +74,10 @@ Un nom amb un suggeriment pendent compta com a **Per revisar**, no com a **Sense
 Waitron posa el nom a
 les unitats integrades, com ara els quilograms, i per això no apareixen a la pàgina **Traduccions**.
 
+Al formulari de la unitat, tria **Edita les traduccions** per canviar el nom i l’abreviatura
+en altres idiomes. Prem **Fet** per tornar al formulari i **Guarda** per conservar els canvis.
+Si un nom o una abreviatura amb la marca **Sense actualitzar** encara és correcte, tria **Deixa-ho com està** i després **Guarda**.
+
 Amb **Mostra**, **Tipus** i **Busca** pots trobar els noms que vols. Tria **Menú** per als
 textos d’un menú, **Pas del menú** per als passos, **Imatge** per a la biblioteca d’imatges o
 **Motiu** per a Cancel·lacions i descomptes. Per editar els passos cal **Canvia la configuració del
@@ -162,6 +166,7 @@ revisa l’idioma a **En guardar**. Consulta els [tiquets de les estacions](kitc
 Obri **Biblioteca d’imatges** i tria **Puja fotos** o amolla fitxers JPEG, PNG o WebP a la
 pàgina. Al mòbil, tria **Fes una foto** per a usar la càmera. Les fotos noves porten el
 distintiu **Nova**. Per a canviar el nom o afegir una traducció, obri el menú **⋮** i tria **Edita**.
+Per a altres idiomes i variants regionals, tria **Edita les traduccions**, prem **Fet** i després **Guarda**.
 
 Tria **Para** per a saltar-te els fitxers pendents. La pujada en curs s’acabarà. A la targeta
 de resultats pots substituir una foto borrosa, ajustar l’enquadrament d’una foto alta o ampla

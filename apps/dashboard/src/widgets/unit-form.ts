@@ -2,9 +2,17 @@ import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { LitElement, css, html, nothing } from "lit";
-import { inheritedValue } from "./form-fields.js";
+import {
+  translatedField,
+  translationActionStyles,
+  NameTranslations,
+  productTranslations,
+  translationAction,
+  type TranslationApi,
+  type FormTranslationValue,
+} from "./form-translations.js";
 import { customElement, property, state } from "lit/decorators.js";
-import { contentLanguageDisplayName } from "@waitron/shared";
+
 import {
   baseStyles,
   ContentLanguageController,
@@ -28,8 +36,8 @@ import "@waitron/ui/src/components/wt-switch.js";
 import type { DashboardApi } from "../api/client.js";
 import type { Unit, UnitInput } from "../api/catalog-api.js";
 import type { ExtraOfferUsage } from "@waitron/menu/src/extra-usage.js";
-import { takesExtras } from "@waitron/menu/src/unit-extras.js";
 import { unitPresentation } from "@waitron/menu/src/unit-presentation.js";
+import { takesExtras } from "@waitron/menu/src/unit-extras.js";
 import { codeMessage, codeOf, paramsOf } from "../i18n/codes.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { switchHintStyles, switchWithHint } from "./switch-hint.js";
@@ -87,6 +95,7 @@ export class UnitForm extends LitElement {
     firstReadNoticeStyles,
     baseStyles,
     switchHintStyles,
+    translationActionStyles,
     css`
       fieldset > [data-first-read-failed],
       [data-test="measure-usage-unavailable"] {
@@ -109,11 +118,6 @@ export class UnitForm extends LitElement {
         letter-spacing: var(--wt-letter-spacing-caps);
         text-transform: uppercase;
       }
-      .hint {
-        margin: var(--wt-space-1) 0 var(--wt-space-3);
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-      }
       legend + .pair {
         margin-block-start: var(--wt-space-3);
       }
@@ -122,12 +126,19 @@ export class UnitForm extends LitElement {
         grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
         gap: var(--wt-space-3);
       }
-      .language {
+      .guests + .translation-action {
         margin-block-start: var(--wt-space-3);
       }
-      .language-name {
-        margin: 0 0 var(--wt-space-2);
-        font-weight: var(--wt-font-weight-bold);
+      .guests > div {
+        display: grid;
+        align-content: start;
+        gap: var(--wt-space-3);
+        min-inline-size: 0;
+      }
+      @media (width < 640px) {
+        .guests {
+          grid-template-columns: minmax(0, 1fr);
+        }
       }
       .measure {
         display: block;
@@ -139,22 +150,6 @@ export class UnitForm extends LitElement {
       @media (width >= 640px) {
         .pair {
           grid-template-columns: minmax(0, 1fr) minmax(0, calc((100% - var(--wt-space-3)) / 3));
-        }
-        .language {
-          display: grid;
-          grid-template-columns:
-            calc(var(--wt-space-6) * 3)
-            minmax(0, 1fr)
-            minmax(0, calc((100% - var(--wt-space-3)) / 3));
-          gap: var(--wt-space-3);
-          align-items: center;
-        }
-        .language .pair {
-          grid-column: 2 / -1;
-          grid-template-columns: subgrid;
-        }
-        .language-name {
-          margin: 0;
         }
         wt-combobox {
           inline-size: 66.666%;
@@ -172,8 +167,13 @@ export class UnitForm extends LitElement {
   @property({ attribute: false }) api?: Pick<
     DashboardApi,
     "getUnitExtraUsage" | "getUnitAttachedExtrasCount"
-  >;
+  > &
+    TranslationApi;
 
+  #translations = new NameTranslations(this, "unit");
+  #load = () => this.#translations.load(this.api, this.locales, this.value?.id);
+  @state() private editingTranslations = false;
+  @state() private staged = false;
   @state() private names: Record<string, string> = {};
   @state() private abbreviations: Record<string, string> = {};
   @state() private staffName = "";
@@ -210,7 +210,17 @@ export class UnitForm extends LitElement {
 
   protected override willUpdate(changed: Map<PropertyKey, unknown>): void {
     const needsDraft = changed.has("open") || changed.has("value");
+    if (
+      this.open &&
+      (needsDraft || (changed.has("locales") && !sameValue(changed.get("locales"), this.locales)))
+    ) {
+      const previous = this.#translations;
+      this.#translations = new NameTranslations(this, "unit");
+      if (!needsDraft) this.#translations.reviewedNames = previous.reviewedNames;
+      void this.#load();
+    }
     if (this.open && needsDraft) {
+      this.editingTranslations = this.staged = false;
       this.#clearMeasureUsage();
       this.#usageGeneration++;
       this.precisionUsage = [];
@@ -245,6 +255,7 @@ export class UnitForm extends LitElement {
         snapshot: (value) => structuredClone(value),
         equal: sameValue,
         restore: (value) => {
+          this.#translations.reviewedNames = value.reviewedNames;
           this.names = { ...value.name };
           this.abbreviations = { ...value.abbreviation };
           this.staffName = value.staffName;
@@ -305,13 +316,6 @@ export class UnitForm extends LitElement {
     return { ...refused, ...(this.#feedback.attempted ? this.#validate() : {}) };
   }
 
-  #changeName(locale: string, event: CustomEvent<{ value: string }>): void {
-    event.stopPropagation();
-    this.names = { ...this.names, [locale]: event.detail.value };
-    this.#scope?.changed();
-    this.#feedback.dismiss("name", `name-${locale}`);
-  }
-
   #changeStaff(
     field: "staffName" | "staffAbbreviation",
     event: CustomEvent<{ value: string }>,
@@ -320,13 +324,6 @@ export class UnitForm extends LitElement {
     this[field] = event.detail.value;
     this.#scope?.changed();
     this.#feedback.dismiss(field);
-  }
-
-  #changeAbbreviation(locale: string, event: CustomEvent<{ value: string }>): void {
-    event.stopPropagation();
-    this.abbreviations = { ...this.abbreviations, [locale]: event.detail.value };
-    this.#scope?.changed();
-    this.#feedback.dismiss("abbreviation", `abbreviation-${locale}`);
   }
 
   #changePrecision(event: CustomEvent<{ value: string }>): void {
@@ -428,6 +425,7 @@ export class UnitForm extends LitElement {
       staffAbbreviation: this.staffAbbreviation.trim(),
       name,
       abbreviation,
+      ...this.#translations.review(name, abbreviation),
       measure: this.measure,
       precision: Number(this.precision),
     };
@@ -507,44 +505,7 @@ export class UnitForm extends LitElement {
         </fieldset>
         <fieldset>
           <legend>${t("units.for_guests")}</legend>
-          <p class="hint">${t("units.for_guests_hint")}</p>
-          ${this.locales.map(
-            (locale, index) => html`
-              <div
-                class="language"
-                role="group"
-                aria-label=${contentLanguageDisplayName(locale, locale)}
-              >
-                <p class="language-name" lang=${locale}>
-                  ${contentLanguageDisplayName(locale, locale)}
-                </p>
-                <div class="pair">
-                  <wt-input
-                    data-test=${`name-${locale}`}
-                    name=${`name-${locale}`}
-                    label=${t("units.name")}
-                    .inherited=${inheritedValue(this.#fallback(locale).name)}
-                    error=${errors[`name-${locale}`] ?? (index === 0 ? (errors.name ?? "") : "")}
-                    .value=${this.names[locale] ?? ""}
-                    @wt-change=${(event: CustomEvent<{ value: string }>) => this.#changeName(locale, event)}
-                  ></wt-input>
-                  <wt-input
-                    data-test=${`abbreviation-${locale}`}
-                    name=${`abbreviation-${locale}`}
-                    label=${t("units.abbreviation")}
-                    .inherited=${inheritedValue(this.#fallback(locale).abbreviation)}
-                    error=${
-                      errors[`abbreviation-${locale}`] ??
-                      (index === 0 ? (errors.abbreviation ?? "") : "")
-                    }
-                    .value=${this.abbreviations[locale] ?? ""}
-                    @wt-change=${(event: CustomEvent<{ value: string }>) =>
-                      this.#changeAbbreviation(locale, event)}
-                  ></wt-input>
-                </div>
-              </div>
-            `,
-          )}
+          ${this.#guestFields(errors)}
         </fieldset>
         <fieldset>
           <legend>${t("units.selling")}</legend>
@@ -660,17 +621,67 @@ export class UnitForm extends LitElement {
     `;
   }
 
-  #fallback(language: string): { name: string; abbreviation: string } {
-    return unitPresentation(
-      {
-        name: this.names,
-        abbreviation: this.abbreviations,
-        staffName: this.staffName.trim(),
-        staffAbbreviation: this.staffAbbreviation.trim(),
-      },
-      language,
-      currentContentLanguages(),
-    );
+  #guestFields(errors: UnitFormErrors) {
+    const { read } = this.#translations;
+    const value = {
+      name: this.staffName,
+      customerName: this.names,
+      staffAbbreviation: this.staffAbbreviation,
+      abbreviation: this.abbreviations,
+      ...this.#translations.review(this.names, this.abbreviations),
+    };
+    const update = (field: "name" | "abbreviation", texts: Record<string, string>) => {
+      const key = field === "name" ? "names" : "abbreviations";
+      for (const language of this.locales) {
+        if (texts[language] !== this[key][language])
+          this.#feedback.dismiss(field, `${field}-${language}`);
+      }
+      this[key] = texts;
+      this.#scope?.changed();
+    };
+    const done = (result: FormTranslationValue) => {
+      this.#translations.reviewedNames = result.reviewedNames;
+      update("name", result.customerName ?? {});
+      update("abbreviation", result.abbreviation ?? {});
+      this.staged = true;
+      this.editingTranslations = false;
+    };
+    const submitted = this.#submissionValue();
+    const config = currentContentLanguages();
+    const fallback = unitPresentation(submitted, this.locales[0] ?? config.defaultLanguage, config);
+    const changed =
+      !sameValue(submitted.name, this.value?.name ?? {}) ||
+      !sameValue(submitted.abbreviation, this.value?.abbreviation ?? {});
+    return html`<div class="pair guests">
+        ${(["name", "abbreviation"] as const).map(
+          (field) =>
+            html`<div>
+              ${translatedField(
+                {
+                  locales: this.locales,
+                  busy: this.busy,
+                  fallbackAsInherited: true,
+                  error: (key) =>
+                    errors[key as TranslatedField] ??
+                    (key === `${field}-${this.locales[0]}` ? errors[field] : "") ??
+                    "",
+                },
+                field,
+                t(field === "name" ? "units.name" : "units.abbreviation"),
+                field === "name" ? this.names : this.abbreviations,
+                (texts) => update(field, texts),
+                fallback[field],
+                undefined,
+                read,
+                value.reviewedNames,
+                this.#translations.keep(() => this.#scope?.changed()),
+                field,
+              )}
+            </div>`,
+        )}
+      </div>
+      ${this.locales.length > 1 ? translationAction(read, value, this.busy, !!value.reviewedNames || (this.staged && changed), () => (this.editingTranslations = true), this.#load) : nothing}
+      ${this.open && this.editingTranslations ? productTranslations(this, "unit", this.locales, value, typeof read === "object" ? (read ?? undefined) : undefined, undefined, done, () => (this.editingTranslations = false)) : nothing}`;
   }
 }
 

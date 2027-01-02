@@ -263,7 +263,7 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
   },
   "packages/media/src/dashboard/image-library.test.ts": {
     reason: "Spanish upload refusals and localised language names",
-    findings: 4,
+    findings: 3,
   },
   "packages/media/src/dashboard/image-picker.test.ts": {
     reason: "the Spanish image library navigation label",

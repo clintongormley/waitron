@@ -170,7 +170,7 @@ for (const theme of ["light", "dark"] as const) {
     expect(fileBox.right).toBeLessThanOrEqual(dialog.right);
 
     const names = [...library.shadowRoot!.querySelectorAll('wt-input[name^="name-"]')];
-    expect(names).toHaveLength(2);
+    expect(names).toHaveLength(1);
     for (const name of names) {
       const box = measured(name);
       expect(box.left).toBeGreaterThanOrEqual(dialog.left);

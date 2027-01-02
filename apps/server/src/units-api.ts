@@ -231,8 +231,10 @@ export function mountUnitsApi(app: Hono, deps: UnitsApiDeps, log: Logger): void 
         precision?: unknown;
         abbreviation?: unknown;
         measure?: unknown;
+        reviewedNames?: unknown;
       }>(c);
       const patch: UpdateUnitInput = {};
+      if (body.reviewedNames !== undefined) patch.reviewedNames = body.reviewedNames;
       if (body.staffName !== undefined) patch.staffName = body.staffName as string;
       if (body.staffAbbreviation !== undefined)
         patch.staffAbbreviation = body.staffAbbreviation as string;

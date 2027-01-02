@@ -1,6 +1,7 @@
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { readVenueClock, withTransaction, type Transaction } from "@waitron/db";
 import { authorizeManager, type Permission } from "@waitron/identity";
+import { prepareNameReview, readContentLanguages } from "@waitron/menu";
 import type { ModuleRouteContext, ModuleRoutes } from "@waitron/module";
 import {
   createErrorBoundary,
@@ -16,6 +17,7 @@ import type { Logger } from "@waitron/server-kit";
 import { currentBusinessDay } from "@waitron/reporting";
 import {
   AppError,
+  FALLBACK_LOCALE,
   decimal,
   isUuid,
   ADJUSTMENT_ACTIONS,
@@ -24,6 +26,7 @@ import {
   type ReasonKind,
 } from "@waitron/shared";
 import {
+  ADJUSTMENT_REASON_TRANSLATIONS,
   createAdjustmentReason,
   deleteAdjustmentReason,
   listAdjustmentReasons,
@@ -53,6 +56,8 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "person.suspended": 403,
   "authorization.not_permitted": 403,
   "management.request_invalid": 400,
+  "content.translation_invalid": 400,
+  "content.translation_batch_invalid": 400,
   "settings.out_of_date": 409,
   "settings.invalid": 500,
   "shared.invalid_id": 400,
@@ -278,9 +283,22 @@ export const ADJUSTMENTS_ROUTES: ModuleRoutes = {
         const sessionId = requireManagementSession(c);
         const reasonId = requireUuidParam(c.req.param("reasonId"), "AdjustmentReasonId");
         const body = await readJsonBody<Record<string, unknown>>(c);
-        const reason = await gated(sessionId, (tx) =>
-          updateAdjustmentReason(tx, reasonId, requireReasonInput(body)),
-        );
+        const reason = await gated(sessionId, async (tx) => {
+          const input = requireReasonInput(body);
+          const settle =
+            body.reviewedNames === undefined
+              ? undefined
+              : await prepareNameReview(
+                  tx,
+                  body.reviewedNames,
+                  await readContentLanguages(tx, ctx.cfg.contentDefaultLanguage ?? FALLBACK_LOCALE),
+                  [{ kind: "adjustment_reason", id: reasonId, customerName: input.names }],
+                  [ADJUSTMENT_REASON_TRANSLATIONS],
+                );
+          const saved = await updateAdjustmentReason(tx, reasonId, input);
+          await settle?.();
+          return saved;
+        });
         return c.json(reason);
       }),
     );

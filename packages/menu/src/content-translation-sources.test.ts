@@ -749,6 +749,33 @@ describe("a save in the translations window", () => {
       return { kind, id, language, field: "name" as const, expected, text: `${text} fixed` };
     }
 
+    it("settles a unit correction and checks the abbreviation against its own field", async () => {
+      const { id } = await unitItem(wrong);
+      const fix = await offerFix("unit", id);
+      const { expected } = await cell("unit", id, "es", "abbreviation");
+      const savePair = (text: string) =>
+        app((tx) =>
+          updateUnit(
+            tx,
+            id,
+            {
+              name: { ...wrong, es: fix.text },
+              abbreviation: { es: "pr" },
+              reviewedNames: { edits: [fix, { ...fix, field: "abbreviation", expected, text }] },
+            },
+            "es",
+          ),
+        );
+      await expect(savePair(fix.text)).rejects.toMatchObject({
+        code: "content.translation_invalid",
+      });
+      expect((await cell("unit", id, "es")).text).toBe("Gmabas");
+      await savePair("pr");
+      expect((await cell("unit", id, "es", "abbreviation")).text).toBe("pr");
+      expect(await unitWas(id)).toBeUndefined();
+      expect(await fx.db.select().from(contentSuggestions)).toEqual([]);
+    });
+
     it("settles the extra list correction when saving its items", async () => {
       const { id, body } = await extraListItem(wrong);
       const fix = await offerFix("extra_list", id);

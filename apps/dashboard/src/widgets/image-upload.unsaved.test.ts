@@ -1,8 +1,10 @@
+import { formLanguageName } from "./form-fields.js";
+import { editName, editSecondName } from "./form-translations.test-fixture.js";
 import { mediaTestReference, useMediaPresentations } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { LitElement, html } from "lit";
 import { page, userEvent } from "vitest/browser";
-import { LeaveController, setContentLanguages } from "@waitron/ui";
+import { LeaveController, currentContentLanguages, setContentLanguages } from "@waitron/ui";
 import "@waitron/dashboard-modules";
 import "./image-upload.js";
 import { cleanupWidgets, mountWidget, closeReportsDelivered } from "./test-helpers.js";
@@ -35,6 +37,19 @@ class ImagePickerLeaveApp extends LitElement {
       },
     });
   request = vi.fn().mockImplementation(async (path: string, method: string) => {
+    if (path.startsWith("/management-api/content-translations?")) {
+      const config = currentContentLanguages();
+      const target = { kind: "image", id: image.id, name: image.names.es };
+      const cells = config.languages.map((language) => ({
+        ...target,
+        language,
+        text: image.names[language as keyof typeof image.names] ?? null,
+        field: "name",
+        eligible: true,
+        expected: "saved",
+      }));
+      return { config, rows: [{ ...target, cells }] };
+    }
     if (method !== "GET") return { image, created: true };
     return path.endsWith("/one") ? { image, uses: [] } : { images: [image], total: 1 };
   });
@@ -242,4 +257,74 @@ it("keeps image delete and its chooser open through two delivered Escapes", asyn
   expect(upload.shadowRoot!.querySelector("media-image-picker")).not.toBeNull();
   expect(outer.shadowRoot!.querySelector("dialog")!.open).toBe(true);
   expect(outerClosed).not.toHaveBeenCalled();
+});
+
+it("stages a picker translation with the main photo name until Save", async () => {
+  const { app, library } = await mount();
+  const root = library.shadowRoot!;
+  expect(root.querySelector("[name=name-en]")).toBeNull();
+  expect(root.querySelector("dl.details")?.textContent).toContain("Bread");
+  await editSecondName(library, "Loaf");
+  expect(root.querySelector("dl.details")?.textContent).toContain("Loaf");
+  expect(app.request.mock.calls.some(([, method]) => method === "PATCH")).toBe(false);
+  root.querySelector<HTMLElement>("[data-test=save]")!.click();
+  await vi.waitFor(() =>
+    expect(app.request).toHaveBeenCalledWith(
+      "/management-api/images/one",
+      "PATCH",
+      expect.objectContaining({
+        names: { es: "Pan editado", en: "Loaf" },
+        reviewedNames: {
+          edits: [
+            expect.objectContaining({ kind: "image", id: "one", language: "en", text: "Loaf" }),
+          ],
+        },
+      }),
+    ),
+  );
+});
+
+it("shows the regional photo name inherited from English, then marks both missing when English is cleared", async () => {
+  const { library, app } = await mount();
+  const root = library.shadowRoot!;
+  setContentLanguages({ defaultLanguage: "es", languages: ["es", "en", "en-GB"] });
+  await vi.waitFor(() =>
+    expect(app.request).toHaveBeenCalledWith(
+      expect.stringContaining("language=en-GB&target=image%3Aone"),
+      "GET",
+    ),
+  );
+  const inherited = () => root.querySelector("dl.details dashboard-inherited-mark")?.textContent;
+  expect(root.querySelector("dl.details")?.textContent).toContain(formLanguageName("en-GB"));
+  expect(inherited()).toBe("Bread");
+  await editSecondName(library, "");
+  expect(root.querySelectorAll("dl.details .translation-missing")).toHaveLength(2);
+  await editName(library, 2, "Bun");
+  expect(root.querySelector("dl.details")?.textContent).toContain("Bun");
+  await editName(library, 2, "");
+  expect(root.querySelectorAll("dl.details .translation-missing")).toHaveLength(2);
+});
+
+it("does not offer the old photo name as an inherited value when the main name is cleared", async () => {
+  const { library } = await mount();
+  await page
+    .elementLocator(library.shadowRoot!.querySelector(".translation-action")!)
+    .getByRole("button", { name: t("content_languages.edit_translations") })
+    .click();
+  const dialog = library.shadowRoot!.querySelector("dashboard-form-translations")!;
+  const fields = dialog.shadowRoot!.querySelector(
+    "dashboard-content-translation-window",
+  )!.shadowRoot!;
+  const main = fields.querySelector("wt-input")!;
+  expect.soft(main.label).toBe(t("units.name"));
+  await userEvent.fill(main.shadowRoot!.querySelector("input")!, "");
+  expect(main.value).toBe("");
+  expect(main.inherited).toBeFalsy();
+  expect(main.placeholder).toBe(t("translations.enter_image_name"));
+  const other = fields.querySelectorAll("wt-input")[1]!;
+  await userEvent.fill(other.shadowRoot!.querySelector("input")!, "");
+  expect(other.inherited).toBeFalsy();
+  expect(other.placeholder).toBe(t("translations.add_main_image_name"));
+  await userEvent.fill(main.shadowRoot!.querySelector("input")!, "New photo");
+  expect(other.inherited?.value).toBe("New photo");
 });

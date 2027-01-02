@@ -57,6 +57,8 @@ import type {
   NavigationGuard,
 } from "@waitron/ui";
 import {
+  type ModuleNameTranslations,
+  type ModuleNameEditor,
   QueryController,
   currentLocale,
   isUnreachableReadError,
@@ -65,7 +67,6 @@ import {
   subscribeLocale,
 } from "@waitron/dashboard-kit";
 import {
-  contentLanguageCode,
   contentLanguageDisplayName,
   formatNumericMinute,
   formatRecentDate,
@@ -91,27 +92,10 @@ import { sameFraming } from "./photo-framing-dialog.js";
 import { DEFAULT_FRAMING, type ImageFraming } from "../framing.js";
 import { isLowResolution } from "../image-quality.js";
 
-const PHOTO_REFUSALS = new Set([
-  "image.too_large",
-  "image.invalid_file",
-  "image.too_many_pixels",
-  "media.unsupported_type",
-]);
-
-/** The editor field a refused save names — `file` or `name-<language>` — or `_form` for none. */
-function refusalField(error: unknown): string {
-  const code = codeOf(error);
-  if (PHOTO_REFUSALS.has(code)) return "file";
-  const language = (error as { params?: { language?: unknown } }).params?.language;
-  if (
-    (code === "image.translation_required" || code === "image.invalid_metadata") &&
-    typeof language === "string"
-  )
-    return `name-${language}`;
-  return "_form";
-}
+import { refusalField } from "./image-library-refusal.js";
 
 interface ImageDraft {
+  reviewed: boolean;
   names: Record<string, string>;
   file: File | null;
   framing: ImageFraming;
@@ -344,6 +328,8 @@ export class ImageLibrary extends LitElement {
   @state() private framingOpen = false;
   @state() private reloading = false;
   #replacementUrl?: string;
+  @property({ attribute: false }) nameTranslations?: ModuleNameTranslations;
+  #translations?: ModuleNameEditor;
   #baseline?: ImageDraft;
   readonly #feedback = new FormFeedback(this);
   @state() private editorUses: ImageUsage[] | null = null;
@@ -621,6 +607,7 @@ export class ImageLibrary extends LitElement {
   }
   #draft(): ImageDraft {
     return {
+      reviewed: !!this.#translations?.review(this.editor!.names).reviewedNames,
       file: this.editor!.file,
       framing: { ...this.editor!.framing },
       names: Object.fromEntries(
@@ -637,6 +624,13 @@ export class ImageLibrary extends LitElement {
     this.framingOpen = framing;
     this.#releaseReplacement();
 
+    this.#translations = this.nameTranslations?.(
+      this,
+      "image",
+      image.id,
+      image.names,
+      this.#languages(),
+    );
     this.editor = {
       image,
       names: { ...image.names },
@@ -667,17 +661,26 @@ export class ImageLibrary extends LitElement {
       parent: this.draftParent,
       current: () => this.#draft(),
       snapshot: (value) => ({
+        reviewed: value.reviewed,
         names: { ...value.names },
         file: value.file,
         framing: { ...value.framing },
       }),
       equal: (a, b) =>
+        a.reviewed === b.reviewed &&
         a.file === b.file &&
         sameFraming(a.framing, b.framing) &&
         Object.keys(a.names).length === Object.keys(b.names).length &&
         Object.entries(a.names).every(([language, value]) => b.names[language] === value),
       restore: (value) => {
         if (!this.editor) return;
+        this.#translations = this.nameTranslations?.(
+          this,
+          "image",
+          this.editor.image.id,
+          value.names,
+          this.#languages(),
+        );
         this.editor = {
           ...this.editor,
           names: { ...value.names },
@@ -811,6 +814,7 @@ export class ImageLibrary extends LitElement {
     try {
       const edit = {
         ...metadata,
+        ...this.#translations?.review(editor.names),
         framing: editor.framing,
         expectedRevision: editor.image.revision,
       };
@@ -1044,6 +1048,7 @@ export class ImageLibrary extends LitElement {
     const editor = this.editor;
     if (editor === null) return nothing;
     const config = currentContentLanguages();
+    const language = config.defaultLanguage;
     const languages = this.#languages();
     const checked = this.#checked();
     const invalid = [...checked.values()].some(Boolean);
@@ -1142,24 +1147,28 @@ export class ImageLibrary extends LitElement {
         </div>
         <div class="fields">
           <h3 class="photo-group">${t("image.name")}</h3>
-          ${languages.map((language) => {
-            const required = language === config.defaultLanguage;
-            const base = contentLanguageCode(language);
-            const inherited = required
-              ? ""
-              : (base === language ? "" : editor.names[base]?.trim()) ||
-                editor.names[config.defaultLanguage]?.trim();
-            return html`<wt-input
-              name=${`name-${language}`}
-              label=${contentLanguageDisplayName(language, currentLocale(), installedContentLanguagePresentation()) + (required ? ` (${t("image.default")})` : "")}
-              .value=${editor.names[language] ?? ""}
-              .inherited=${inherited ? { value: inherited, suffix: t("image.inherited") } : undefined}
-              ?required=${required}
-              ?disabled=${this.busy}
-              error=${errors.get(`name-${language}`)!}
-              @wt-change=${(event: CustomEvent<{ value: string }>) => this.#name(language, event.detail.value)}
-            ></wt-input>`;
-          })}
+          <wt-input
+            name=${`name-${language}`}
+            label=${`${t("image.name")} · ${contentLanguageDisplayName(language, currentLocale(), installedContentLanguagePresentation())}`}
+            .value=${editor.names[language] ?? ""}
+            required
+            ?disabled=${this.busy}
+            error=${errors.get(`name-${language}`)!}
+            @wt-change=${(event: CustomEvent<{ value: string }>) => this.#name(language, event.detail.value)}
+          ></wt-input>
+          ${this.#translations?.render(
+            languages,
+            editor.names[language]?.trim() || sourceName || image.filename,
+            editor.names,
+            this.busy,
+            (names) => {
+              for (const code of languages)
+                if (editor.names[code] !== names[code]) this.#dropRefusal(`name-${code}`);
+              this.editor = { ...editor, names };
+              this.#scope?.changed();
+            },
+            (code) => errors.get(`name-${code}`) ?? "",
+          )}
           ${this.#editorUseList(editor.image.id)}
         </div>
       </div>

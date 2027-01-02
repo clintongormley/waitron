@@ -90,7 +90,6 @@ export const basqueProductDialogs = {
   "units.create": "Gehitu unitatea",
   "units.edit": "Editatu unitatea",
   "units.for_guests": "Tiketetan eta kartan",
-  "units.for_guests_hint": "Utzi hizkuntza bat hutsik barneko izena erabiltzeko.",
   "units.for_staff": "Langileentzat",
   "units.measure": "Pisuaren edo bolumenaren arabera saltzen da",
   "units.measure_hint":

@@ -41,6 +41,9 @@ En **Cancelaciones y descuentos**, abre un motivo guardado en otra pestaña para
 sitio en la lista. Haz clic con el botón derecho en su nombre o en **Editar** y elige
 **Abrir enlace en una pestaña nueva**.
 
+Para cambiar un motivo de cancelación o descuento en otro idioma, elige **Editar traducciones**.
+Pulsa **Listo** y luego **Guardar** en el formulario del motivo.
+
 Si no se cargan los motivos o el límite de descuento por cuenta, pulsa **Reintentar**.
 Se conservan los cambios que aún no hayas guardado en el límite.
 

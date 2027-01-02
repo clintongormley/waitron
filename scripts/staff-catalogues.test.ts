@@ -3333,7 +3333,6 @@ function dashboardProductDialogs(strings: Strings): Strings {
     "units.create",
     "units.edit",
     "units.for_guests",
-    "units.for_guests_hint",
     "units.for_staff",
     "units.measure",
     "units.measure_hint",

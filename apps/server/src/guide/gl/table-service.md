@@ -54,6 +54,9 @@ En **Cancelacións e descontos**, abre un motivo gardado nunha lapela nova para 
 posición na lista. Fai clic dereito no seu nome ou no enlace **Edita** e escolle **Abrir ligazón nunha
 nova lapela**.
 
+Para cambiar un motivo de cancelación ou desconto noutro idioma, escolle **Edita as traducións**.
+Preme **Feito** e logo **Garda** no formulario do motivo.
+
 Se os motivos ou o límite de desconto da conta non se cargan, escolle **Téntao de novo**. Manterás
 calquera cambio non gardado no límite.
 

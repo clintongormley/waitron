@@ -1,3 +1,6 @@
+import type { ModuleNameTranslations, DashboardRequest } from "@waitron/dashboard-kit";
+import { TranslationsApi } from "../api/translations-api.js";
+import { translationCellKey } from "@waitron/menu/src/content-translation-types.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { draftScopeFor, saveActionState, type DraftScope, type LeaveReason } from "@waitron/ui";
@@ -34,6 +37,8 @@ import { sameValue } from "./product-editor-model.js";
 type Texts = Record<string, string>;
 export interface FormTranslationValue {
   customerName: Texts | null;
+  abbreviation?: Texts;
+  staffAbbreviation?: string;
   description?: Texts | null;
   reviewedNames?: TranslationBatch;
 }
@@ -120,23 +125,47 @@ export function translatedField(
   read?: TranslationRead,
   reviewed?: TranslationBatch,
   keep?: (batch: TranslationBatch) => void,
+  field: "name" | "abbreviation" = "name",
 ) {
-  const [main = "en", ...others] = context.locales;
+  const [main = "en"] = context.locales;
   const parent = typeof fallback === "object" ? fallback : undefined;
   const hint = typeof fallback === "function" ? fallback : descriptionHint(value, parent, main);
+  return html`${optionalTextFields(
+    { ...context, locales: context.locales.slice(0, 1) },
+    key,
+    label,
+    value,
+    change,
+    typeof fallback === "string" ? fallback : hint,
+    main,
+    readDescription ? { textarea: { readValue: readDescription } } : {},
+  )}${translationRows(context.locales, key, value, (language) => context.error(`${key}-${language}`), (readDescription && parent) || typeof fallback === "function" ? hint : undefined, !!readDescription, read, field, context.busy, reviewed, keep)}`;
+}
+
+function translationRows(
+  locales: readonly string[],
+  key: string,
+  value: Texts,
+  fieldError: (language: string) => string,
+  hint: ((language: string) => string) | undefined,
+  description: boolean,
+  read: TranslationRead,
+  field: "name" | "abbreviation",
+  busy?: boolean,
+  reviewed?: TranslationBatch,
+  keep?: (batch: TranslationBatch) => void,
+) {
+  const [main = "en", ...others] = locales;
   const rows = others.flatMap((language) => {
     const text = languageText(value, language).trim();
-    const inherited =
-      (readDescription && parent) || typeof fallback === "function"
-        ? hint(language)
-        : defaultLanguageHint(value, language, undefined);
+    const inherited = hint ? hint(language) : defaultLanguageHint(value, language, undefined);
     const saved = translationData(read)?.rows[0]?.cells.find(
-      (cell) => cell.language === language && cell.field === "name",
+      (cell) => cell.language === language && cell.field === field,
     );
     const warning =
       saved?.was !== undefined &&
       saved.text === text &&
-      !reviewed?.edits.some((edit) => edit.language === language)
+      !reviewed?.edits.some((edit) => edit.language === language && edit.field === field)
         ? html`<div class="translation-warning translation-action">
             ${t("translations.out_of_date")}
             ${
@@ -145,7 +174,7 @@ export function translatedField(
                     variant="secondary"
                     size="sm"
                     aria-label=${[t("translations.keep_as_is"), formLanguageName(language)].join(", ")}
-                    ?disabled=${context.busy}
+                    ?disabled=${busy}
                     @click=${(event: Event) => {
                       const root = (event.currentTarget as HTMLElement).getRootNode() as ShadowRoot;
                       keep({ edits: [...(reviewed?.edits ?? []), keepName(saved)] });
@@ -163,8 +192,8 @@ export function translatedField(
             }
           </div>`
         : nothing;
-    const error = context.error(`${key}-${language}`);
-    if (readDescription && !languageText(value, main).trim() && !text && !inherited && !error)
+    const error = fieldError(language);
+    if (description && !languageText(value, main).trim() && !text && !inherited && !error)
       return [];
     const shown =
       text ||
@@ -180,16 +209,7 @@ export function translatedField(
       ),
     ];
   });
-  return html`${optionalTextFields(
-    { ...context, locales: context.locales.slice(0, 1) },
-    key,
-    label,
-    value,
-    change,
-    typeof fallback === "string" ? fallback : hint,
-    main,
-    readDescription ? { textarea: { readValue: readDescription } } : {},
-  )}${rows.length ? html`<dl class="details ${key}">${rows}</dl>` : nothing}`;
+  return rows.length ? html`<dl class="details ${key}">${rows}</dl>` : nothing;
 }
 
 export function translationsChanged(
@@ -207,7 +227,9 @@ function currentOffers(read: TranslationRead, value: FormTranslationValue & { na
   if (!read || typeof read === "string" || !read.offers?.length) return [];
   const saved = read.rows[0];
   const main = read.config.defaultLanguage;
-  const original = saved?.cells.find((cell) => cell.language === main)?.text;
+  const original = saved?.cells.find(
+    (cell) => cell.language === main && cell.field === "name",
+  )?.text;
   return saved?.name === value.name.trim() &&
     (original ?? "") === (value.customerName?.[main]?.trim() ?? "")
     ? read.offers
@@ -270,40 +292,45 @@ export function productTranslations(
   const page = translationData(read);
   const product = { kind, id: "", name: value.name, owners: null } as const;
   const saved = page?.rows[0];
+  const fields = kind === "unit" ? (["name", "abbreviation"] as const) : (["name"] as const);
   const item: TranslationItem = saved
     ? {
         ...saved,
         name: value.name,
         cells: saved.cells.map((cell) => ({
           ...cell,
-          staffText: value.name,
+          staffText: cell.field === "name" ? value.name : (value.staffAbbreviation ?? null),
           // Inactive lists stay editable in their own form but are excluded from bulk review.
           ...(cell.unavailableReason === "inactive" &&
           (kind === "option_list" || kind === "option_label" || kind === "extra_list")
             ? { eligible: true, unavailableReason: null }
             : {}),
-          ...(value.reviewedNames?.edits.some((edit) => edit.language === cell.language)
+          ...(value.reviewedNames?.edits.some(
+            (edit) => edit.language === cell.language && edit.field === cell.field,
+          )
             ? { was: undefined }
             : {}),
         })),
       }
     : {
         ...product,
-        cells: languages.map((language) => ({
-          ...product,
-          language,
-          field: "name",
-          eligible: true,
-          text: null,
-          effectiveText: null,
-          defaultText: null,
-          inheritedText: inheritedNames?.[language] ?? null,
-          effectiveDefaultText: null,
-          inheritedDefaultText: null,
-          staffText: value.name,
-          unavailableReason: null,
-          expected: "",
-        })),
+        cells: languages.flatMap((language) =>
+          fields.map((field) => ({
+            ...product,
+            language,
+            field,
+            eligible: true,
+            text: null,
+            effectiveText: null,
+            defaultText: null,
+            inheritedText: inheritedNames?.[language] ?? null,
+            effectiveDefaultText: null,
+            inheritedDefaultText: null,
+            staffText: field === "name" ? value.name : (value.staffAbbreviation ?? null),
+            unavailableReason: null,
+            expected: "",
+          })),
+        ),
       };
   return html`<dashboard-form-translations
     .draftParent=${parent}
@@ -342,13 +369,21 @@ export class NameTranslations {
     this.host.requestUpdate();
   }
 
-  review(names: Texts): { reviewedNames?: TranslationBatch } {
+  review(names: Texts, abbreviations?: Texts): { reviewedNames?: TranslationBatch } {
     if (!this.reviewedNames) return {};
     const edits = this.reviewedNames.edits.map((edit) => ({
       ...edit,
-      text: names[edit.language]?.trim() || null,
+      text: (edit.field === "name" ? names : abbreviations)?.[edit.language]?.trim() || null,
     }));
     return { reviewedNames: { edits } };
+  }
+
+  keep(change: () => void) {
+    return (batch: TranslationBatch) => {
+      this.reviewedNames = batch;
+      change();
+      this.host.requestUpdate();
+    };
   }
 
   customerField(
@@ -367,7 +402,18 @@ export class NameTranslations {
           .filter((language) => next[language] !== names[language])
           .map((language) => `${key}-${language}`),
       );
-    return html`${translatedField(context, key, label, names, change, name, undefined, this.read)}
+    return html`${translatedField(
+      context,
+      key,
+      label,
+      names,
+      change,
+      name,
+      undefined,
+      this.read,
+      this.reviewedNames,
+      this.keep(() => change(names)),
+    )}
     ${this.actions([...context.locales], name, names, context.busy, change, retry)}`;
   }
 
@@ -378,6 +424,7 @@ export class NameTranslations {
     busy: boolean,
     change: (names: Texts) => void,
     retry: () => Promise<void>,
+    draftParent: object = this.host,
   ) {
     if (languages.length < 2) return nothing;
     const value = { name, customerName: names, ...this.review(names) };
@@ -397,7 +444,7 @@ export class NameTranslations {
     ${
       this.editing
         ? productTranslations(
-            this.host,
+            draftParent,
             this.kind,
             languages,
             value,
@@ -479,31 +526,42 @@ export class FormTranslations extends LitElement {
   #reset() {
     this.#descriptions = { ...this.value.description };
     const cells = this.item.cells.map((cell) => {
-      const text = this.value.customerName?.[cell.language] ?? null;
+      const text =
+        (cell.field === "name" ? this.value.customerName : this.value.abbreviation)?.[
+          cell.language
+        ] ?? null;
       return { ...cell, text, effectiveText: text || cell.inheritedText };
     });
     const waiting = this.offers.filter(
-      (offer) => !this.value.reviewedNames?.edits.some((edit) => edit.language === offer.language),
+      (offer) =>
+        !this.value.reviewedNames?.edits.some(
+          (edit) => edit.field === "name" && edit.language === offer.language,
+        ),
     );
     this.#drafts = new TranslationDrafts(this.config, cells, waiting);
   }
 
   #result(): FormTranslationValue {
     const customerName = { ...this.value.customerName };
-    const reviewed = new Map(this.value.reviewedNames?.edits.map((edit) => [edit.language, edit]));
+    const abbreviation = { ...this.value.abbreviation };
+    const reviewed = new Map(
+      this.value.reviewedNames?.edits.map((edit) => [translationCellKey(edit), edit]),
+    );
     for (const edit of this.#drafts.submission().edits) {
-      customerName[edit.language] = edit.text ?? "";
+      (edit.field === "name" ? customerName : abbreviation)[edit.language] = edit.text ?? "";
       if (!this.item.id) continue;
-      const saved = this.item.cells.find((cell) => cell.language === edit.language);
+      const key = translationCellKey(edit);
+      const saved = this.item.cells.find((cell) => translationCellKey(cell) === key);
       if (
         saved?.text === edit.text &&
-        !this.offers.some((offer) => offer.language === edit.language)
+        !this.offers.some((offer) => edit.field === "name" && offer.language === edit.language)
       )
-        reviewed.delete(edit.language);
-      else reviewed.set(edit.language, edit);
+        reviewed.delete(key);
+      else reviewed.set(key, edit);
     }
     return {
       customerName: translations(customerName),
+      ...(this.value.abbreviation ? { abbreviation: translations(abbreviation) ?? {} } : {}),
       description: translations(this.#descriptions),
       ...(reviewed.size ? { reviewedNames: { edits: [...reviewed.values()] } } : {}),
     };
@@ -652,4 +710,43 @@ export class FormTranslations extends LitElement {
       </wt-form-actions>
     </wt-modal>`;
   }
+}
+
+export function moduleNameTranslations(request: DashboardRequest): ModuleNameTranslations {
+  return (host, kind, id, original, languages, draftParent) => {
+    let editor = new NameTranslations(host, kind, original);
+    const api = new TranslationsApi(request);
+    const load = () => editor.load(api, languages, id);
+    void load();
+    return {
+      review: (names) => editor.review(names),
+      render(locales, name, names, busy, change, error) {
+        if (!sameValue(languages, locales)) {
+          languages = locales;
+          const previous = editor;
+          editor = new NameTranslations(host, kind, original);
+          editor.reviewedNames = previous.reviewedNames;
+          void load();
+        }
+
+        return html`<style>
+            ${translationActionStyles.cssText}
+          </style>
+          ${translationRows(
+            locales,
+            "name",
+            names,
+            error,
+            undefined,
+            false,
+            editor.read,
+            "name",
+            busy,
+            editor.reviewedNames,
+            editor.keep(() => change(names)),
+          )}
+          ${editor.actions(locales, name, names, busy, change, load, draftParent)}`;
+      },
+    };
+  };
 }

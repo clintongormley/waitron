@@ -56,7 +56,7 @@ import {
 import { FakePaymentProvider } from "@waitron/payments/src/testing/fake-provider.js";
 import { listStationNotices } from "@waitron/venue-service";
 import { decimal, subtractDecimal, sumDecimals, toScale, type Decimal } from "@waitron/shared";
-import { applyAdjustment, previewAdjustment } from "./adjustments-apply.js";
+import { applyAdjustment, previewAdjustment, reasonNameIn } from "./adjustments-apply.js";
 import { crystallised, discountRowsHeldOn } from "./testing/bill-discounts.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import { readBillDiscounts } from "./bill-discounts-read.js";
@@ -2025,6 +2025,21 @@ describe("raising an adjusted line the kitchen does not have (ruling R12)", () =
 });
 
 describe("the reason as it was (plan D20)", () => {
+  it("prefers the Valencian reason name, then Catalan, then the staff name", async () => {
+    const reason = await inTx(venue, (tx) =>
+      createAdjustmentReason(tx, {
+        ...REASONS.complaint,
+        name: "Staff reason",
+        names: { "ca-ES-valencia": "Regional reason", ca: "Base reason" },
+      }),
+    );
+    expect(reasonNameIn(reason, "ca-ES-valencia", "es-ES")).toBe("Regional reason");
+    expect(reasonNameIn({ ...reason, names: { ca: "Base reason" } }, null, "ca-ES-valencia")).toBe(
+      "Base reason",
+    );
+    expect(reasonNameIn(reason, "en-GB", "ca-ES-valencia")).toBe("Staff reason");
+  });
+
   it("keeps the name and policy an adjustment was made under, and groups both under one reason id", async () => {
     const reasonId = await inTx(venue, async (tx) => {
       return (

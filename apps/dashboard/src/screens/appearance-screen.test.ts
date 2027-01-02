@@ -541,6 +541,8 @@ describe("the page opens the Look card's editor from the Themes card", () => {
       const id = path.split("/").at(-1)!;
       const answer = (value: unknown, status = 200) =>
         new Response(JSON.stringify(value), { status });
+      if (path.startsWith("/management-api/images?"))
+        return answer({ images: [], total: 0, unusedTotal: 0 });
       if (path === "/management-api/themes" && method === "GET") {
         stored = structuredClone(lists[reads++] ?? stored);
         return answer(stored);

@@ -166,6 +166,8 @@ export class CourseNamesDialog extends LitElement {
             this.course.name,
             undefined,
             this.#translations.read,
+            this.#translations.reviewedNames,
+            this.#translations.keep(() => this.#change(this.names)),
           )}
           ${this.#translations.actions(this.languages.languages, this.course.name, this.names, this.saving, this.#change, this.#load)}
         </fieldset>

@@ -1,3 +1,4 @@
+import { editName } from "./form-translations.test-fixture.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
@@ -56,8 +57,7 @@ it("requires only the staff pair and submits empty customer maps without filling
   el.addEventListener("wt-submit", submit);
   for (const name of ["staffName", "staffAbbreviation"])
     expect(field(el, name).required).toBe(true);
-  for (const name of ["name-es", "name-en", "abbreviation-es", "abbreviation-en"])
-    expect(field(el, name).required).toBe(false);
+  for (const name of ["name-es", "abbreviation-es"]) expect(field(el, name).required).toBe(false);
   await fill(el, "staffName", " Staff crate ");
   await fill(el, "staffAbbreviation", " staff-cr ");
   expect(field(el, "name-es").inherited?.value).toBe("Staff crate");
@@ -103,8 +103,9 @@ it("clears visible customer maps while retaining disabled entries and staff iden
   const el = await mount();
   const submit = vi.fn();
   el.addEventListener("wt-submit", submit);
-  for (const name of ["name-es", "name-en", "abbreviation-es", "abbreviation-en"])
-    await fill(el, name, "");
+  for (const name of ["name-es", "abbreviation-es"]) await fill(el, name, "");
+  await editName(el, 2, "");
+  await editName(el, 3, "");
   el.locales = ["en", "es", "de"];
   await el.updateComplete;
   save(el).click();
@@ -143,7 +144,7 @@ it.each(["staffName", "staffAbbreviation"] as const)(
   "routes unit.invalid beside %s and keeps a refusal retryable",
   async (name) => {
     const el = await mount();
-    await fill(el, "name-en", "New customer crate");
+    await fill(el, "name-es", "New customer crate");
     el.fieldErrors = unitRefusalErrors({ code: "unit.invalid", params: { field: name } });
     await el.updateComplete;
     expect(field(el, name).error).toBe(codeMessage("unit.invalid"));

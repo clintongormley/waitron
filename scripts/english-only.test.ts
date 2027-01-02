@@ -380,7 +380,6 @@ describe("kept files", () => {
       "apps/dashboard/src/widgets/staff-list.test.ts",
       "apps/dashboard/src/widgets/theme-names.test.ts",
       "apps/dashboard/src/widgets/theme-text.test.ts",
-      "apps/dashboard/src/widgets/unit-form.test.ts",
       "apps/dashboard/src/widgets/variant-form.test.ts",
       "apps/server/README.md",
       "apps/server/scripts/bench/grow-fiscal.test.ts",

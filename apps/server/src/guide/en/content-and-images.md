@@ -71,6 +71,10 @@ when either field is blank in that language, counting it once when both are blan
 A name with a suggestion waiting counts as **To review**, not **Missing**. Waitron names its
 built-in units, such as kilograms, so they do not appear on the Translations page.
 
+In the unit form, choose **Edit translations** to change the name and abbreviation in other languages.
+Choose **Done** to return to the form, then **Save** to keep your changes.
+If an **Out of date** name or abbreviation still fits, choose **Keep as it is** beside it, then **Save**.
+
 Use **Show**, **Kind** and **Search** to find the names you want. Choose **Set menu** for
 the wording on a set menu, **Course** for a course name, **Image** for the Image library or **Reason**
 for Cancellations and discounts. To edit courses, you need **Change venue settings**. To edit
@@ -160,6 +164,7 @@ change it. See [station paper](kitchen-service.md#paper-language).
 Open **Image library** and choose **Upload photos** or drop JPEG, PNG or WebP files on the page.
 On a phone, choose **Take photo** to use the camera. A new photo has a **New** badge. To rename it
 or add a translation, open its menu **⋮** and choose **Edit**.
+For other languages and regional names, choose **Edit translations**, then **Done** and **Save**.
 
 To skip the files still waiting, choose **Stop**. The upload already sending finishes.
 Use the results card to replace a blurry photo, adjust the framing of a tall or wide photo or try a failed

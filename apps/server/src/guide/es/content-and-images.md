@@ -77,6 +77,10 @@ Un nombre con una sugerencia pendiente cuenta como **Por revisar**, no como **Si
 Waitron pone el nombre a sus unidades integradas, como los kilogramos, así que no aparecen en la
 página **Traducciones**.
 
+En el formulario de la unidad, elige **Editar traducciones** para cambiar el nombre y la abreviatura
+en otros idiomas. Pulsa **Listo** para volver al formulario y **Guardar** para conservar los cambios.
+Si un nombre o una abreviatura con la marca **Sin actualizar** sigue siendo correcto, elige **Dejar como está** y luego **Guardar**.
+
 Usa **Mostrar**, **Tipo** y **Buscar** para encontrar los nombres que quieres editar.
 Elige **Menú** para el nombre de un menú, **Orden de plato** para el nombre de un plato en el
 orden del servicio, **Imagen** para la biblioteca de imágenes o **Motivo** para Cancelaciones y
@@ -167,6 +171,7 @@ reimpresas, y el encabezado de los comprobantes del número de recogida. Comprue
 Abre la **Biblioteca de imágenes** y elige **Subir fotos** o suelta archivos JPEG, PNG o WebP
 en la página. En un móvil, elige **Hacer foto** para usar la cámara. Una foto nueva lleva la
 insignia **Nueva**. Para cambiarle el nombre o añadir una traducción, abre su menú **⋮** y elige **Editar**.
+Para otros idiomas y variantes regionales, elige **Editar traducciones**, pulsa **Listo** y luego **Guardar**.
 
 Para saltarte los archivos que siguen en espera, elige **Detener**. La subida en curso termina.
 Usa la tarjeta de resultados para reemplazar una foto borrosa, ajustar el encuadre de una foto

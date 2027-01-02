@@ -1,3 +1,4 @@
+import { editSecondName, nameTargets } from "./widgets/form-translations.test-fixture.js";
 import { createFreshSignInGate } from "./api/fresh-sign-in.js";
 import { boxHealthSample } from "./screens/box-status.test-helpers.js";
 import { PHONE_NETWORK } from "@waitron/shared/src/i18n/link-labels.js";
@@ -3021,12 +3022,16 @@ describe("dashboard-app", () => {
         noteRequired: false,
         position,
       }));
-      const update = vi.fn(() => save.promise);
+      const update = vi.fn<(path: string, body: unknown) => Promise<unknown>>(() => save.promise);
       const request: DashboardRequest = (path, method, body, options) => {
         if (path === "/management-api/adjustments/reasons")
           return Promise.resolve({ reasons: rows } as never);
         if (path.startsWith("/management-api/adjustments/reasons/") && method === "PUT")
-          return update() as never;
+          return update(path, body) as never;
+        if (path.startsWith("/management-api/content-translations?")) {
+          const [kind, id] = new URL(path, location.href).searchParams.get("target")!.split(":");
+          return nameTargets(rows, true)({ targets: [{ kind, id }] });
+        }
         return adjustmentsRequest(path, method, body, options);
       };
       const getMe = vi.fn().mockResolvedValue({
@@ -3059,6 +3064,85 @@ describe("dashboard-app", () => {
       await expect.poll(() => find("open-comp")).toBeTruthy();
       return { el, root, find, name, type, decide, save, update, getMe };
     }
+
+    it("Back protects a reason translation before Done", async () => {
+      const { find, root, name, type, decide } = await mountReasons();
+      setContentLanguages({ defaultLanguage: "en", languages: ["en", "es"] });
+      find("open-comp")!.click();
+      await expect.poll(() => name()?.value).toBe("Complaint");
+      root()!.querySelector<HTMLElement>(".translation-action wt-button")!.click();
+      const translation = () =>
+        root()!
+          .querySelector("dashboard-form-translations")
+          ?.shadowRoot?.querySelector("dashboard-content-translation-window")
+          ?.shadowRoot?.querySelectorAll("wt-input")[1];
+      await expect.poll(translation).toBeTruthy();
+      await type(translation()!, "Guest complaint");
+      history.back();
+      await decide("keep");
+      expect(translation()?.value).toBe("Guest complaint");
+    });
+
+    it("marks only the overlong reason translation", async () => {
+      const { find, root, name, update } = await mountReasons();
+      setContentLanguages({ defaultLanguage: "en", languages: ["en", "es", "ca"] });
+      find("open-comp")!.click();
+      await expect.poll(() => name()?.value).toBe("Complaint");
+      const main = root()!.querySelector<HTMLElementTagNameMap["wt-input"]>('[name="names-en"]')!;
+      expect.soft(getComputedStyle(main.closest("fieldset")!).rowGap).toBe("12px");
+      const long = "x".repeat(501);
+      await editSecondName(root()!.host as HTMLElement, long);
+      find("save-editor")!.click();
+      await expect.poll(() => root()!.querySelector(".details .error")).toBeTruthy();
+      const errors = root()!.querySelectorAll(".details .error");
+      expect.soft(errors).toHaveLength(1);
+      expect(errors[0]!.parentElement!.textContent).toContain(long);
+      expect.soft(main.invalid).toBe(false);
+      expect(root()!.querySelector("#error-names")).toBeNull();
+      expect(update).not.toHaveBeenCalled();
+    });
+
+    it("shows the staff reason as the fallback even with a different main translation", async () => {
+      const { find, root, name } = await mountReasons();
+      setContentLanguages({ defaultLanguage: "en", languages: ["en", "es"] });
+      find("open-comp")!.click();
+      await expect.poll(() => name()?.value).toBe("Complaint");
+      const main = root()!.querySelector<HTMLElementTagNameMap["wt-input"]>('[name="names-en"]')!;
+      await userEvent.fill(main.shadowRoot!.querySelector("input")!, "Main reason");
+      root()!.querySelector<HTMLElement>(".translation-action wt-button")!.click();
+      const inputs = () =>
+        root()!
+          .querySelector("dashboard-form-translations")
+          ?.shadowRoot?.querySelector("dashboard-content-translation-window")
+          ?.shadowRoot?.querySelectorAll("wt-input");
+      await expect.poll(() => inputs()?.length).toBe(2);
+      expect.soft(inputs()![1]!.label).toBe(t("units.name"));
+      expect(inputs()![1]!.inherited?.value).toBe("Complaint");
+    });
+
+    it.each(["void", "comp"])(
+      "stages the %s translation until the reason is saved",
+      async (kind) => {
+        const { find, root, name, save, update } = await mountReasons();
+        setContentLanguages({ defaultLanguage: "en", languages: ["en", "es"] });
+        find("open-" + kind)!.click();
+        await expect.poll(() => name()?.value).toBeTruthy();
+        expect(root()!.querySelector('[name="names-es"]')).toBeNull();
+        const host = root()!.host as HTMLElement;
+        await expect.poll(() => root()!.querySelector(".translation-action")).toBeTruthy();
+        await editSecondName(host, "Guest reason");
+        expect(root()!.textContent).toContain("Guest reason");
+        expect(update).not.toHaveBeenCalled();
+        find("save-editor")!.click();
+        await expect
+          .poll(() => update)
+          .toHaveBeenCalledWith(
+            "/management-api/adjustments/reasons/" + kind,
+            expect.objectContaining({ names: { es: "Guest reason" } }),
+          );
+        save.resolve({});
+      },
+    );
 
     it("guards the departing reason, keeps the bill limit, and ignores a late save answer", async () => {
       const { el, root, find, name, type, decide, save, update } = await mountReasons();

@@ -253,18 +253,13 @@ export function voidTargetOf(line: Row): VoidTarget {
   };
 }
 
-/**
- * The reason's name in the operator's language, else in `fallbackLocale` (the request's language,
- * else the venue's), else the reason's own name.
- */
 export function reasonNameIn(
   reason: AdjustmentReason,
   operatorLocale: string | null,
   fallbackLocale: string,
 ): string {
-  const language = (operatorLocale ?? fallbackLocale).split("-")[0]!.toLowerCase();
-  const name = reason.names[language];
-  return name === undefined ? reason.name : name;
+  const locale = operatorLocale ?? fallbackLocale;
+  return reason.names[locale] ?? reason.names[locale.split("-")[0]!.toLowerCase()] ?? reason.name;
 }
 
 /**

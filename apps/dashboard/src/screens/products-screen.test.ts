@@ -2744,10 +2744,10 @@ describe("menu-screen", () => {
       abbreviation: {},
       precision: 2,
     });
-    expect(errorBeside(form, "[data-test=abbreviation-es]")).toBe(
+    expect(errorBeside(form, "[name=abbreviation-es]")).toBe(
       codeMessage("unit.translation_required"),
     );
-    expect(errorBeside(form, "[data-test=name-es]")).toBe("");
+    expect(errorBeside(form, "[name=name-es]")).toBe("");
     expect(errorBeside(form, "wt-combobox[name=precision]")).toBe("");
     expect(await bottomOf(form)).toBe("");
   });
@@ -2767,8 +2767,8 @@ describe("menu-screen", () => {
     emit(form.shadowRoot!.querySelector("[data-test=staffAbbreviation]")!, "wt-change", {
       value: "su",
     });
-    emit(form.shadowRoot!.querySelector("[data-test=name-es]")!, "wt-change", { value: "portion" });
-    emit(form.shadowRoot!.querySelector("[data-test=abbreviation-es]")!, "wt-change", {
+    emit(form.shadowRoot!.querySelector("[name=name-es]")!, "wt-change", { value: "portion" });
+    emit(form.shadowRoot!.querySelector("[name=abbreviation-es]")!, "wt-change", {
       value: "ra",
     });
     await chooseOption(form.shadowRoot!.querySelector("wt-combobox[name=precision]")!, "2");
