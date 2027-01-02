@@ -49,10 +49,11 @@ it("shows the retention period and the server's rows, refreshing on entries and 
   }
 });
 
-it("retries an unavailable log and reads the next page from the server", async () => {
+it.each([false, true])("retries the log and pages (fail Next: %s)", async (failNext) => {
   setLocale("en-GB");
   history.replaceState(null, "", "/activity-log");
   let first = true;
+  let attempts = 0;
   const next = deferred<void>();
   const requested = deferred<void>();
   const api = new DashboardApi("", async (input) => {
@@ -65,6 +66,8 @@ it("retries an unavailable log and reads the next page from the server", async (
     if (page === 1) {
       requested.resolve();
       await next.promise;
+      if (++attempts === 1 && failNext)
+        return Response.json({ code: "request.failed" }, { status: 500 });
     }
     return Response.json({
       page,
@@ -98,6 +101,12 @@ it("retries an unavailable log and reads the next page from the server", async (
     expect(table()?.querySelector("[data-next-page]")).toBe(button);
   } finally {
     next.resolve();
+  }
+  if (failNext) {
+    await vi.waitFor(() =>
+      expect(table()?.textContent).toContain("The activity log could not be loaded."),
+    );
+    table()!.querySelector<HTMLElement>("[data-next-page]")!.click();
   }
   await vi.waitFor(() => expect(table()?.textContent).toContain("Earlier entry"));
   expect(table()?.textContent).not.toContain("Latest entry");

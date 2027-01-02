@@ -318,7 +318,11 @@ export class ActivityLogScreen extends LitElement {
         .pageRangeLabel=${pageRangeLabel}
         previousPageLabel=${t("table.previous_page")}
         nextPageLabel=${t("table.next_page")}
-        @wt-page-change=${(event: CustomEvent<{ page: number }>) => this.#pages.move(event.detail.page)}
+        @wt-page-change=${(event: CustomEvent<{ page: number }>) => {
+          if (this.#queries.failing("listActivity") && this.#pages.page === event.detail.page)
+            void this.#pages.reload();
+          else this.#pages.move(event.detail.page);
+        }}
         .loading=${!current && !failure}
         .loadingMessage=${t("activity.loading")}
         .emptyMessage=${failure ? "" : tableNoMatches()}
