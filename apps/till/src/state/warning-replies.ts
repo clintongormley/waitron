@@ -37,14 +37,6 @@ export function warningAnswerKey(at: TableWarningAnswer | { partyId: string; due
   return `${at.partyId} ${at.dueAt}`;
 }
 
-export function answeringWarning(
-  pending: ReadonlySet<string>,
-  table: TableState,
-  warning: TableWarning,
-): boolean {
-  return pending.has(warningAnswerKey({ partyId: table.party!.id, dueAt: warning.dueAt }));
-}
-
 export function warningAnswerDetail(table: TableState, reply: WarningReply): TableWarningAnswer {
   if (reply.answer === "acknowledge")
     return {

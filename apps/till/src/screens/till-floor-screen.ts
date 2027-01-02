@@ -69,7 +69,6 @@ import type { TillApi } from "../api/client.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
 import { delayUntil, nextCountdownChange, reminderDueAt } from "../state/release-reminder.js";
 import { nextMapJobMinute } from "../state/floor-look.js";
-import { warningAnswerDetail, type WarningReply } from "../state/warning-replies.js";
 
 import { helpAnchorStyles, helpBadge } from "../widgets/help-badge.js";
 import {
@@ -679,10 +678,7 @@ export class TillFloorScreen extends LitElement {
             moveDelivery: this.canChangeToday ? this.#deliveryMove.open : undefined,
             moveBooking: this.canChangeToday ? this.#bookingMove : undefined,
             moving: (table) => this.#layoutEdits.isSending(table.id),
-            answer: this.canAnswerWarnings
-              ? (table, reply) => this.#onWarningAnswer(table, reply)
-              : undefined,
-            answering: this.answeringWarnings,
+            answering: this.canAnswerWarnings ? this.answeringWarnings : undefined,
           });
     this.#jobChange = this.#showAllZones
       ? nextJobMinute(
@@ -888,11 +884,6 @@ export class TillFloorScreen extends LitElement {
       offline: this.offlineAt !== undefined,
       open: (shown) => this.#tableDialogs.openTable(shown),
     });
-  }
-
-  #onWarningAnswer(table: TableState, reply: WarningReply): void {
-    if (this.offlineAt !== undefined) return;
-    this.#emit("table-warning-answer", warningAnswerDetail(table, reply));
   }
 }
 

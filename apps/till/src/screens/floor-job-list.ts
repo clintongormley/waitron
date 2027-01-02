@@ -27,20 +27,13 @@ import {
   signalOf,
   tableWarning,
   type StationReady,
-  type TableWarning,
 } from "../state/table-signals.js";
 import { undoBar } from "./draft-undo.js";
 import { LANDSCAPE_PHONE, POS_WIDE } from "../widgets/chooser-styles.js";
 import { dishQuantityText } from "../widgets/dish-format.js";
 import type { FloorBookingMove } from "../widgets/floor-move-booking.js";
-import {
-  answeringWarning,
-  warningAnswerDetail,
-  warningAnswerKey,
-  warningReplies,
-  warningReplyText,
-  type WarningReply,
-} from "../state/warning-replies.js";
+import { warningAnswerButton } from "../widgets/table-status.js";
+import { warningReplies } from "../state/warning-replies.js";
 
 interface ListActions {
   open: (table: TableState, job?: FloorOrderOpen) => void;
@@ -57,8 +50,8 @@ interface ListActions {
   moveDelivery?: (table: TableState) => void;
   moveBooking?: FloorBookingMove;
   moving: (table: TableState) => boolean;
-  answer?: (table: TableState, reply: WarningReply) => void;
-  answering: ReadonlySet<string>;
+  /** The answers being sent; absent where this device may not answer a warning. */
+  answering?: ReadonlySet<string>;
 }
 
 type RowActions = Pick<ListActions, "open" | "rooms" | "offline">;
@@ -279,15 +272,15 @@ export function floorStationList(
 function guestAnswer({ kind, table, name, text }: FloorOtherJob, actions: ListActions) {
   if (kind === "clearing")
     return action(t("floor.job_cleared"), name, () => actions.clear(table), actions.offline);
-  const answer = actions.answer;
-  if (!answer || (kind !== "calling" && kind !== "sat_down" && kind !== "allergy")) return nothing;
-  const reply: WarningReply = { answer: "acknowledge", warning: signalOf(table.signals, kind)! };
-  const key = warningAnswerKey(warningAnswerDetail(table, reply));
-  return action(
-    warningReplyText(reply),
+  const { answering, offline } = actions;
+  if (!answering || (kind !== "calling" && kind !== "sat_down" && kind !== "allergy"))
+    return nothing;
+  return warningAnswerButton(
+    table,
+    { answer: "acknowledge", warning: signalOf(table.signals, kind)! },
     kind === "calling" ? name : `${text} · ${name}`,
-    () => answer(table, reply),
-    actions.offline || actions.answering.has(key),
+    answering,
+    offline,
   );
 }
 
@@ -348,6 +341,7 @@ function otherRows({ other, orders }: Jobs, actions: ListActions, now: number) {
                 details,
               );
             }
+            const { answering } = actions;
             const warning = kind === "table-warning" ? tableWarning(table.signals) : undefined;
             const direct = floorOrderAction(table, kind);
             const shortcut = direct?.kind === "fire" ? actions.canFire : actions.canPay;
@@ -364,10 +358,10 @@ function otherRows({ other, orders }: Jobs, actions: ListActions, now: number) {
                       () => actions.move!(table),
                       actions.moving(table),
                     )
-                  : warning && actions.answer
-                    ? warningAnswers(table, warning, actions.answer, (text, run) =>
-                        actionFor(text, run, answeringWarning(actions.answering, table, warning)),
-                      )
+                  : warning && answering
+                    ? html`${warningReplies(warning).map((reply) =>
+                        warningAnswerButton(table, reply, label, answering, actions.offline),
+                      )}`
                     : kind === "delivery" && actions.moveDelivery && table.movableDeliveries?.length
                       ? actionFor(t("floor.move_delivery"), () => actions.moveDelivery!(table))
                       : guestAnswer(job, actions);
@@ -375,18 +369,6 @@ function otherRows({ other, orders }: Jobs, actions: ListActions, now: number) {
           },
         )}
       </ul> `;
-}
-
-function warningAnswers(
-  table: TableState,
-  warning: TableWarning,
-  answer: NonNullable<ListActions["answer"]>,
-  actionFor: (text: string, run: () => void) => TemplateResult,
-): TemplateResult {
-  const buttons = warningReplies(warning).map((reply) =>
-    actionFor(warningReplyText(reply), () => answer(table, reply)),
-  );
-  return html`${buttons}`;
 }
 
 export function floorJobList(jobs: Jobs, now: number, actions: ListActions): TemplateResult {
