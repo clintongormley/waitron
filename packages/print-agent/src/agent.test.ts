@@ -784,6 +784,18 @@ describe("createAgent — phases", () => {
 });
 
 describe("createAgent — setup controls", () => {
+  it("still takes new settings after a disk failure refused the first try", async () => {
+    const host = fakeHost({ config: CONFIG });
+    const save = vi.spyOn(host, "saveConfig").mockRejectedValueOnce(new Error("ENOSPC"));
+    const agent = createAgent({ host, client: client() });
+    const moved = { serverUrl: "http://b.test", name: "bar-pi" };
+
+    await expect(agent.configure(moved)).rejects.toThrow("ENOSPC");
+    expect(await agent.configure(moved)).toBe(true);
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(await host.config()).toEqual(moved);
+  });
+
   it.each(["beginNetworkReset", "cancelNetworkReset"] as const)(
     "%s cancels a held pull before queuing the action",
     async (action) => {
@@ -1196,6 +1208,19 @@ describe("createAgent — on-node self-enrol", () => {
     await createAgent({ host, client: c }).runOnce();
     expect(await host.token()).toBe("id.secret");
     expect(c.join).not.toHaveBeenCalled(); // never falls through to the manual path
+  });
+
+  it("forgets an earlier denied request once its own box enrols it", async () => {
+    const host = fakeHost({
+      config: { ...CONFIG, pendingVerificationNumber: "07", previouslyDenied: true },
+    });
+    const c = client({ enrolSelf: vi.fn(async () => okR({ token: "id.secret" })) });
+    const agent = createAgent({ host, client: c });
+    await agent.runOnce();
+    expect((await agent.setupSnapshot()).joined).toBe(true);
+    const saved = await host.config();
+    expect(saved?.pendingVerificationNumber).toBeUndefined();
+    expect(saved?.previouslyDenied).toBeUndefined();
   });
 
   it("on a device: self-enrol refused → falls through to the existing knock", async () => {

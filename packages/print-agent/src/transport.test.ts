@@ -9,6 +9,7 @@ import {
   NetworkTcpTransport,
   RoutingTransport,
   UsbTransport,
+  isPrintSendFailureCode,
   printSendFailureCode,
 } from "./transport.js";
 import type { PrinterTarget, Transport } from "./transport.js";
@@ -23,6 +24,21 @@ function target(overrides: Partial<PrinterTarget>): PrinterTarget {
     ...overrides,
   };
 }
+
+describe("isPrintSendFailureCode", () => {
+  it.each([
+    "print_job.could_not_connect",
+    "print_job.connection_refused",
+    "print_job.stopped_answering",
+    "print_job.delivery_failed",
+  ])("recognises %s", (code) => {
+    expect(isPrintSendFailureCode(code)).toBe(true);
+  });
+
+  it.each(["print_job.unknown_reason", "EPIPE", null])("refuses %s", (code) => {
+    expect(isPrintSendFailureCode(code)).toBe(false);
+  });
+});
 
 describe("FakeSink", () => {
   it("records each printer id + byte payload in send order", async () => {
