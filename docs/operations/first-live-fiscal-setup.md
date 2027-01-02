@@ -24,7 +24,7 @@ The box must run a Waitron release. None has been published yet. On any other bu
 after a Live setup is refused as `server.unreleased_build` and the recovery page says "Waitron
 is not installed correctly on this box". Choose **Technical details** at the bottom to see the code.
 
-Choose **Start a new restaurant** in the local setup wizard and enter the administrator details.
+Choose **Start a new venue** in the local setup wizard and enter the administrator details.
 If you start empty for a Spanish venue that files with AEAT, choose the certificate before you
 enter the venue details. Check the tax ID and legal name the certificate supplies, and correct
 the legal name if needed. If you imported a prepared configuration, review whether it belongs

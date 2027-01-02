@@ -1357,12 +1357,12 @@ describe("setup-done-screen", () => {
     [
       "en-GB",
       "Print the QR code for this box",
-      "Print the QR code and attach it to this box. Every box in the restaurant has one: if the main box fails, scan the QR code on a spare with a till or phone on the venue's network to switch to that spare.",
+      "Print the QR code and attach it to this box. Every box in the venue has one: if the main box fails, scan the QR code on a spare with a till or phone on the venue's network to switch to that spare.",
       "Print QR code",
     ],
     ["es-ES", setupEs["done.task.label"], setupEs["done.label.why"], setupEs["done.label.print"]],
   ] as const)(
-    "offers this box's own label on a new restaurant's finished page (%s)",
+    "offers this box's own label on a new venue's finished page (%s)",
     async (locale, heading, why, button) => {
       setLocale(locale);
       const printFrame = vi.fn<(view: Window) => void>();
@@ -2287,7 +2287,7 @@ describe("the joining page", () => {
   const SPARE = "https://box-41aa.waitron.local";
   const SWITCH_PAGE = "https://box-41aa.waitron.local/handover/emergency";
   const LOST_EN =
-    "This page can no longer reach this box. This usually happens after it restarts to join: it then uses the restaurant's own security certificate, which this browser has not accepted. The Servers page on the main box shows this box's status if it is listed.";
+    "This page can no longer reach this box. This usually happens after it restarts to join: it then uses the venue's own security certificate, which this browser has not accepted. The Servers page on the main box shows this box's status if it is listed.";
   const json = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), {
       status,
@@ -2428,15 +2428,11 @@ describe("the joining page", () => {
   });
 
   it.each([
-    [
-      "en-GB",
-      "waiting",
-      "Joining. Waiting for the main box to send its copy of the restaurant's data.",
-    ],
+    ["en-GB", "waiting", "Joining. Waiting for the main box to send its copy of the venue's data."],
     [
       "en-GB",
       "restoring",
-      "Joining. Copying the restaurant's data from the main box. The main box keeps selling.",
+      "Joining. Copying the venue's data from the main box. The main box keeps selling.",
     ],
     ["en-GB", "ready", "Joining. The copy is complete and this box is restarting."],
     ["es-ES", "waiting", setupEs["done.joining.copy_waiting"]],
@@ -2464,7 +2460,7 @@ describe("the joining page", () => {
     answer = { adoption: "ended", reason: "removed" };
     await vi.waitFor(() =>
       expect(statusText(el)).toBe(
-        `Someone chose "Remove from venue" on the main box before the first copy of the restaurant's data arrived. This box has stopped waiting and will not become the spare.`,
+        `Someone chose "Remove from venue" on the main box before the first copy of the venue's data arrived. This box has stopped waiting and will not become the spare.`,
       ),
     );
     expect(status(el)).toBe(liveStatus);
@@ -2496,7 +2492,7 @@ describe("the joining page", () => {
       { serversUrl: SERVERS, lostAfterMs: 20, lostPollIntervalMs: 6 },
       () => Promise.resolve(json({ adoption: "pending", copy })),
     );
-    await vi.waitFor(() => expect(statusText(el)).toContain("Copying the restaurant's data"));
+    await vi.waitFor(() => expect(statusText(el)).toContain("Copying the venue's data"));
     const liveStatus = status(el);
     expect(q(el, "[data-test=older-box-guide]")).toBeNull();
 
@@ -2636,7 +2632,7 @@ describe("the joining page", () => {
         },
       );
       const copying =
-        "Joining. Copying the restaurant's data from the main box. The main box keeps selling.";
+        "Joining. Copying the venue's data from the main box. The main box keeps selling.";
       await vi.waitFor(() => expect(statusText(el)).toBe(copying));
       await vi.waitFor(() => expect(boxCalls).toBeGreaterThan(4));
       expect(statusText(el)).toBe(copying);
@@ -2840,7 +2836,7 @@ describe("the joining page", () => {
     const { el } = await mountJoining([unreachable], { serversUrl: SERVERS, lostAfterMs: 0 });
     await vi.waitFor(() =>
       expect(statusText(el)).toBe(
-        "Esta página ya no puede comunicarse con este servidor. Suele pasar después de que se reinicie para unirse: entonces usa el certificado de seguridad propio del restaurante, que este navegador no ha aceptado. La página Servidores del servidor principal muestra el estado de este servidor si figura en la lista.",
+        "Esta página ya no puede comunicarse con este servidor. Suele pasar después de que se reinicie para unirse: entonces usa el certificado de seguridad propio del local, que este navegador no ha aceptado. La página Servidores del servidor principal muestra el estado de este servidor si figura en la lista.",
       ),
     );
   });

@@ -1524,23 +1524,23 @@ in A129; the receipts are in the profile's header.
 
 The title, the lines under it and whether **Try again** stands there are fixed, chosen by the error
 code from one table (`START_FAILURE_CAUSES`, `apps/server/src/start-failure-cause.ts`), in the
-page's language. On a version that does not work, the lines also depend on which of the restaurant's boxes this is and, on a main box, on whether the host installs new versions by itself. Each request for the page asks the host at most once (`apps/server/src/start-failure-install.ts`). The rows and forms for **Recover from backup**, **Set up again**, **Discard this recovery**
+page's language. On a version that does not work, the lines also depend on which of the venue's boxes this is and, on a main box, on whether the host installs new versions by itself. Each request for the page asks the host at most once (`apps/server/src/start-failure-install.ts`). The rows and forms for **Recover from backup**, **Set up again**, **Discard this recovery**
 and **Reset this box** warn about possible loss. A code the table does not hold gives "Waitron did not start".
 
 Each way out the box allows is a row that opens a page of its own (`/?safe`, `/?go-back`,
 `/?reset`, `/?discard`, `/?recover`, `/?set-up`, `/?setup`), over HTTPS only. For damaged data or settings, **Open setup**
-asks for the administrator password when the box can read it. A readable restaurant with no
+asks for the administrator password when the box can read it. A readable venue with no
 administrator password has no row. Only the last browser to open setup can use the two choices.
 **Back** ends that permission. The box checks its role again before moving files. **Start in safe mode** stands only where the page names
-no cause. On the page for wrong data, a spare or replaced box, or a spare taking over, shows **Try again** and no form, and refuses that form posted directly: the restaurant sells, or may sell, on another box. On all but the spare taking over, the title says that this is not the main box. Below come the steps to the spare box, or to another box for a live restaurant, where the
+no cause. On the page for wrong data, a spare or replaced box, or a spare taking over, shows **Try again** and no form, and refuses that form posted directly: the venue sells, or may sell, on another box. On all but the spare taking over, the title says that this is not the main box. Below come the steps to the spare box, or to another box for a live venue, where the
 cause and the box's place in the pair call for them. The place is read once, from the closed databases
 and the marks beside them, when the page is built (`apps/server/src/start-failure-box.ts`); files that
 do not say, or a main box whose chart cannot be read, give both ways where the cause calls for steps to
 another box, and only the first where it calls for the spare: "If another box is already set up
-for this restaurant" and "If no other box is set up for this restaurant". A page over
+for this venue" and "If no other box is set up for this venue". A page over
 a stuck program reads nothing and says nothing of another box. A box whose move to another box is
 open says nothing of it until it has signed its filing away (`filing_relinquished`); from then on,
-as on a replaced box, it says "This restaurant now sells on another box."
+as on a replaced box, it says "This venue now sells on another box."
 
 The page says “A report has been
 sent to Waitron.” once Cloud has accepted a report of that failure
@@ -1578,7 +1578,7 @@ error's name and message, the stack, each `caused by` in its cause chain up to f
 read from the whole file so the tail's line cap cannot cut it off, and only when no later start
 began; in the tail each failure's `detail` is laid out on its own lines. A box the append-only
 check stopped while trading (`refused` in `recovery.json`, `apps/server/src/append-only-watch.ts`)
-is headed "Waitron stopped to protect this restaurant's invoices", and its report has "Stopped while running." where the count would be and no failed
+is headed "Waitron stopped to protect this venue's invoices", and its report has "Stopped while running." where the count would be and no failed
 start's detail, because the start before it did not fail. The trigger names that stopped it are
 recorded with the refusal (`refusedTriggers`) and put under that line in the report, one line for each list
 that holds a name: "Missing triggers:" and "Changed triggers:". `/recovery-api/status` reports
@@ -1874,7 +1874,7 @@ Where they show, or cannot rule out, that another box took over, the box first w
 mark, so a later restore of its own backup still asks whether the other box is gone. A box with no `WAITRON_NODE_ID` writes none.
 After either kind of Move, the browser that chose **Recover from backup** carries `?recover=backup`
 through the restart. On an unclaimed box, Setup consumes it and opens **Join or recover an
-existing restaurant**. **Set up again** opens ordinary setup.
+existing venue**. **Set up again** opens ordinary setup.
 
 The Move inventory derives from `STATE_LAYOUT` and `FIRST_SETUP_HOST_FILES`, keeping locks,
 records, logs and spare files. An unjoined box keeps its TLS authority; a joined box sets that

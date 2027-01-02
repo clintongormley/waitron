@@ -78,7 +78,7 @@ only one person should recover this taxpayer at a time.
 ## Choose your copy {#source}
 
 On a new box you do not need to install its certificate: accept your browser's warning and
-choose **Join or recover** on the first screen. On "Join or recover an existing restaurant", choose **Restore from my backup location** for a scheduled backup or live backup in your own storage, or **Restore from backup** for a local file. For a Waitron Cloud
+choose **Join or recover** on the first screen. On "Join or recover an existing venue", choose **Restore from my backup location** for a scheduled backup or live backup in your own storage, or **Restore from backup** for a local file. For a Waitron Cloud
 copy, choose **Restore from backup** and then **Restore from Waitron Cloud**.
 
 **Add a spare box**: this box joins the primary and keeps a copy of the restaurant's data.
@@ -156,7 +156,7 @@ Choose **Restore backup**.
 If you see "The old box was active recently, so it may still be working" while reviewing a live backup in Waitron Cloud, make sure the old box is switched off, wait 11 minutes and choose **Review backup** again.
 
 If you see "This box cannot restore this backup", **Choose another backup** takes you back
-to "Join or recover an existing restaurant". For Waitron Cloud, it takes you back to the list of
+to "Join or recover an existing venue". For Waitron Cloud, it takes you back to the list of
 copies.
 
 Keep earlier recovery packs. You may need one of their master keys to open a backup.
@@ -269,7 +269,7 @@ If an earlier restore choice is still saved, it will run when the box starts. Ch
 Until you choose the restore button, the page keeps what you entered only while it stays open.
 Changing the file, backup location details or key discards what it checked, and a reload opens the page's
 first screen; from there choose **Join or recover**, or on "Set up this box" **Join or recover a
-restaurant** (**Recover a restaurant** when that page has found another Waitron box), and start the
+venue** (**Recover a venue** when that page has found another Waitron box), and start the
 restore again. If the box refuses the
 restore, the page returns to the form or to "Restore this backup?". The page keeps the key you used to open a backup file or live backup. Enter the key again when the recovery details ask for it.
 

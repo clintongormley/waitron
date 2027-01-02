@@ -719,10 +719,10 @@ describe("the backup location's page before", () => {
 
 describe("the old-box question on the page before", () => {
   it.each([
-    [LIVE, `A box of this restaurant was still running on ${localTime(LAST_WRITE, "absolute")}.`],
+    [LIVE, `A box of this venue was still running on ${localTime(LAST_WRITE, "absolute")}.`],
     [
       { code: "restore.stream_source_live", params: { lastChangeAt: "not a time" } },
-      "A box of this restaurant was still running on not a time.",
+      "A box of this venue was still running on not a time.",
     ],
     [UNCHECKED, null],
     [{ code: "restore.stream_source_live", params: {} }, null],

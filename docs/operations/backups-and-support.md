@@ -34,8 +34,8 @@ your only box. Restoring a full backup can lose sales made after that backup.
 ## Recover from an interrupted first setup
 
 If the repair page offers **Start again**, choose it. After the box restarts, choose **Join or
-recover a restaurant**. If the page offers **Recover from backup**, choose that to open
-**Join or recover an existing restaurant** after the restart. If another box is running Waitron, choose **Add
+recover a venue**. If the page offers **Recover from backup**, choose that to open
+**Join or recover an existing venue** after the restart. If another box is running Waitron, choose **Add
 this box as a spare** when offered. Continue as the main box only if any replacement box is
 switched off for good. Either way, Waitron sets the old files aside.
 [Restore as on a new box](hour-recovery.md#recover-while-first-setup-is-blocked). Keep

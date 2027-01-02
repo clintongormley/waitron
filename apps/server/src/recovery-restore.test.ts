@@ -141,8 +141,8 @@ it.each(["provisioning.database_ahead", "server.unreleased_build"])(
       const stop = f.app.startRetry();
       try {
         const html = await (await f.request("/")).text();
-        expect.soft(html).toContain("<h2>Recover the restaurant on another box</h2>");
-        expect(html).not.toContain("This restaurant now sells on another box");
+        expect.soft(html).toContain("<h2>Recover the venue on another box</h2>");
+        expect(html).not.toContain("This venue now sells on another box");
         expect(html).not.toContain(">Try again</button>");
         expect((await f.request("/recovery-api/retry", "")).status).toBe(409);
         expect((await f.discard()).status).toBe(409);
@@ -177,9 +177,7 @@ it.each([
     expect(html).toContain("Technical details");
     expect(html).toContain(">Try again</button>");
     expect.soft(html).toContain("How to set up Waitron");
-    expect
-      .soft(html)
-      .toMatch(/Try again<\/button>[^]*<h2>Recover the restaurant on another box<\/h2>/);
+    expect.soft(html).toMatch(/Try again<\/button>[^]*<h2>Recover the venue on another box<\/h2>/);
     expect(html).not.toContain("Save a backup");
     expect(html.match(/<form /g)).toHaveLength(1);
     expect(await (await f.request("/?report")).text()).toContain("/recovery-api/report");

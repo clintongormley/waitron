@@ -84,7 +84,7 @@ differences on top of ten quiet minutes (`apps/server/src/restore-stream.test.ts
 shutdown confirmation case). There is no checkbox to override this check.
 
 If the box cannot use the copy, "This box cannot restore this backup" gives the reason.
-**Choose another backup** returns to "Join or recover an existing restaurant". For Cloud, it returns
+**Choose another backup** returns to "Join or recover an existing venue". For Cloud, it returns
 to the Cloud page and its list of copies (`restore-check.ts`, `restore.cannot.another`).
 
 Use the master key for the copy. Choose its recovery pack PDF, scan the pack or type the key.
@@ -123,7 +123,7 @@ If another box is running Waitron and you see **Add this box as a spare**, choos
 the restart, enter the main box’s address to join it. To continue with recovery or a fresh
 setup on this box, choose **Set up this box as the main Waitron server**. Confirm that choice
 or **Start again** only if any replacement box is switched off for good. The box sets its old files aside and
-restarts. After **Start again**, choose **Join or recover a restaurant**. After **Recover from backup**, the page
+restarts. After **Start again**, choose **Join or recover a venue**. After **Recover from backup**, the page
 opens that choice of recovery sources for you. Choose your copy and follow
 [Check the selected copy](#check-the-selected-copy) and [Start the restore](#start-the-restore).
 

@@ -39,7 +39,7 @@ afterEach(() => {
 });
 
 describe("setup-mode-screen", () => {
-  it("USB offers Prepare, Start a new restaurant and Join or recover, sharing rounded edges", async () => {
+  it("USB offers Prepare, Start a new venue and Join or recover, sharing rounded edges", async () => {
     const { el, host } = await mountWidget<SetupModeScreen>("setup-mode-screen", {
       installationOrigin: "usb",
       environment: "preproduction",
@@ -80,7 +80,7 @@ describe("setup-mode-screen", () => {
     expect(q(el, "[data-test=choose-live]")).not.toBeNull();
   });
 
-  it("offers Demo, Prepare, Start a new restaurant and Join or recover as four rows, each a whole-row choice", async () => {
+  it("offers Demo, Prepare, Start a new venue and Join or recover as four rows, each a whole-row choice", async () => {
     const { el } = await mountWidget<SetupModeScreen>("setup-mode-screen", {});
     expect(text(q(el, "h1")!)).toBe("Set up this box");
     const rows = [...el.shadowRoot!.querySelectorAll(".choices > wt-choice-row")];
@@ -92,9 +92,9 @@ describe("setup-mode-screen", () => {
     ]);
     expect(rows.map((row) => row.getAttribute("heading"))).toEqual([
       "Demo",
-      "Prepare your restaurant",
-      "Start a new restaurant",
-      "Join or recover a restaurant",
+      "Prepare your venue",
+      "Start a new venue",
+      "Join or recover a venue",
     ]);
     expect(rows.map((row) => text(row))).toEqual([
       "A practice box. Nothing is sent to the tax agency, so it is safe to explore and throw away.",
@@ -147,7 +147,7 @@ describe("setup-mode-screen", () => {
       });
       expect(text(q(el, "h1")!)).toBe("Set up this box");
       expect(text(q(el, "[data-test=other-box]")!)).toBe(
-        "Another Waitron box is already running a restaurant on this network.",
+        "Another Waitron box is already running a venue on this network.",
       );
       const lists = [...el.shadowRoot!.querySelectorAll(".choices")];
       expect(lists).toHaveLength(2);
@@ -161,7 +161,7 @@ describe("setup-mode-screen", () => {
         {
           test: "choose-join-spare",
           heading: "Join it as a spare",
-          copy: "Add this box as a spare for the restaurant that's already running. It can take over if the main box fails.",
+          copy: "Add this box as a spare for the venue that's already running. It can take over if the main box fails.",
         },
       ]);
       expect(rowsOf(lists[1]!).map((row) => row.test)).toEqual([
@@ -172,7 +172,7 @@ describe("setup-mode-screen", () => {
       ]);
       expect(rowsOf(lists[1]!)[3]).toEqual({
         test: "choose-recover",
-        heading: "Recover a restaurant",
+        heading: "Recover a venue",
         copy: "",
       });
       const heading = q(el, "h2")!;
@@ -186,7 +186,7 @@ describe("setup-mode-screen", () => {
       expect(q(el, "[data-test=choose-existing]")).toBeNull();
     });
 
-    it("a production box offers Join it as a spare, Start a new restaurant and Recover a restaurant only", async () => {
+    it("a production box offers Join it as a spare, Start a new venue and Recover a venue only", async () => {
       const { el } = await mountWidget<SetupModeScreen>("setup-mode-screen", {
         environment: "production",
         otherBoxFound: true,
@@ -206,7 +206,7 @@ describe("setup-mode-screen", () => {
       expect(events).toEqual([{ kind: "goto", detail: { screen: "connect" } }]);
     });
 
-    it("Recover a restaurant opens the join-or-recover choice page, writing no mode", async () => {
+    it("Recover a venue opens the join-or-recover choice page, writing no mode", async () => {
       const { el, host } = await mountWidget<SetupModeScreen>("setup-mode-screen", {
         otherBoxFound: true,
       });
@@ -327,14 +327,14 @@ describe("setup-mode-screen", () => {
   });
 
   it.each(["production", "preproduction"] as const)(
-    "draws no production line: the Start a new restaurant choice says sales go to AEAT (%s)",
+    "draws no production line: the Start a new venue choice says sales go to AEAT (%s)",
     async (environment) => {
       const { el } = await mountWidget<SetupModeScreen>("setup-mode-screen", { environment });
       expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
     },
   );
 
-  it("a production box draws Start a new restaurant and Join or recover a restaurant only", async () => {
+  it("a production box draws Start a new venue and Join or recover a venue only", async () => {
     const { el } = await mountWidget<SetupModeScreen>("setup-mode-screen", {
       environment: "production",
     });

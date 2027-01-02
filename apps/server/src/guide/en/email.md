@@ -21,8 +21,8 @@ the sender address. If the page says the saved sender address is not valid, choo
 If you add your own mail server, enter its settings and send a test to the administrator address. Setup tests only a mail server that offers a username-and-password login. If yours takes mail
 without a login, skip it when setup allows it. Otherwise, use a mail server with a login for setup.
 Then add yours in **System → Email**,
-where **Use authentication** can stay off. You can skip the mail server in **Start a new restaurant**, in development or when you
-are signed in to Waitron Cloud in **Prepare your restaurant**. A box connected to Cloud sends its
+where **Use authentication** can stay off. You can skip the mail server in **Start a new venue**, in development or when you
+are signed in to Waitron Cloud in **Prepare your venue**. A box connected to Cloud sends its
 emails through Cloud while it has no mail server of its own. Cloud does not send
 [some warnings about the box](box-status.md#emails), such as the one that the main box is waiting for its
 spare box. For those you need your own mail server. If you use your own mail server, saving it

@@ -88,7 +88,7 @@ export const shellEn = {
   "shell.provision.usb_demo_refused":
     "Demo isn't available on a box installed from the Waitron USB drive. Reload this page, then choose another option.",
   "shell.provision.throwaway_refused":
-    "This box is set up for real sales, so Demo and Prepare your restaurant aren't available. Reload this page, then choose another option.",
+    "This box is set up for real sales, so Demo and Prepare your venue aren't available. Reload this page, then choose another option.",
 
   "shell.disk_master_key.unavailable":
     "This box couldn't prepare its disk for the master key, because its disk service wasn't available. Try again in a minute.",
@@ -326,7 +326,7 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
   "shell.provision.usb_demo_refused":
     "Demostración no está disponible en un servidor instalado desde la memoria USB de Waitron. Recarga esta página y elige otra opción.",
   "shell.provision.throwaway_refused":
-    "Este servidor está preparado para ventas reales, así que Demostración y Prepara tu restaurante no están disponibles. Recarga esta página y elige otra opción.",
+    "Este servidor está preparado para ventas reales, así que Demostración y Prepara tu local no están disponibles. Recarga esta página y elige otra opción.",
 
   "shell.disk_master_key.unavailable":
     "Este servidor no ha podido preparar su disco para la clave maestra, porque su servicio de disco no estaba disponible. Vuelve a intentarlo en un minuto.",
@@ -565,7 +565,7 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.provision.usb_demo_refused":
     "Demostració no està disponible en un servidor instal·lat des de la memòria USB de Waitron. Torna a carregar la pàgina i tria una altra opció.",
   "shell.provision.throwaway_refused":
-    "El servidor està preparat per a vendes reals i no hi ha disponibles les opcions Demostració i Prepara el teu restaurant. Torna a carregar la pàgina i tria una altra opció.",
+    "El servidor està preparat per a vendes reals i no hi ha disponibles les opcions Demostració i Prepara el teu local. Torna a carregar la pàgina i tria una altra opció.",
 
   "shell.disk_master_key.unavailable":
     "El servidor no ha pogut preparar el disc per a la clau mestra perquè el servei de disc no estava disponible. Torna-ho a provar d’aquí a un minut.",
@@ -808,7 +808,7 @@ export const shellValencia = {
   "shell.provision.usb_demo_refused":
     "Demostració no està disponible en un servidor instal·lat des de la memòria USB de Waitron. Torna a carregar la pàgina i tria una altra opció.",
   "shell.provision.throwaway_refused":
-    "El servidor està preparat per a vendes reals i no hi ha disponibles les opcions Demostració i Prepara el teu restaurant. Torna a carregar la pàgina i tria una altra opció.",
+    "El servidor està preparat per a vendes reals i no hi ha disponibles les opcions Demostració i Prepara el teu local. Torna a carregar la pàgina i tria una altra opció.",
   "shell.adopt.vault_not_empty":
     "Este servidor no s’ha incorporat perquè té claus guardades d’altres serveis que ja no es podrien tornar a llegir després de la incorporació. No s’ha canviat res.",
   "shell.adopt.vault_key_differs":

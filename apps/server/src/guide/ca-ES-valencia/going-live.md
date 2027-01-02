@@ -90,7 +90,7 @@ Connecta el servidor nou a la xarxa del local i encén-lo. Mentres el de prepara
 
 En la pàgina del certificat del servidor nou pot aparéixer l’avís «Si el local ja usa Waitron per a vendes reals, no instal·les este certificat.» Les vendes del servidor de preparació són de prova. Comprova que l’adreça és la del servidor nou, instal·la’n el certificat i continua.
 
-Tria **Inicia un restaurant nou**. Si la configuració ha trobat el servidor de preparació, oferix primer **Unix-te com a servidor de reserva**: no tries esta opció. **Inicia un restaurant nou** és davall, a **Altres opcions**. Activa **Entenc que no es pot desfer** i confirma-ho. Des d’aquell moment, este servidor envia totes les vendes a l’AEAT.
+Tria **Inicia un local nou**. Si la configuració ha trobat el servidor de preparació, oferix primer **Unix-te com a servidor de reserva**: no tries esta opció. **Inicia un local nou** és davall, a **Altres opcions**. Activa **Entenc que no es pot desfer** i confirma-ho. Des d’aquell moment, este servidor envia totes les vendes a l’AEAT.
 
 A **Importa una configuració**, tria el fitxer, introduïx-ne la contrasenya i tria **Revisa la configuració**. Tria **Mateix NIF** si ha d’emetre les factures la mateixa empresa, o **NIF nou** si les ha d’emetre una altra. Després ompli les dades del teu compte, comprova les dades del local i afig el certificat. Si uses el teu propi servidor de correu, introduïx-ne les dades i tria **Envia un missatge de prova**. Revisa el resum, tria **Activa este servidor** i mantín la pàgina oberta fins que acabe. Si et pregunta si l’hora és correcta, comprova-la i respon.
 

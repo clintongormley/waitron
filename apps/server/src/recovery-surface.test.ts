@@ -778,9 +778,7 @@ describe("a box the running server stopped", () => {
 
   it("shows no names line for a refusal that recorded none", async () => {
     const { page, both } = await reportAndPage(appFor({ ...refused, refusedTriggers: undefined }));
-    expect(page.body).toContain(
-      "<h1>Waitron stopped to protect this restaurant&#39;s invoices</h1>",
-    );
+    expect(page.body).toContain("<h1>Waitron stopped to protect this venue&#39;s invoices</h1>");
     expect(both).not.toContain("Missing triggers");
     expect(both).not.toContain("Changed triggers");
   });
@@ -1062,8 +1060,8 @@ describe("recoveryApp's Start again choice", () => {
     digest: "d".repeat(64),
   };
   const FOUND = {
-    "en-GB": "There is data on this box that may belong to a restaurant.",
-    "es-ES": "En este servidor hay datos que pueden ser de un restaurante.",
+    "en-GB": "There is data on this box that may belong to a venue.",
+    "es-ES": "En este servidor hay datos que pueden ser de un local.",
   };
   const AGAIN = {
     "en-GB": "<h1>Setting up this box again did not finish</h1>",

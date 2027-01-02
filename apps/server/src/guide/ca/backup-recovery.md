@@ -99,7 +99,7 @@ al mateix contribuent.
 ## Tria la còpia {#source}
 
 En un servidor nou no cal instal·lar el certificat. Accepta l’avís del navegador i tria **Uneix-te o
-recupera** a la primera pantalla. A «Uneix-te a un restaurant existent o recupera’l», tria segons on tens la còpia.
+recupera** a la primera pantalla. A «Uneix-te a un local existent o recupera’l», tria segons on tens la còpia.
 
 Per a una còpia programada o la còpia en directe al teu emmagatzematge, tria **Restaura des de la meva ubicació de la còpia de seguretat**.
 Omple **Nom del contenidor**, **Regió** i **Carpeta** i introdueix les dues claus d’accés del proveïdor. Si no fas
@@ -181,7 +181,7 @@ Tria **Restaura la còpia**.
 Si veus «El servidor anterior ha tingut activitat fa poc i pot ser que encara funcioni» en revisar una còpia en directe de Cloud, assegura’t que el servidor anterior estigui apagat, espera 11 minuts i torna a triar **Revisa la còpia**.
 
 Si veus «Aquest servidor no pot restaurar aquesta còpia», **Tria una altra còpia** et torna a
-«Uneix-te a un restaurant existent o recupera’l». Per a una còpia de Waitron Cloud, et torna a la llista de
+«Uneix-te a un local existent o recupera’l». Per a una còpia de Waitron Cloud, et torna a la llista de
 còpies.
 
 Conserva els paquets de recuperació anteriors. Potser et caldrà una de les claus mestres per obrir una còpia.
@@ -311,8 +311,8 @@ Fins que prems el botó de restauració, la pàgina només conserva el que has i
 fitxer, les dades de la ubicació o la clau, es descarta el resultat de les comprovacions. Si tornes a carregar la
 pàgina, veuràs la primera pantalla.
 
-Tria **Uneix-te o recupera** o, a «Configura aquest servidor», **Uneix-te a un restaurant o recupera’l** (**Recupera
-un restaurant** si la pàgina ha trobat un altre servidor de Waitron) i torna a començar la restauració. Si el servidor
+Tria **Uneix-te o recupera** o, a «Configura aquest servidor», **Uneix-te a un local o recupera’l** (**Recupera
+un local** si la pàgina ha trobat un altre servidor de Waitron) i torna a començar la restauració. Si el servidor
 la rebutja, tornaràs al formulari o a «Vols restaurar aquesta còpia de seguretat?». La pàgina conserva la clau que has
 fet servir per obrir un fitxer o una còpia en directe. Torna a escriure-la quan el formulari de recuperació te la
 demani.

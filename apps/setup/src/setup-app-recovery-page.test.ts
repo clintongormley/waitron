@@ -251,7 +251,7 @@ it.each([false, true])(
     const { el, host, requests } = await stopped(sales, undefined, undefined, sales ? 0 : 2);
     expect(shown(el)).not.toContain("invoice records on this box");
     expect(shown(el)).toContain(
-      sales ? "Sales made after the last backup" : "Setup stopped before it finished",
+      sales ? "Sales after the last backup" : "Setup stopped before it finished",
     );
     expect(!!q(el, "recover-backup")).toBe(sales);
     expect(q(el, "technical-details")).toBeTruthy();
@@ -259,8 +259,8 @@ it.each([false, true])(
     if (sales) {
       const rows = [...el.shadowRoot!.querySelectorAll("wt-choice-row")];
       expect(rows.map((row) => [row.getAttribute("heading"), row.textContent!.trim()])).toEqual([
-        ["Recover from backup", "Sales made after the last backup may be lost."],
-        ["Set up again", "Only if there is no backup. The restaurant starts without its data."],
+        ["Recover from backup", "Sales after the last backup may be lost."],
+        ["Set up again", "Only if there is no backup. The venue starts without its data."],
       ]);
     }
     expect(
@@ -325,7 +325,7 @@ it.each([
     "If another box is running Waitron, either (a) add this box as a spare or (b) shut down the other box to set up this box as the main Waitron server.",
   );
   expect(shown(el)).not.toContain("Only if there is no backup");
-  expect(shown(el)).not.toContain("Sales made after the last backup");
+  expect(shown(el)).not.toContain("Sales after the last backup");
   expect(el.shadowRoot!.querySelector("input[type=checkbox]")).toBeNull();
   expect([...el.shadowRoot!.querySelectorAll("wt-choice-row")].map((row) => row.heading)).toEqual([
     "Add this box as a spare",
@@ -563,7 +563,7 @@ it.each([false, true])(
     await click(el, "start-again");
     await expect.poll(() => requests.filter((r) => r.path.endsWith("/resolution"))).toHaveLength(2);
     await expect.poll(() => q(el, "recover-backup")).not.toBeNull();
-    expect(shown(el)).toContain(salesReadable ? "Waitron did not start" : "this restaurant's data");
+    expect(shown(el)).toContain(salesReadable ? "Waitron did not start" : "this venue's data");
     expect(shown(el)).not.toContain("Request unsuccessful");
     expect(requests.filter((r) => r.path.endsWith("/recover"))).toHaveLength(1);
     await click(el, "start-again");
@@ -605,7 +605,7 @@ it.each([
 });
 
 it.each([
-  [false, 3, "Waitron cannot open this restaurant's data"],
+  [false, 3, "Waitron cannot open this venue's data"],
   [undefined, 3, "Waitron did not start"],
   [true, 0, "Waitron did not start"],
   [true, undefined, "Waitron did not start"],

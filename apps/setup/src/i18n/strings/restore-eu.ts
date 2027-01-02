@@ -152,7 +152,7 @@ export const restoreEu: Record<keyof typeof restoreEn, string> = {
   "live_source.export": "Ezarpenen esportazioa",
   "live_source.export_help_label": "Ezarpenak esportatzeari buruzko laguntza",
   "live_source.export_help":
-    "Aukeratu prestatu duzun jatetxetik edo oraingo jatetxetik esportatutako ezarpen zifratuak.",
+    "Aukeratu prestatu duzun lokaletik edo oraingo lokaletik esportatutako ezarpen zifratuak.",
   "live_source.passphrase": "Esportazioaren pasaesaldia",
   "live_source.passphrase_short": "Idatzi gutxienez 12 karaktereko pasaesaldia.",
   "live_source.passphrase_hint": "Esportatzean ezarritako pasaesaldia",
@@ -179,7 +179,7 @@ export const restoreEu: Record<keyof typeof restoreEn, string> = {
   "config_preview.module.staffing": "Langileen plangintza",
   "config_preview.module.bookings": "Erreserbak",
   "config_preview.reconnect.core": "Inprimagailuak",
-  "config_preview.choice_heading": "Norena da jatetxe hau?",
+  "config_preview.choice_heading": "Norena da lokal hau?",
   "config_preview.not_copied": "Salmentak eta zerga-erregistroak ez dira kopiatzen.",
   "config_preview.same.heading": "IFZ bera",
   "config_preview.same.copy": "{legalName} ({taxId})",

@@ -114,7 +114,7 @@ describe("setup-connect-screen: the address", () => {
   it.each([
     [
       "en-GB",
-      "This box joins the main box as a spare. It keeps an up-to-date copy of the restaurant's data and can take over if the main box fails.",
+      "This box joins the main box as a spare. It keeps an up-to-date copy of the venue's data and can take over if the main box fails.",
     ],
     ["es-ES", es["connect.intro"]],
     ["ca-ES-valencia", catalogues["ca-ES-valencia"]!["connect.intro"]],

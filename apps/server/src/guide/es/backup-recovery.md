@@ -82,7 +82,7 @@ Apaga el servidor anterior y coordínate con los otros locales: solo una persona
 ## Elige tu copia {#source}
 
 En un servidor nuevo no hace falta instalar su certificado: acepta el aviso del navegador
-y elige **Unirse o recuperar** en la primera pantalla. En «Unirse a un restaurante existente o
+y elige **Unirse o recuperar** en la primera pantalla. En «Unirse a un local existente o
 recuperarlo», elige **Restaurar desde mi ubicación de la copia de seguridad** para una copia programada o la copia en directo en tu
 propio almacenamiento, o **Restaurar desde una copia de seguridad** para un archivo local. Para una copia de Waitron Cloud, elige **Restaurar desde una copia
 de seguridad** y después **Restaurar desde Waitron Cloud**.
@@ -167,7 +167,7 @@ Elige **Restaurar la copia**.
 Si aparece «El servidor anterior ha estado activo hace poco, así que puede que siga funcionando» al revisar una copia en directo de Cloud, asegúrate de que el servidor anterior esté apagado, espera 11 minutos y vuelve a elegir **Revisar copia**.
 
 Si aparece «Este servidor no puede restaurar esta copia», **Elegir otra copia** te devuelve
-a «Unirse a un restaurante existente o recuperarlo». Para una copia de Waitron Cloud, te
+a «Unirse a un local existente o recuperarlo». Para una copia de Waitron Cloud, te
 devuelve a la lista de copias.
 
 Conserva los paquetes de recuperación anteriores. Puede que necesites una de sus claves
@@ -292,7 +292,7 @@ Si sigue guardada una restauración anterior, se ejecutará cuando arranque el s
 Hasta que eliges el botón de restaurar, la página conserva lo que introdujiste solo mientras sigue
 abierta. Cambiar el archivo, los datos de la ubicación de la copia de seguridad o la clave descarta lo que comprobó, y al recargar se abre
 la primera pantalla de la página; desde ahí elige **Unirse o recuperar**, o en «Configura este
-servidor» **Unirse a un restaurante o recuperarlo** (**Recuperar un restaurante** cuando esa página
+servidor» **Unirse a un local o recuperarlo** (**Recuperar un local** cuando esa página
 ha encontrado otro servidor Waitron), y empieza de nuevo la restauración. Si el servidor rechaza la restauración, la página vuelve al formulario o a «¿Restaurar esta copia de seguridad?». La página conserva la clave que usaste para abrir el archivo o la copia en directo. Vuelve a introducir la clave cuando te la pidan los datos de recuperación.
 
 Cuando empieza la restauración, la página dice «Configurando este servidor» y te pide que la

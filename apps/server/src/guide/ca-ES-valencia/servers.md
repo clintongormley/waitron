@@ -487,7 +487,7 @@ les carpetes de còpies siguen en este servidor.
 
 Obri la configuració a l’adreça pròpia del servidor, normalment `https://waitron.local`, no a la
 seua adreça IP. Tria
-**Prepara el teu restaurant** i introduïx les dades de l’administrador. Si apareix **Inicia sessió
+**Prepara el teu local** i introduïx les dades de l’administrador. Si apareix **Inicia sessió
 a Waitron Cloud**, tria esta opció i entra al compte o crea’n un. La configuració continua al
 formulari del local a la mateixa pestanya. El servidor connecta el local a Cloud després que el
 guardes i es reinicie. L’última pàgina de la configuració diu si el servidor

@@ -23,8 +23,8 @@ Si añades tu propio servidor de correo, introduce sus datos y envía una prueba
 correo que ofrezca inicio de sesión con nombre de usuario y contraseña. Si el tuyo acepta correo sin
 iniciar sesión, omítelo si el asistente te lo permite. Si no, usa uno con inicio de sesión durante la configuración.
 Después añade el tuyo en **Sistema → Correo**, donde **Usar
-autenticación** puede quedar desactivado. Puedes omitir el servidor en **Empezar un restaurante nuevo**, en desarrollo o si
-has iniciado sesión en Waitron Cloud en **Prepara tu restaurante**. Un servidor conectado a
+autenticación** puede quedar desactivado. Puedes omitir el servidor en **Empezar un local nuevo**, en desarrollo o si
+has iniciado sesión en Waitron Cloud en **Prepara tu local**. Un servidor conectado a
 Cloud envía sus correos a través de Cloud mientras no tenga un servidor de correo propio.
 Cloud no envía [algunos avisos sobre el servidor](box-status.md#emails), como el de que el servidor
 principal espera al de reserva. Para recibirlos necesitas tu propio servidor de correo.

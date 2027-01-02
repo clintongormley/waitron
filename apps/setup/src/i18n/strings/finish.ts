@@ -125,31 +125,31 @@ export const finishEn = {
   "done.joined.heading": "This box has joined",
   "done.joining.status": "Joining. This can take a few minutes.",
   "done.joining.copy_waiting":
-    "Joining. Waiting for the main box to send its copy of the restaurant's data.",
+    "Joining. Waiting for the main box to send its copy of the venue's data.",
   "done.joining.copy_restoring":
-    "Joining. Copying the restaurant's data from the main box. The main box keeps selling.",
+    "Joining. Copying the venue's data from the main box. The main box keeps selling.",
   "done.joining.copy_ready": "Joining. The copy is complete and this box is restarting.",
   "done.joining.copy_older":
     "This box has an older version of Waitron than the main box, so it can't join. Install the main box's version of Waitron on this box, then join again.",
   "done.joining.older_heading": "This box cannot join",
   "done.joining.older_guide": "How to set up Waitron",
   "done.joining.ended_heading": "The main box removed this box",
-  "done.joining.ended_status": `Someone chose "Remove from venue" on the main box before the first copy of the restaurant's data arrived. This box has stopped waiting and will not become the spare.`,
+  "done.joining.ended_status": `Someone chose "Remove from venue" on the main box before the first copy of the venue's data arrived. This box has stopped waiting and will not become the spare.`,
   "done.joining.ended_help": "Open the Servers page on the main box.",
   "done.joining.lost_before":
-    "This page can no longer reach this box. This usually happens after it restarts to join: it then uses the restaurant's own security certificate, which this browser has not accepted. The",
+    "This page can no longer reach this box. This usually happens after it restarts to join: it then uses the venue's own security certificate, which this browser has not accepted. The",
   "done.joining.lost_link": "Servers page",
   "done.joining.lost_after": "on the main box shows this box's status if it is listed.",
   "done.task.done": "Done",
   "done.task.in_progress": "In progress",
   "done.task.ended": "Ended",
   "done.task.to_do": "To do",
-  "done.task.join": "Join the restaurant",
+  "done.task.join": "Join the venue",
   "done.task.label": "Print the QR code for this box",
   "done.task.label_why":
     "Print the QR code and attach it to this box. If the main box fails, you can scan the QR code with a till or phone on the venue's network to promote this box from spare to be the new main box.",
   "done.label.why":
-    "Print the QR code and attach it to this box. Every box in the restaurant has one: if the main box fails, scan the QR code on a spare with a till or phone on the venue's network to switch to that spare.",
+    "Print the QR code and attach it to this box. Every box in the venue has one: if the main box fails, scan the QR code on a spare with a till or phone on the venue's network to switch to that spare.",
   "done.label.print": "Print QR code",
   "done.label.words":
     "If the main box fails, scan this with any till or phone on the venue's network",
@@ -275,9 +275,9 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
   "done.joined.heading": "Este servidor se ha unido",
   "done.joining.status": "Uniéndose. Puede tardar unos minutos.",
   "done.joining.copy_waiting":
-    "Uniéndose. Esperando a que el servidor principal envíe su copia de los datos del restaurante.",
+    "Uniéndose. Esperando a que el servidor principal envíe su copia de los datos del local.",
   "done.joining.copy_restoring":
-    "Uniéndose. Copiando los datos del restaurante desde el servidor principal. El servidor principal sigue vendiendo.",
+    "Uniéndose. Copiando los datos del local desde el servidor principal. El servidor principal sigue vendiendo.",
   "done.joining.copy_ready":
     "Uniéndose. La copia está completa y este servidor se está reiniciando.",
   "done.joining.copy_older":
@@ -286,10 +286,10 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
   "done.joining.older_guide": "Cómo instalar Waitron",
   "done.joining.ended_heading": "El servidor principal ha retirado este servidor",
   "done.joining.ended_status":
-    "Alguien eligió «Retirar del local» en el servidor principal antes de que llegara la primera copia de los datos del restaurante. Este servidor ha dejado de esperar y no será el servidor de reserva.",
+    "Alguien eligió «Retirar del local» en el servidor principal antes de que llegara la primera copia de los datos del local. Este servidor ha dejado de esperar y no será el servidor de reserva.",
   "done.joining.ended_help": "Abre la página Servidores del servidor principal.",
   "done.joining.lost_before":
-    "Esta página ya no puede comunicarse con este servidor. Suele pasar después de que se reinicie para unirse: entonces usa el certificado de seguridad propio del restaurante, que este navegador no ha aceptado. La",
+    "Esta página ya no puede comunicarse con este servidor. Suele pasar después de que se reinicie para unirse: entonces usa el certificado de seguridad propio del local, que este navegador no ha aceptado. La",
   "done.joining.lost_link": "página Servidores",
   "done.joining.lost_after":
     "del servidor principal muestra el estado de este servidor si figura en la lista.",
@@ -297,12 +297,12 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
   "done.task.in_progress": "En curso",
   "done.task.ended": "Terminado",
   "done.task.to_do": "Pendiente",
-  "done.task.join": "Unirse al restaurante",
+  "done.task.join": "Unirse al local",
   "done.task.label": "Imprimir el código QR de este servidor",
   "done.task.label_why":
     "Imprime el código QR y pégalo en este servidor. Si el servidor principal falla, puedes escanear el código QR con una caja o un móvil de la red del local para convertir este servidor de reserva en el nuevo servidor principal.",
   "done.label.why":
-    "Imprime el código QR y pégalo en este servidor. Cada servidor del restaurante tiene uno: si el servidor principal falla, escanea el código QR de un servidor de reserva con una caja o un móvil de la red del local para cambiar a ese servidor.",
+    "Imprime el código QR y pégalo en este servidor. Cada servidor del local tiene uno: si el servidor principal falla, escanea el código QR de un servidor de reserva con una caja o un móvil de la red del local para cambiar a ese servidor.",
   "done.label.print": "Imprimir código QR",
   "done.label.words":
     "Si el servidor principal falla, escanea esto con cualquier caja o móvil conectado a la red del local",
@@ -429,9 +429,9 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
   "done.joined.heading": "El servidor s’ha incorporat",
   "done.joining.status": "El servidor s’està incorporant. Pot trigar uns minuts.",
   "done.joining.copy_waiting":
-    "El servidor s’està incorporant. Espera que el servidor principal enviï la còpia de les dades del restaurant.",
+    "El servidor s’està incorporant. Espera que el servidor principal enviï la còpia de les dades del local.",
   "done.joining.copy_restoring":
-    "El servidor s’està incorporant. Es copien les dades del restaurant des del servidor principal, que continua fent vendes.",
+    "El servidor s’està incorporant. Es copien les dades del local des del servidor principal, que continua fent vendes.",
   "done.joining.copy_ready":
     "El servidor s’està incorporant. La còpia s’ha completat i el servidor s’està reiniciant.",
   "done.joining.copy_older":
@@ -440,10 +440,10 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
   "done.joining.older_guide": "Com instal·lar Waitron",
   "done.joining.ended_heading": "El servidor principal ha retirat aquest servidor",
   "done.joining.ended_status":
-    "Algú ha triat «Treu del local» al servidor principal abans que arribés la primera còpia de les dades del restaurant. Aquest servidor ha deixat d’esperar i no serà el servidor de reserva.",
+    "Algú ha triat «Treu del local» al servidor principal abans que arribés la primera còpia de les dades del local. Aquest servidor ha deixat d’esperar i no serà el servidor de reserva.",
   "done.joining.ended_help": "Obre la pàgina Servidors del servidor principal.",
   "done.joining.lost_before":
-    "Aquesta pàgina ja no pot connectar-se al servidor. Sol passar quan es reinicia per incorporar-se, perquè aleshores fa servir el certificat de seguretat del restaurant i el navegador encara no l’ha acceptat. La",
+    "Aquesta pàgina ja no pot connectar-se al servidor. Sol passar quan es reinicia per incorporar-se, perquè aleshores fa servir el certificat de seguretat del local i el navegador encara no l’ha acceptat. La",
   "done.joining.lost_link": "pàgina Servidors",
   "done.joining.lost_after":
     "del servidor principal mostra l’estat d’aquest servidor si figura a la llista.",
@@ -451,12 +451,12 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
   "done.task.in_progress": "En curs",
   "done.task.ended": "Acabat",
   "done.task.to_do": "Pendent",
-  "done.task.join": "Incorpora’t al restaurant",
+  "done.task.join": "Incorpora’t al local",
   "done.task.label": "Imprimeix el codi QR d’aquest servidor",
   "done.task.label_why":
     "Imprimeix el codi QR i enganxa’l al servidor. Si falla el servidor principal, pots escanejar el codi amb una caixa o un mòbil de la xarxa del local perquè aquest servidor de reserva prengui el relleu.",
   "done.label.why":
-    "Imprimeix el codi QR i enganxa’l al servidor. Cada servidor del restaurant en té un. Si el principal falla, escaneja el codi d’un servidor de reserva amb una caixa o un mòbil de la xarxa del local per passar a fer servir el de reserva.",
+    "Imprimeix el codi QR i enganxa’l al servidor. Cada servidor del local en té un. Si el principal falla, escaneja el codi d’un servidor de reserva amb una caixa o un mòbil de la xarxa del local per passar a fer servir el de reserva.",
   "done.label.print": "Imprimeix el codi QR",
   "done.label.words":
     "Si el servidor principal falla, escaneja el codi amb una caixa o un mòbil de la xarxa del local",
@@ -530,23 +530,23 @@ export const finishValencia = {
   "done.pack.copy_failed":
     "No s’ha copiat esta clau mestra. Selecciona la clau mestra en esta pàgina i copia-la manualment.",
   "done.joining.copy_waiting":
-    "El servidor s’està incorporant. Espera que el servidor principal envie la còpia de les dades del restaurant.",
+    "El servidor s’està incorporant. Espera que el servidor principal envie la còpia de les dades del local.",
   "done.joining.copy_older":
     "Este servidor té una versió de Waitron més antiga que la del servidor principal i no es pot incorporar. Instal·la la versió del servidor principal en este servidor i torna a incorporar-lo.",
   "done.joining.older_heading": "Este servidor no es pot incorporar",
   "done.joining.ended_heading": "El servidor principal ha retirat este servidor",
   "done.joining.ended_status":
-    "Algú ha triat «Trau del local» en el servidor principal abans que arribara la primera còpia de les dades del restaurant. Este servidor ha deixat d’esperar i no serà el servidor de reserva.",
+    "Algú ha triat «Trau del local» en el servidor principal abans que arribara la primera còpia de les dades del local. Este servidor ha deixat d’esperar i no serà el servidor de reserva.",
   "done.joining.ended_help": "Obri la pàgina Servidors del servidor principal.",
   "done.joining.lost_before":
-    "Esta pàgina ja no pot connectar-se al servidor. Sol passar quan es reinicia per a incorporar-se, perquè llavors fa servir el certificat de seguretat del restaurant i el navegador encara no l’ha acceptat. La",
+    "Esta pàgina ja no pot connectar-se al servidor. Sol passar quan es reinicia per a incorporar-se, perquè llavors fa servir el certificat de seguretat del local i el navegador encara no l’ha acceptat. La",
   "done.joining.lost_after":
     "del servidor principal mostra l’estat d’este servidor si figura en la llista.",
   "done.task.label": "Imprimix el codi QR d’este servidor",
   "done.task.label_why":
     "Imprimix el codi QR i apega’l al servidor. Si falla el servidor principal, pots escanejar el codi amb una caixa o un mòbil de la xarxa del local perquè este servidor de reserva prenga el relleu.",
   "done.label.why":
-    "Imprimix el codi QR i apega’l al servidor. Cada servidor del restaurant en té un. Si el principal falla, escaneja el codi d’un servidor de reserva amb una caixa o un mòbil de la xarxa del local per a passar a fer servir el de reserva.",
+    "Imprimix el codi QR i apega’l al servidor. Cada servidor del local en té un. Si el principal falla, escaneja el codi d’un servidor de reserva amb una caixa o un mòbil de la xarxa del local per a passar a fer servir el de reserva.",
   "done.label.print": "Imprimix el codi QR",
   "done.label.qr_alt": "Codi QR que obri la pàgina per a passar a fer servir este servidor",
   "done.cloud_email_off":

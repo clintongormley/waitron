@@ -588,7 +588,7 @@ describe("the start check on a real start", () => {
               expect.soft(html).toContain("<h2>Use the other box</h2>");
               expect.soft(html).toContain("https://spare.example");
               expect.soft(html).toContain("<h2>Recover from backup</h2>");
-              expect.soft(html).toContain("Sales made after the last backup may be lost.");
+              expect.soft(html).toContain("Sales after the last backup may be lost.");
               expect.soft(html).toContain("Another box has published a newer signed backup");
               expect.soft(html).toContain('value="restore"');
               expect.soft(html).not.toContain("is off, this box can take over");

@@ -245,7 +245,7 @@ it.each([
 });
 
 it("does not attribute the write to a particular box in Basque", () => {
-  expect(t("old_box.wrote_at", "eu-ES")).toContain("Jatetxe honetako zerbitzari bat");
+  expect(t("old_box.wrote_at", "eu-ES")).toContain("Lokal honetako zerbitzari bat");
 });
 
 it("distinguishes the replacement box from a spare in Basque restore confirmations", () => {

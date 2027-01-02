@@ -1073,9 +1073,7 @@ describe("runEntry", () => {
     await runEntry(d);
     expect(d.startServer).not.toHaveBeenCalled();
     const { page, report } = await reportAndPage(serveRecovery.mock.calls[0]![0]);
-    expect(page.body).toContain(
-      "<h1>Waitron stopped to protect this restaurant&#39;s invoices</h1>",
-    );
+    expect(page.body).toContain("<h1>Waitron stopped to protect this venue&#39;s invoices</h1>");
     expect(report).toContain("\nMissing triggers: sales_append_only_delete\n");
   });
 
@@ -1797,7 +1795,7 @@ describe("runEntry", () => {
     const persisted = writeRecoveryState.mock.calls.at(-1)![1];
     expect(persisted.lastErrorCode).toBe("migrations.apply_failed");
     const { page, report } = await reportAndPageOf(persisted, logDir);
-    expect(page.body).toContain("The restaurant&#39;s data is still on this box.");
+    expect(page.body).toContain("The venue&#39;s data is still on this box.");
     expect(report).toContain("no such table: devices");
   });
 
@@ -2635,7 +2633,7 @@ try {
     "go-live/swap.json",
     "pending-adoption.json",
     "replaced-reset.json",
-  ])("keeps the previous restaurant before the first count with %s", async (marker) => {
+  ])("keeps the previous venue before the first count with %s", async (marker) => {
     const { venueDir, aside, stateDir } = await replacedVenue();
     const file = join(stateDir, marker);
     await mkdir(dirname(file), { recursive: true });
@@ -2694,7 +2692,7 @@ try {
   );
 
   it.each(["short", "corrupt", "timeout", "empty", "rollback"])(
-    "protects the last readable restaurant when the current database check meets %s",
+    "protects the last readable venue when the current database check meets %s",
     async (problem) => {
       const { venueDir, folder, aside } = await venueWithAside([]);
       const saved = await migratedVenue();

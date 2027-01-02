@@ -2,7 +2,7 @@ import type { WaitingUiLocale } from "./waiting-page.js";
 const environmentCa = {
   move: "Torna a configurar",
   stop: "Atura",
-  detail: "Només si no hi ha cap còpia de seguretat. El restaurant comença sense les seves dades.",
+  detail: "Només si no hi ha cap còpia de seguretat. El local comença sense les seves dades.",
   recoverTitle: "Recupera una còpia de seguretat",
   recover: "Recupera",
   unsentOne:
@@ -43,8 +43,7 @@ export const ENVIRONMENT_RECOVERY_WORDS: Readonly<
   "ca-ES": environmentCa,
   "ca-ES-valencia": {
     ...environmentCa,
-    detail:
-      "Només si no hi ha cap còpia de seguretat. El restaurant comença sense les seues dades.",
+    detail: "Només si no hi ha cap còpia de seguretat. El local comença sense les seues dades.",
     dataStays:
       "Estes dades es queden en el servidor, però només es podran enviar els registres de la còpia que recuperes.",
     staysRecover:
@@ -64,7 +63,7 @@ export const ENVIRONMENT_RECOVERY_WORDS: Readonly<
     unavailable: "These files cannot be moved aside on this box. Nothing was changed.",
     move: "Set up again",
     stop: "Stop",
-    detail: "Only if there is no backup. The restaurant starts without its data.",
+    detail: "Only if there is no backup. The venue starts without its data.",
     recoverTitle: "Recover from backup",
     recover: "Recover",
     unsentOne: "1 invoice record on this box has not been sent to the tax agency.",
@@ -82,7 +81,7 @@ export const ENVIRONMENT_RECOVERY_WORDS: Readonly<
     unavailable: "Ezin dira fitxategi hauek bereizi Waitron zerbitzari honetan. Ez da ezer aldatu.",
     move: "Konfiguratu berriro",
     stop: "Gelditu",
-    detail: "Segurtasun-kopiarik ez badago bakarrik. Jatetxea bere daturik gabe hasten da.",
+    detail: "Segurtasun-kopiarik ez badago bakarrik. Lokala bere daturik gabe hasten da.",
     recoverTitle: "Berreskuratu babeskopia batetik",
     recover: "Berreskuratu",
     unsentOne:
@@ -103,7 +102,7 @@ export const ENVIRONMENT_RECOVERY_WORDS: Readonly<
     unavailable: "Non se poden apartar estes ficheiros neste servidor. Non se cambiou nada.",
     move: "Configurar de novo",
     stop: "Detén",
-    detail: "Só se non hai copia de seguridade. O restaurante empeza sen os seus datos.",
+    detail: "Só se non hai copia de seguridade. O local empeza sen os seus datos.",
     recoverTitle: "Recupera unha copia de seguridade",
     recover: "Recuperar",
     unsentOne:
@@ -123,7 +122,7 @@ export const ENVIRONMENT_RECOVERY_WORDS: Readonly<
     unavailable: "Estos archivos no se pueden apartar en este servidor. No se ha cambiado nada.",
     move: "Configurar de nuevo",
     stop: "Parar",
-    detail: "Solo si no hay copia de seguridad. El restaurante empieza sin sus datos.",
+    detail: "Solo si no hay copia de seguridad. El local empieza sin sus datos.",
     recoverTitle: "Recuperar desde una copia de seguridad",
     recover: "Recuperar",
     unsentOne:

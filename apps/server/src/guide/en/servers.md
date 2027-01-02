@@ -449,7 +449,7 @@ After a box becomes the main box, open the **Scheduled backup** page in **Backup
 
 ## Connect to Waitron Cloud during setup {#setup-cloud-sign-in}
 
-Open setup at the box's own address, usually `https://waitron.local`, not at its IP address. Choose **Prepare your restaurant**
+Open setup at the box's own address, usually `https://waitron.local`, not at its IP address. Choose **Prepare your venue**
 and enter the administrator’s details. If setup then offers **Sign in to Waitron Cloud**, choose it
 and sign in or create an account. Setup resumes at the venue form in the same tab. The box connects
 the venue to Cloud after you save it and the box restarts. Setup’s last page

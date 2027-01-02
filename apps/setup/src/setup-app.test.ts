@@ -2061,7 +2061,7 @@ describe("setup-app", () => {
       [
         [
           "en-GB",
-          "This box is set up for real sales, so Demo and Prepare your restaurant aren't available. Reload this page, then choose another option.",
+          "This box is set up for real sales, so Demo and Prepare your venue aren't available. Reload this page, then choose another option.",
           "Reload",
         ],
         ["es-ES", setupEs["shell.provision.throwaway_refused"], "Recargar"],

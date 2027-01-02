@@ -495,7 +495,7 @@ Cuando un servidor pase a ser el principal, abre la página **Copia programada**
 
 Abre la configuración en la dirección propia del servidor, normalmente `https://waitron.local`, no en
 su dirección IP. Elige
-**Prepara tu restaurante** e introduce los datos del administrador. Si aparece **Iniciar sesión en
+**Prepara tu local** e introduce los datos del administrador. Si aparece **Iniciar sesión en
 Waitron Cloud**, elige esa opción e inicia sesión o crea una cuenta. La configuración se reanuda en
 el formulario del local, en la misma pestaña. El servidor conecta el local con Cloud después de que
 lo guardes y se reinicie. La última página de la configuración dice si el

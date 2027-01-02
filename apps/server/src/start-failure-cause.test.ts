@@ -19,20 +19,14 @@ const UNKNOWN: Shown = [["Waitron did not start"], true];
 const DISK: Shown = [["The box's disk is full", UNUSABLE], false];
 const SETTINGS: Shown = [[...UNKNOWN[0], "This box's settings are damaged or missing."], true];
 const VERSION: Shown = [
-  [
-    "This version of Waitron does not work on this box",
-    "The restaurant's data is still on this box.",
-  ],
+  ["This version of Waitron does not work on this box", "The venue's data is still on this box."],
   false,
 ];
 const INSTALL: Shown = [["Waitron is not installed correctly on this box", UNUSABLE], false];
-const INVOICES: Shown = [
-  ["Waitron stopped to protect this restaurant's invoices", UNUSABLE],
-  false,
-];
+const INVOICES: Shown = [["Waitron stopped to protect this venue's invoices", UNUSABLE], false];
 const RECOVERY = "Recovering from backup did not finish";
 const RECOVERY_LOST: Shown = [[RECOVERY, UNUSABLE], false];
-const MOVE = "Moving the restaurant to this box did not finish";
+const MOVE = "Moving the venue to this box did not finish";
 const MOVE_LOST: Shown = [[MOVE, UNUSABLE], false];
 const AGAIN: Shown = [["Setting up this box again did not finish"], true];
 
@@ -49,7 +43,7 @@ const EXPECTED: Record<string, Shown> = {
   ],
   "storage.disk_full": DISK,
   "reset.space": [[DISK[0][0]!], true],
-  "provisioning.database_unreachable": [["Waitron cannot open this restaurant's data"], true],
+  "provisioning.database_unreachable": [["Waitron cannot open this venue's data"], true],
   "server.config_missing": SETTINGS,
   "server.config_invalid": SETTINGS,
   "node.state_missing": SETTINGS,
@@ -66,9 +60,9 @@ const EXPECTED: Record<string, Shown> = {
   "migrations.apply_failed": VERSION,
   "migrations.incomplete": VERSION,
   "append_only.triggers_changed": INVOICES,
-  "deployment.environment_mismatch": [["This box cannot use this restaurant's data"], false],
+  "deployment.environment_mismatch": [["This box cannot use this venue's data"], false],
   "setup.start_again_files_found": [
-    [...AGAIN[0], "There is data on this box that may belong to a restaurant."],
+    [...AGAIN[0], "There is data on this box that may belong to a venue."],
     false,
   ],
   "setup.start_again_kept": [

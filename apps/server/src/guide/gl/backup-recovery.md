@@ -62,7 +62,7 @@ Apaga o servidor anterior e coordínate cos demais locais. Só unha persoa debe 
 
 ## Escolle a túa copia {#source}
 
-Nun servidor novo podes aceptar o aviso do navegador e escoller **Incorpórate ou recupera** na primeira pantalla, sen instalar o certificado. En «Incorpórate a un restaurante existente ou recupérao», escolle **Restaura desde a miña localización das copias de seguridade** para restaurar unha copia programada ou a copia en directo no teu propio almacenamento, ou **Restaura desde unha copia de seguridade** para restaurar un ficheiro local. Para unha copia de Waitron Cloud, escolle **Restaura desde unha copia de seguridade** e despois **Restaura desde Waitron Cloud**.
+Nun servidor novo podes aceptar o aviso do navegador e escoller **Incorpórate ou recupera** na primeira pantalla, sen instalar o certificado. En «Incorpórate a un local existente ou recupérao», escolle **Restaura desde a miña localización das copias de seguridade** para restaurar unha copia programada ou a copia en directo no teu propio almacenamento, ou **Restaura desde unha copia de seguridade** para restaurar un ficheiro local. Para unha copia de Waitron Cloud, escolle **Restaura desde unha copia de seguridade** e despois **Restaura desde Waitron Cloud**.
 
 **Engade un servidor de reserva** incorpora este servidor ao principal e garda unha copia dos datos do restaurante. Cando remata de incorporarse, pode substituílo. Consulta [Traspasa o local a un servidor de reserva](servers.md#hand-over) e [Comeza aquí se fallou o servidor principal](servers.md#emergency). Un servidor novo non pode incorporarse a un principal que xa non está dispoñible. Nese caso, escolle unha opción de restauración.
 
@@ -103,7 +103,7 @@ Escolle **Restaura a copia**.
 
 Se ves «O servidor anterior estivo activo hai pouco e pode que siga funcionando» ao revisar unha copia en directo de Cloud, asegúrate de que o servidor anterior estea apagado, agarda 11 minutos e volve escoller **Revisa a copia**.
 
-Se ves «Este servidor non pode restaurar esta copia», **Escolle outra copia** lévate de volta a «Incorpórate a un restaurante existente ou recupérao». Para Waitron Cloud, lévate de volta á lista de copias.
+Se ves «Este servidor non pode restaurar esta copia», **Escolle outra copia** lévate de volta a «Incorpórate a un local existente ou recupérao». Para Waitron Cloud, lévate de volta á lista de copias.
 
 Conserva os paquetes de recuperación anteriores. Pode que precises unha das súas chaves mestras para abrir unha copia.
 
@@ -156,7 +156,7 @@ Se a copia descargada non superou as comprobacións, volve intentalo ou escolle 
 
 Se segue gardada unha restauración anterior, executarase cando arranque o servidor. Escolle outra restauración para substituíla.
 
-Ata que premes o botón de restaurar, a páxina só conserva o que introduciches mentres siga aberta. Se cambias o ficheiro, os datos da localización das copias de seguridade ou a chave, descártase o que xa se comprobou. Ao recargar ábrese a primeira pantalla. Desde alí escolle **Incorpórate ou recupera**, ou **Incorpórate a un restaurante ou recupérao** en «Configura este servidor» (**Recupera un restaurante** se esa páxina atopou outro servidor Waitron), e comeza a restauración de novo. Se o servidor rexeita a restauración, a páxina volve ao formulario ou a «Restaurar esta copia de seguridade?». A páxina conserva a chave que usaches para abrir o ficheiro de copia ou a copia en directo. Introdúcea de novo cando cha pidan os datos da recuperación.
+Ata que premes o botón de restaurar, a páxina só conserva o que introduciches mentres siga aberta. Se cambias o ficheiro, os datos da localización das copias de seguridade ou a chave, descártase o que xa se comprobou. Ao recargar ábrese a primeira pantalla. Desde alí escolle **Incorpórate ou recupera**, ou **Incorpórate a un local ou recupérao** en «Configura este servidor» (**Recupera un local** se esa páxina atopou outro servidor Waitron), e comeza a restauración de novo. Se o servidor rexeita a restauración, a páxina volve ao formulario ou a «Restaurar esta copia de seguridade?». A páxina conserva a chave que usaches para abrir o ficheiro de copia ou a copia en directo. Introdúcea de novo cando cha pidan os datos da recuperación.
 
 Cando comeza a restauración, a páxina di «Configurando este servidor» e pídeche que a manteñas aberta. O servidor garda a solicitude e reiníciase. Se se detén despois de gardar a solicitude, execútaa no seguinte arranque. Se se detén mentres está a escribir a copia no seu sitio, cada arranque posterior volve executala.
 

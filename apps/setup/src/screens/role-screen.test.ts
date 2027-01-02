@@ -40,7 +40,7 @@ describe("setup-role-screen", () => {
     ).toEqual([
       "The backups in your own storage.",
       "A backup file, or a copy in Waitron Cloud.",
-      "For a restaurant whose main box is still working.",
+      "For a venue whose main box is still working.",
     ]);
   });
 
@@ -88,10 +88,10 @@ describe("setup-role-screen in Spanish", () => {
   it("names every choice in Spanish", async () => {
     setLocale("es-ES");
     const { el } = await mountWidget<SetupRoleScreen>("setup-role-screen", {});
-    expect(text(q(el, "h1")!)).toBe("Unirse a un restaurante existente o recuperarlo");
+    expect(text(q(el, "h1")!)).toBe("Unirse a un local existente o recuperarlo");
     expect(row(el, "choose-mirror")).toEqual({
       heading: "Añadir un servidor de reserva",
-      copy: "Para un restaurante cuyo servidor principal sigue funcionando.",
+      copy: "Para un local cuyo servidor principal sigue funcionando.",
     });
     expect(row(el, "choose-restore")).toEqual({
       heading: "Restaurar desde una copia de seguridad",
@@ -106,10 +106,10 @@ describe("setup-role-screen in Spanish", () => {
 
   it("switches language while mounted", async () => {
     const { el } = await mountWidget<SetupRoleScreen>("setup-role-screen", {});
-    expect(text(q(el, "h1")!)).toBe("Join or recover an existing restaurant");
+    expect(text(q(el, "h1")!)).toBe("Join or recover an existing venue");
     setLocale("es-ES");
     await el.updateComplete;
-    expect(text(q(el, "h1")!)).toBe("Unirse a un restaurante existente o recuperarlo");
+    expect(text(q(el, "h1")!)).toBe("Unirse a un local existente o recuperarlo");
     expect(text(q(el, "[data-test=back]")!)).toBe("Volver");
   });
 });

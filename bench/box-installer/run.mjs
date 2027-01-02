@@ -272,7 +272,7 @@ try {
       await writeFile(join(runDir, "choices.json"), JSON.stringify(choices));
       if (JSON.stringify(choices) !== '["choose-prepare","choose-live","choose-existing"]')
         throw new Error(`Unexpected USB setup choices: ${JSON.stringify(choices)}`);
-      await page.getByText("Prepare your restaurant", { exact: true }).click();
+      await page.getByText("Prepare your venue", { exact: true }).click();
       await page.locator("setup-admin-screen").waitFor();
       await page.screenshot({ path: join(runDir, "prepare.png") });
     } finally {
@@ -1145,7 +1145,7 @@ console.log("B3_NETWORK_RECONCILE:"+JSON.stringify({savedCopy,forgotten,startupC
           if (JSON.stringify(choices) !== '["choose-prepare","choose-live","choose-existing"]')
             throw new Error(`Unexpected setup choices: ${JSON.stringify(choices)}`);
           await page.screenshot({ path: join(runDir, `${name}-setup.png`) });
-          await page.getByText("Prepare your restaurant", { exact: true }).click();
+          await page.getByText("Prepare your venue", { exact: true }).click();
           await page.locator("setup-admin-screen").waitFor();
           await page.screenshot({ path: join(runDir, `${name}-prepare.png`) });
           if (caseName === "existing-stick" && name === "again") {

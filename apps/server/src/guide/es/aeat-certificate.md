@@ -1,11 +1,11 @@
 # Elige un certificado que la configuración pueda usar
 
-En **Empezar un restaurante nuevo**, para un local español, elige tu archivo de certificado `.pfx` o `.p12` e introduce la
+En **Empezar un local nuevo**, para un local español, elige tu archivo de certificado `.pfx` o `.p12` e introduce la
 contraseña que usaste al exportarlo. La configuración no lo pide en Demo ni en Preparación.
 
 ## Revisa los datos del local {#venue-details}
 
-Si en **Empezar un restaurante nuevo** eliges **Empezar desde cero** para un local de España, elige el certificado antes de introducir los
+Si en **Empezar un local nuevo** eliges **Empezar desde cero** para un local de España, elige el certificado antes de introducir los
 datos del local. Revisa el nombre legal porque aparece en los recibos. Completa los datos que falten.
 
 Con un certificado personal, revisa el nombre y el NIF sugeridos. Si son los de tu asesor,
