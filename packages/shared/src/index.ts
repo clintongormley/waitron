@@ -290,6 +290,7 @@ export {
   equipmentChanges,
   mayTakeOver,
   type EquipmentVia,
+  type EquipmentRole,
 } from "./equipment-takeover.js";
 export { tillProviderForReader, type TillReaderProvider } from "./till-card-provider.js";
 export { causeLayers, firstCodeInCauseChain, MAX_CAUSE_DEPTH } from "./cause-chain.js";

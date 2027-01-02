@@ -12,7 +12,7 @@ import type { StoredPrinterLists, Transaction } from "@waitron/db";
 import { and, eq, inArray, isNull, ne, notInArray } from "drizzle-orm";
 import { refuseDeletedPrinters } from "@waitron/printing";
 import { AppError, equipmentRole, equipmentChanges, checkEquipmentPick } from "@waitron/shared";
-import type { EquipmentVia } from "@waitron/shared";
+import type { EquipmentRole, EquipmentVia } from "@waitron/shared";
 import type { ProfilePrinterRole } from "./device-printers.js";
 
 const COLUMN = {
@@ -54,14 +54,7 @@ function choiceColumns(role: ProfilePrinterRole, printerId: string | null): Part
 }
 
 /** One role's stored choice, its profile default and who holds each, with what it resolves to. */
-export type PrinterRoleState = {
-  role: ProfilePrinterRole;
-  chosenId: string | null;
-  chosenHolderDeviceId: string | null;
-  defaultId: string | null;
-  defaultHolderDeviceId: string | null;
-  resolvedId: string | null;
-};
+export type PrinterRoleState = EquipmentRole & { role: ProfilePrinterRole };
 
 export type SelectDevicePrinterInput = {
   deviceId: string;

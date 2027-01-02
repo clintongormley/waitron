@@ -2,19 +2,13 @@ import { and, desc, eq, inArray, isNull, ne, notInArray, or, sql } from "drizzle
 import { deviceProfiles, devices } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { equipmentRole, equipmentChanges, checkEquipmentPick } from "@waitron/shared";
-import type { EquipmentVia } from "@waitron/shared";
+import type { EquipmentRole, EquipmentVia } from "@waitron/shared";
 import { IN_PROGRESS_PAYMENT_STATES } from "./provider.js";
 import { cardReaders } from "./schema/card-readers.js";
 import { payments } from "./schema/payments.js";
 
 export type ProfileReaderList = { readerIds: string[]; defaultReaderId: string | null };
-export type ReaderRoleState = {
-  chosenId: string | null;
-  chosenHolderDeviceId: string | null;
-  defaultId: string | null;
-  defaultHolderDeviceId: string | null;
-  resolvedId: string | null;
-};
+export type ReaderRoleState = EquipmentRole;
 export type SelectDeviceReaderInput = {
   deviceId: string;
   selection: "default" | { id: string };
@@ -317,13 +311,27 @@ export async function settleDeviceReader(
 ): Promise<void> {
   const state = await readReaderRole(tx, deviceId);
   if (state === null) return;
-  const changes = (busyId: string | null) =>
-    equipmentChanges(deviceId, state, options.acquire, () => true, busyId);
-  let { clear, keep: used, take } = changes(null);
-  if (take !== null && (await readerPaymentInProgress(tx, take, deviceId))) {
-    ({ clear, keep: used, take } = changes(take));
-    if (take !== null && (await readerPaymentInProgress(tx, take, deviceId))) take = null;
+  const busy = new Set<string>();
+  if (options.acquire) {
+    for (const [id, holder] of [
+      [state.chosenId, state.chosenHolderDeviceId],
+      [state.defaultId, state.defaultHolderDeviceId],
+    ] as const) {
+      if (id !== null && holder === null && (await readerPaymentInProgress(tx, id, deviceId)))
+        busy.add(id);
+    }
   }
+  const {
+    clear,
+    keep: used,
+    take,
+  } = equipmentChanges(
+    deviceId,
+    state,
+    options.acquire,
+    () => true,
+    (id) => !busy.has(id),
+  );
   if (clear) await tx.update(devices).set({ cardReaderId: null }).where(eq(devices.id, deviceId));
   if (take !== null) {
     await tx

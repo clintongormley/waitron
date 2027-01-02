@@ -85,7 +85,14 @@ describe("equipment held by a device", () => {
     fallback: string | null,
     acquire = true,
     busyId: string | null = null,
-  ) => equipmentChanges("phone", role(choice, fallback), acquire, (id) => id !== "fixed", busyId);
+  ) =>
+    equipmentChanges(
+      "phone",
+      role(choice, fallback),
+      acquire,
+      (id) => id !== "fixed",
+      (id) => id !== busyId,
+    );
 
   it("keeps the choice unless acquiring and it belongs to someone else or is busy", () => {
     expect(settle("mine", "free")).toEqual({ clear: false, keep: "mine", take: null });

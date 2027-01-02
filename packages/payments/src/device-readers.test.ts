@@ -780,6 +780,15 @@ describe("a device's card reader", () => {
       },
     );
 
+    it("takes neither the released choice nor its default while both have payments elsewhere", async () => {
+      const s = await released();
+      await paymentOn(s, s.r1, s.deviceB, "attempting");
+      await paymentOn(s, s.r2, s.deviceB, "initiated");
+      await inTx((tx) => settleDeviceReader(tx, s.deviceA, { acquire: true }));
+      expect(await chosen(s.deviceA)).toBeNull();
+      expect(await holders(s.r1, s.r2)).toEqual({});
+    });
+
     it("is neither taken nor cleared by a settle that acquires nothing", async () => {
       const s = await released();
       await inTx((tx) => settleDeviceReader(tx, s.deviceA, { acquire: false }));

@@ -9,7 +9,7 @@ export function mayTakeOver(via: EquipmentVia, takeOver: boolean | undefined): b
   return via === "scan" || (via === "list" && takeOver === true);
 }
 
-type EquipmentRole = {
+export type EquipmentRole = {
   chosenId: string | null;
   chosenHolderDeviceId: string | null;
   defaultId: string | null;
@@ -57,18 +57,17 @@ export function equipmentChanges(
   role: EquipmentRole,
   acquire: boolean,
   exclusive: (id: string) => boolean,
-  busyId: string | null = null,
+  mayTake: (id: string) => boolean = () => true,
 ) {
   const { chosenId, chosenHolderDeviceId, defaultId, defaultHolderDeviceId } = role;
   const clear =
     acquire &&
     chosenId !== null &&
-    exclusive(chosenId) &&
-    (chosenId === busyId || (chosenHolderDeviceId !== null && chosenHolderDeviceId !== deviceId));
+    (chosenHolderDeviceId === null ? !mayTake(chosenId) : chosenHolderDeviceId !== deviceId);
   const inherited = clear || chosenId === null;
   const keep = inherited ? defaultId : chosenId;
   const holder = inherited ? defaultHolderDeviceId : chosenHolderDeviceId;
   const take =
-    acquire && keep !== null && keep !== busyId && holder === null && exclusive(keep) ? keep : null;
+    acquire && keep !== null && holder === null && exclusive(keep) && mayTake(keep) ? keep : null;
   return { clear, keep, take };
 }
