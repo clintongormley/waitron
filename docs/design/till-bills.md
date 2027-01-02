@@ -52,6 +52,7 @@ there; the list at the top of its Patterns says which file holds which. Who deci
     - a guest's own receipt, recorded the same way, whose print gave up, or whose email failed or may not have arrived;
     - a guest's own full invoice, recorded as not delivered, or whose print or email failed or may not have arrived;
     - any of these documents whose print is stuck.
+  - **The first receipt or invoice of a reopened bill, once it has been corrected,** shows its own number and Print again, and nothing about how it was printed or emailed: no outline, no "Not delivered." or "Printing failed.", no Retry original and no Send by email. Those are on the correction's own row. Print again prints the first document and lists receipt printers only; for a full invoice, the office printers are on the correction's row.
   - **A print is stuck** while it waits at a printer that is switched off, or when, a minute after it was asked for, no printer has taken it or its last try failed, also one that stopped halfway. The next paper or email is then still the original, so a guest whose paper did come out can hold two. Asking for the email ends the stuck print, so the first printer never prints it later.
   - **The words in the outline:**
     - A receipt recorded as not delivered, or whose print is stuck, says "Not delivered." («No se ha entregado.») in the same amber outline, also when the box cannot send email and the outline has no button. If a printer answered late, it says "May not have been delivered."
