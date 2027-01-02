@@ -3223,13 +3223,13 @@ it.each(["role", "person"])("opens Ana's hours from the %s warning list", async 
 });
 
 it("leaves missing shifts, former staff hours and published weeks as text", async () => {
-  for (const published of [false, true]) {
+  for (const mode of ["missing", "published", "read-only"]) {
     const { api } = withWarnings(
       async (w) => {
         const read = rotaWeek(w);
-        if (published)
+        if (mode === "published")
           read.version = { id: "pub", status: "published", changedSincePublished: false };
-        else {
+        else if (mode === "missing") {
           read.people = read.people.filter((p) => p.personId !== "ana");
           read.shifts = [];
         }
@@ -3249,10 +3249,32 @@ it("leaves missing shifts, former staff hours and published weeks as text", asyn
       ],
     );
     const el = await mount(api, "1280px", { area: "everyone" }, "rota-by-person");
+    el.canWrite = mode !== "read-only";
+    await el.updateComplete;
     q<HTMLElement>(el, ".labour")!.click();
     await el.updateComplete;
     expect(el.shadowRoot!.querySelectorAll(".person-warnings li")).toHaveLength(2);
     expect(q(el, ".person-warnings :is(a,button)")).toBeNull();
     el.remove();
   }
+});
+
+it("keeps a days-off rule plain beside the shift that breaks a rest rule", async () => {
+  const el = await mount(
+    withWarnings(undefined, workRules(), [
+      rest,
+      {
+        kind: "days_off",
+        personId: "ana",
+        weekStart: "2026-11-30",
+        pattern: "two_days",
+        source: barProfile,
+      },
+    ]).api,
+  );
+  q<HTMLElement>(el, ".labour")!.click();
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelectorAll(".person-warnings li")).toHaveLength(2);
+  expect(q(el, ".person-warnings a")).toBeTruthy();
+  expect(q(el, ".person-warnings button")).toBeNull();
 });

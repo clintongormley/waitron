@@ -99,11 +99,20 @@ it("counts the whole week for people shown in the selected area, including clash
   expect(host.textContent).toContain("Restaurant");
   expect(host.textContent).not.toContain("Ibra");
   expect(host.querySelectorAll("li")).toHaveLength(1);
-  const everyone = warningList(week, []);
+  const everyone = warningList(week, [], undefined, {
+    around: [],
+    by: "role",
+    shift: () => {},
+    hours: () => {},
+  });
   expect(everyone.count).toBe(2);
   render(everyone.list, host);
   expect(host.textContent).toContain("Ibra");
   expect(host.querySelectorAll("li")).toHaveLength(2);
+  expect([...host.querySelectorAll("a")].map((a) => a.pathname.split("/").at(-1))).toEqual([
+    "filled",
+    "third",
+  ]);
 });
 
 it("dates split shifts in the list even when the person can no longer be assigned", () => {
@@ -185,6 +194,16 @@ it("dates a repeated rule and wish once each in the list and at publication", ()
     { ...limit, id: "wish", kind: "prefers_not", weekdays: [2, 3] },
   ];
   const breaches = validateRoster(week.shifts, { data, weeks: [week.week], clock: data.clock });
+
+  const later = {
+    ...week.shifts[0]!,
+    shiftId: "late",
+    startsAt: "2026-12-01T18:00:00Z",
+    endsAt: "2026-12-01T20:00:00Z",
+  };
+  week.shifts.push(later);
+  const sameDay = breaches.filter((b) => b.kind === "limit" && b.shiftId === "filled");
+  breaches.unshift(...sameDay.map((b) => ({ ...b, shiftId: later.shiftId })));
   const opened: string[] = [];
   const actions = {
     around: [],
@@ -200,6 +219,8 @@ it("dates a repeated rule and wish once each in the list and at publication", ()
     const links = host.querySelectorAll("a");
     expect(links).toHaveLength(list === warnings.list ? 5 : 0);
     if (list === warnings.list) {
+      expect(links[0]!.pathname).toContain("/shift/filled");
+      expect(links[3]!.pathname).toContain("/shift/filled");
       expect(links[1]!.pathname).toContain("/shift/2026-12-02");
       links[1]!.click();
       expect(opened).toEqual(["2026-12-02"]);
