@@ -325,24 +325,24 @@ it("saves a product, refreshes the same Structure row and returns focus to its m
   await expect.poll(() => menu.table()?.activeElement).toBe(menu.row());
 });
 
+const scheduledMenu = (versionId: string, live = true) => ({
+  menuId: "menu-one",
+  name: "Lunch",
+  live,
+  queued: [
+    {
+      versionId,
+      stillOld: true,
+      activatesAt: "2099-01-02T11:00:00.000Z",
+      local: { date: "2099-01-02", time: "12:00", offset: "+01:00", repeated: false },
+    },
+  ],
+});
+
 it("a correction from Edit product refreshes schedules and keeps my edits", async () => {
   const product = (versionId: string) => ({
     ...menuProductEditorValue,
-    declarationMenus: [
-      {
-        menuId: "menu-one",
-        name: "Lunch",
-        live: true,
-        queued: [
-          {
-            versionId,
-            stillOld: true,
-            activatesAt: "2099-01-02T11:00:00.000Z",
-            local: { date: "2099-01-02", time: "12:00", offset: "+01:00", repeated: false },
-          },
-        ],
-      },
-    ],
+    declarationMenus: [scheduledMenu(versionId)],
   });
   const correct = vi
     .fn()
@@ -514,6 +514,12 @@ it("opens a variant at its own address, goes Back to the photo editor, and retur
   const parent: Product = { ...menuProduct, variants: [variant] };
   const value = { ...menuProductEditorValue, variants: parent.variants };
   const menu = await openMenu({
+    updateProductEditor: async () => ({
+      ...menuProductEditorValue,
+      declarationMenus: [scheduledMenu("early", false)],
+      id: variant.id,
+      parentId: parent.id,
+    }),
     listProducts: async () => [parent],
     getProductEditor: async (id) =>
       id === "half"
@@ -573,6 +579,19 @@ it("opens a variant at its own address, goes Back to the photo editor, and retur
     .poll(() => menu.table()?.activeElement?.getAttribute("data-test"))
     .toBe("color-m-burger");
   await expect.poll(() => location.pathname).toBe(address);
+
+  await menu.open();
+  await openVariant();
+  await expect.poll(() => editor.open && editor.value?.id).toBe("half");
+  await changeName(editor, "Small portion");
+  await userEvent.click(
+    page.elementLocator(editor.shadowRoot!.querySelector('[data-test="save"]')!),
+  );
+  const question = page.getByRole("dialog", { name: "Update the scheduled menus now?" });
+  await expect.element(question).toBeVisible();
+  expect(editor.open).toBe(false);
+  await page.getByRole("button", { name: "Not now" }).click();
+  await expect.poll(() => editor.open && editor.value?.id).toBe(parent.id);
 });
 
 it("opens the full variant editor over Structure from a copied address", async () => {

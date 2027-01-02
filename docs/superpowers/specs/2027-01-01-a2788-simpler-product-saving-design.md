@@ -172,9 +172,11 @@ Searching for `#refreshChoice`, `changeChoices` and `#readLookups` found the sam
 
 Searching for `dashboard-variant-form`, `missingChoiceField` and `#rekey` found one host that saves into the draft, one caller that locates missing choices and one caller that ignores the returned rows. Keep name and price checks in the variant window and on the box. Keep each refusal with its row on reorder. The box supplies null for a variant’s category, unit and colour. The watcher cleared the revised limits and removal of the two tests that manually set busy on 2 January at 00:43 CET.
 
+On 2 January at 01:23 CET the watcher cleared Lane P’s correction and the limits below. In Menus and Products, when saving a variant raises the question about live or scheduled menus, ask it before reopening the product. Reuse the question in `product-editor-dialog.ts` and check both routes in the browser.
+
 Land-check:
-product: 35-270
-tests: 10-175
+product: 35-300
+tests: 10-210
 files:
 - apps/dashboard/src/api/catalog-api.ts
 - apps/dashboard/src/api/client.test.ts

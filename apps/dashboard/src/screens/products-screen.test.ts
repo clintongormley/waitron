@@ -4646,8 +4646,17 @@ describe("menu-screen", () => {
         history.forward();
         await expect.poll(() => editor(el).value?.id).toBe("v1");
         if (action === "save") {
+          vi.mocked(api.updateProductEditor).mockResolvedValueOnce({
+            ...variantValue,
+            declarationMenus: [{ menuId: "lunch", name: "Lunch", live: true, queued: [] }],
+          });
           emit(editor(el), "wt-submit", { value: variantValue });
           expect(api.updateProductEditor).toHaveBeenCalledWith("v1", expect.any(Object));
+          await expect
+            .element(page.getByRole("dialog", { name: "Update the live menus now?" }))
+            .toBeVisible();
+          expect(editor(el).open).toBe(false);
+          await page.getByRole("button", { name: "Not now" }).click();
         } else emit(editor(el), "wt-cancel", {});
         await expect.poll(() => editor(el).value?.id).toBe("p1");
         emit(editor(el), "wt-cancel", {});

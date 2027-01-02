@@ -40,6 +40,8 @@ import "./extra-list-form.js";
 import "./option-list-form.js";
 import "./unit-form.js";
 
+type EditorQuestion = LiveDeclarationQuestion & { fromVariant?: boolean };
+
 export interface ProductEditorChoices {
   contentLanguages: ContentLanguages | null;
   menuSettings: MenuSettingsAnswer | null;
@@ -123,8 +125,8 @@ export class ProductEditorDialog implements ReactiveController {
   #menus: LiveDeclarationQuestion["menus"] = [];
   #refreshing = false;
   #refreshError = "";
-  #pendingDeclarations: LiveDeclarationQuestion | null = null;
-  #declarationQuestion: LiveDeclarationQuestion | null = null;
+  #pendingDeclarations: EditorQuestion | null = null;
+  #declarationQuestion: EditorQuestion | null = null;
   readonly #child: ProductChildCreate;
 
   constructor(
@@ -280,14 +282,18 @@ export class ProductEditorDialog implements ReactiveController {
     const editing = this.value;
     let generation = this.#editorGeneration;
     let saved: ProductEditorValue;
-    let question: LiveDeclarationQuestion | null = null;
+    let question: EditorQuestion | null = null;
     try {
       if (editing === null) saved = await this.#api.createProductEditor(event.detail.body);
       else {
         const updated = await this.#api.updateProductEditor(editing.id, event.detail.body);
         saved = updated;
         if (updated.declarationMenus?.length)
-          question = { id: updated.id, menus: updated.declarationMenus };
+          question = {
+            id: updated.id,
+            menus: updated.declarationMenus,
+            fromVariant: editing.parentId !== null,
+          };
       }
     } catch (error) {
       if (generation === this.#editorGeneration) {
@@ -318,7 +324,8 @@ export class ProductEditorDialog implements ReactiveController {
       this.#pendingDeclarations = question;
       generation = this.#editorGeneration;
       this.busy = true;
-      this.effects.closed?.(false);
+      // Returning to the parent opens a new editor, which clears any unanswered question.
+      if (!question?.fromVariant) this.effects.closed?.(false);
     }
     const current = () => generation === this.#editorGeneration;
     try {
@@ -381,10 +388,11 @@ export class ProductEditorDialog implements ReactiveController {
 
   readonly #closeDeclarations = (event: Event): void => {
     event.stopPropagation();
-    const fromEditor = this.#declarationQuestion?.fromEditor;
+    const question = this.#declarationQuestion;
     this.#declarationQuestion = null;
     this.host.requestUpdate();
-    if (!fromEditor) this.effects.afterClose?.();
+    if (question?.fromVariant) this.effects.closed?.(true);
+    else if (!question?.fromEditor) this.effects.afterClose?.();
     else if (!this.#menus.length) void this.#editor()?.focusField("name");
   };
 
