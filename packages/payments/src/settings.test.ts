@@ -9,7 +9,13 @@ const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 it("defaults providers to On and keeps tips off before the first save", async () => {
   expect(payments.PAYMENTS_SETTINGS).toBeDefined();
   expect(await payments.readPaymentsSettings(suite.db)).toEqual({
-    doc: { providers: {}, tipsEnabled: false, tipRates: ["5", "10", "15"], otherCardMachines: [] },
+    doc: {
+      providers: {},
+      tipsEnabled: false,
+      showTipsImmediately: false,
+      tipRates: ["5", "10", "15"],
+      otherCardMachines: [],
+    },
     revision: 0,
   });
   expect(payments.PAYMENTS_SETTINGS.parse({ providers: { stripe: false, sumup: true } })).toEqual({
@@ -17,6 +23,7 @@ it("defaults providers to On and keeps tips off before the first save", async ()
     doc: {
       providers: { stripe: false, sumup: true },
       tipsEnabled: false,
+      showTipsImmediately: false,
       tipRates: ["5", "10", "15"],
       otherCardMachines: [],
     },
@@ -30,6 +37,7 @@ it.each(
     { providers: null },
     { providers: [] },
     { providers: { stripe: "false" } },
+    { providers: {}, showTipsImmediately: null },
     { providers: {}, extra: true },
     { providers: {}, testProviders: true },
   ].map((value) => [value]),
@@ -44,6 +52,7 @@ it("saves the tips setting with the explicit provider choice", async () => {
       doc: {
         providers: { stripe: false },
         tipsEnabled: true,
+        showTipsImmediately: false,
         tipRates: ["5", "10", "15"],
         otherCardMachines: [{ id: "m1", name: "Bar terminal", paysInto: "other" }],
       },
@@ -55,6 +64,7 @@ it("saves the tips setting with the explicit provider choice", async () => {
     doc: {
       providers: { stripe: false },
       tipsEnabled: true,
+      showTipsImmediately: false,
       tipRates: ["5", "10", "15"],
       otherCardMachines: [{ id: "m1", name: "Bar terminal", paysInto: "other" }],
     },
@@ -80,7 +90,13 @@ it("names a malformed tips switch", () => {
 });
 
 it("refuses an invalid rate in the settings document", () => {
-  expect(payments.PAYMENTS_SETTINGS.parse({ providers: {}, tipRates: ["101"] })).toEqual({
+  expect(
+    payments.PAYMENTS_SETTINGS.parse({
+      providers: {},
+      showTipsImmediately: false,
+      tipRates: ["101"],
+    }),
+  ).toEqual({
     ok: false,
     field: "tipRates",
   });
@@ -93,7 +109,13 @@ it("keeps a valid list of other card machines", () => {
   ];
   expect(payments.PAYMENTS_SETTINGS.parse({ providers: {}, otherCardMachines })).toEqual({
     ok: true,
-    doc: { providers: {}, tipsEnabled: false, tipRates: ["5", "10", "15"], otherCardMachines },
+    doc: {
+      providers: {},
+      tipsEnabled: false,
+      showTipsImmediately: false,
+      tipRates: ["5", "10", "15"],
+      otherCardMachines,
+    },
   });
 });
 

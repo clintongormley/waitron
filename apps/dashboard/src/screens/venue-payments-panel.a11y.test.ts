@@ -1,5 +1,5 @@
 import { afterEach, expect, it } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import type { WtButton } from "@waitron/ui";
 import type { DashboardApi } from "../api/client.js";
 import { setLocale, t } from "../i18n/t.js";
@@ -24,6 +24,7 @@ it.each(cases)("Payments box: $locale / $theme", async ({ theme, locale }) => {
         if (state === "read-error") throw { code: "server.unavailable" };
         return {
           tipsEnabled: false,
+          showTipsImmediately: false,
           tipRates: ["5", "10", "15"],
           revision: 1,
         };
@@ -50,8 +51,13 @@ it.each(cases)("Payments box: $locale / $theme", async ({ theme, locale }) => {
         await tips.click();
         const save = root.querySelector<WtButton>("wt-form-actions wt-button")!;
         await expect.poll(() => save.disabled).toBe(false);
-        if (state !== "changed") save.click();
-        if (state === "saving") await expect.poll(() => save.loading).toBe(true);
+        if (state === "saving") {
+          save.focus();
+          await userEvent.keyboard("{Enter}");
+          await expect.poll(() => save.loading).toBe(true);
+          await save.updateComplete;
+          expect(root.activeElement).toBe(save);
+        } else if (state === "save-refused") save.click();
         if (state === "save-refused")
           await expect
             .poll(
@@ -71,7 +77,13 @@ it.each(["light", "dark"] as const)("department tip choices in %s", async (theme
     {
       canConfigure: true,
       api: {
-        getPaymentSettings: async () => ({ tipsEnabled: false, tipRates: [], revision: 1 }),
+        getPaymentSettings: async () => ({
+          tipsEnabled: false,
+          showTipsImmediately: false,
+          tipRates: [],
+          revision: 1,
+        }),
+        saveTipSharing: () => new Promise(() => {}),
         tipSharing: async () => ({
           today: "2026-12-26",
           people: [{ id: "p", displayName: "Ana" }],
@@ -89,4 +101,12 @@ it.each(["light", "dark"] as const)("department tip choices in %s", async (theme
   await expect.element(page.getByRole("combobox")).toHaveAttribute("aria-invalid", "true");
   await expect.element(save).toBeDisabled();
   await expectNoA11yViolations(host);
+  await page.getByRole("combobox").click();
+  await page.getByRole("option", { name: "Ana" }).click();
+  await expect.element(save).toBeEnabled();
+  const button = save.element() as HTMLButtonElement;
+  button.focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(save).toHaveAttribute("aria-busy", "true");
+  expect(button.matches(":focus")).toBe(true);
 });

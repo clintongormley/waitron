@@ -258,6 +258,7 @@ export class TillGuestBill extends LitElement {
   @property({ attribute: false }) picked: string | null = null;
   @property({ type: Boolean }) docked = false;
   @property({ type: Boolean }) tipOffered = false;
+  @property({ type: Boolean }) showTipsImmediately = false;
   @property({ attribute: false }) tipRates: readonly string[] = DEFAULT_TIP_RATES;
   @state() private expanded = false;
   /** Whether the custom amount's step is open, held by the host. */
@@ -326,6 +327,7 @@ export class TillGuestBill extends LitElement {
         this.#hold({ tip: null, typed: "" }, false);
       }
     }
+    if (this.showTipsImmediately && (this.share !== null || this.#tipShown)) this.expanded = true;
     if (this.share !== null) {
       if (this.share.opens || this.share.changes) this.expanded = true;
       if (!this.#touched) this.#hold(openingChoice(this.share), false);
@@ -361,6 +363,7 @@ export class TillGuestBill extends LitElement {
     this.#headingFocus = false;
     if (
       changed.has("expanded") &&
+      !this.showTipsImmediately &&
       !this.share?.opens &&
       !this.share?.changes &&
       this.expanded &&

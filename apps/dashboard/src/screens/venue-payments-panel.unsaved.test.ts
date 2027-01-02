@@ -33,6 +33,7 @@ it("keeps an unsaved switch when the manager chooses to stay on the page", async
       tipSharing: async () => null,
       getPaymentSettings: async () => ({
         tipsEnabled: false,
+        showTipsImmediately: false,
         tipRates: ["5", "10", "15"],
         revision: 0,
       }),
@@ -59,6 +60,7 @@ it("leaves without asking once the change is saved", async () => {
       tipSharing: async () => null,
       getPaymentSettings: async () => ({
         tipsEnabled: false,
+        showTipsImmediately: false,
         tipRates: ["5", "10", "15"],
         revision: 1,
       }),
@@ -86,7 +88,12 @@ it("keeps the department edit on Escape and saves only that department", async (
   const saved: unknown[] = [];
   const { el } = await mountWidget<VenuePaymentsLeaveApp>("venue-payments-leave-test", {
     api: {
-      getPaymentSettings: async () => ({ tipsEnabled: false, tipRates: [], revision: 1 }),
+      getPaymentSettings: async () => ({
+        tipsEnabled: false,
+        showTipsImmediately: false,
+        tipRates: [],
+        revision: 1,
+      }),
       tipSharing: async () => ({
         today: "2026-12-26",
         people: [{ id: "p", displayName: "Ana" }],

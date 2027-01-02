@@ -5899,6 +5899,7 @@ export class TillApp extends TillStartup {
       sumUpConnected: () => this.sumUpConnected,
       tabRevision: () => this.tabRevision,
       ticketWorkingOrderId: () => this.ticketWorkingOrderId,
+      showTipsImmediately: () => this.showTipsImmediately,
       tipRates: () => this.tipRates,
       tipsEnabled: () => this.tipsEnabled,
     };

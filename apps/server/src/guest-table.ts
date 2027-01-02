@@ -184,7 +184,9 @@ export async function guestTableHeader(...args: Parameters<typeof tableServiceHe
 
 export async function guestTips(tx: Transaction) {
   const { doc } = await readPaymentsSettings(tx);
-  return doc.tipsEnabled ? { percents: doc.tipRates.map(Number) } : null;
+  return doc.tipsEnabled
+    ? { percents: doc.tipRates.map(Number), showTipsImmediately: doc.showTipsImmediately }
+    : null;
 }
 
 export async function guestBillBalance(

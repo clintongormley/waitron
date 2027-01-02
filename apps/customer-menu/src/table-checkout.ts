@@ -706,7 +706,7 @@ export class TableCheckout {
         return nothing;
       const question = forming ? text.tableTip : text.addTip;
       const scope = forming ? "table" : "guest";
-      if (this.revealed !== scope && !splitPage?.answered)
+      if (!tips.showTipsImmediately && this.revealed !== scope && !splitPage?.answered)
         return html`<wt-button
           slot="message"
           variant="secondary"

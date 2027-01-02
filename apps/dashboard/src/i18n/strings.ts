@@ -1872,6 +1872,9 @@ export const en = {
   "venue_settings.no_clock_in": "Nobody has clocked in yet.",
   "venue_settings.tips_label": "Offer tips before paying",
   "venue_settings.tip_rates_label": "Suggested tips",
+  "venue_settings.show_tips": "Show suggested tips",
+  "venue_settings.tips_ask": "Ask first",
+  "venue_settings.tips_now": "Straight away",
   "venue_settings.tip_rate": "Suggested tip {number}",
   "venue_settings.tip_rate_invalid":
     "A suggested tip must be a number with at most two decimal places.",
@@ -7500,6 +7503,9 @@ export const es: Record<StringKey, string> = {
   "venue_settings.no_clock_in": "Nadie ha fichado todavía.",
   "venue_settings.tips_label": "Ofrecer propina antes de pagar",
   "venue_settings.tip_rates_label": "Propinas sugeridas",
+  "venue_settings.show_tips": "Mostrar las propinas sugeridas",
+  "venue_settings.tips_ask": "Preguntar antes",
+  "venue_settings.tips_now": "Directamente",
   "venue_settings.tip_rate": "Propina sugerida {number}",
   "venue_settings.tip_rate_invalid":
     "Una propina sugerida debe ser un número con dos decimales como máximo.",

@@ -16,6 +16,7 @@ export interface OtherCardMachine {
 interface PaymentsDocument {
   providers: Record<string, boolean>;
   tipsEnabled: boolean;
+  showTipsImmediately: boolean;
   tipRates: string[];
   otherCardMachines: OtherCardMachine[];
 }
@@ -57,10 +58,16 @@ function parseOtherCardMachines(value: unknown): OtherCardMachine[] | null {
 export const PAYMENTS_SETTINGS = defineSettingsDocument<PaymentsDocument>({
   module: "payments",
   version: 1,
-  transfers: ["tipsEnabled", "tipRates", "otherCardMachines"] satisfies (keyof PaymentsDocument)[],
+  transfers: [
+    "tipsEnabled",
+    "showTipsImmediately",
+    "tipRates",
+    "otherCardMachines",
+  ] satisfies (keyof PaymentsDocument)[],
   defaults: () => ({
     providers: {},
     tipsEnabled: false,
+    showTipsImmediately: false,
     tipRates: [...DEFAULT_TIP_RATES],
     otherCardMachines: [],
   }),
@@ -69,11 +76,24 @@ export const PAYMENTS_SETTINGS = defineSettingsDocument<PaymentsDocument>({
       return { ok: false, field: "doc" };
     const value = doc as Record<string, unknown>;
     const extra = Object.keys(value).find(
-      (key) => !["providers", "tipsEnabled", "tipRates", "otherCardMachines"].includes(key),
+      (key) =>
+        ![
+          "providers",
+          "tipsEnabled",
+          "showTipsImmediately",
+          "tipRates",
+          "otherCardMachines",
+        ].includes(key),
     );
     if (extra !== undefined) return { ok: false, field: extra };
-    const { tipsEnabled = false, tipRates = DEFAULT_TIP_RATES } = value;
+    const {
+      tipsEnabled = false,
+      showTipsImmediately = false,
+      tipRates = DEFAULT_TIP_RATES,
+    } = value;
     if (typeof tipsEnabled !== "boolean") return { ok: false, field: "tipsEnabled" };
+    if (typeof showTipsImmediately !== "boolean")
+      return { ok: false, field: "showTipsImmediately" };
     if (
       typeof value.providers !== "object" ||
       value.providers === null ||
@@ -93,6 +113,7 @@ export const PAYMENTS_SETTINGS = defineSettingsDocument<PaymentsDocument>({
       doc: {
         providers: { ...value.providers } as Record<string, boolean>,
         tipsEnabled,
+        showTipsImmediately,
         tipRates: rates.rates,
         otherCardMachines,
       },

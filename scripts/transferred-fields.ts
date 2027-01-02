@@ -274,7 +274,7 @@ export const SETTINGS: Readonly<Record<string, Readonly<Record<string, FieldFate
   },
   payments: {
     providers: ["box", "card providers are connected again on a new box"],
-    ...all("moves", "a choice", "tipsEnabled tipRates"),
+    ...all("moves", "a choice", "tipsEnabled showTipsImmediately tipRates"),
     otherCardMachines: ["moves", "standalone machines need no connection"],
   },
   mail: { from: ["box", "the mail server is set up again on a new box"] },

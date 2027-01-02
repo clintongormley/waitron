@@ -311,7 +311,7 @@ it("forgets a typed tip once the venue takes none", async () => {
   await split.poll({ tips: null, split: { ...three, tips: ["0.00", "0.00", "0.00"], tip: null } });
   await expect.element(button("Pay €30.00")).toBeVisible();
   await expect.poll(() => field("Pay").element().matches(":focus")).toBe(true);
-  await split.poll({ tips: { percents: [10] }, split: three });
+  await split.poll({ tips: { percents: [10], showTipsImmediately: false }, split: three });
   await expect.element(field("Tip included")).toHaveValue("3.00");
 });
 
@@ -339,11 +339,11 @@ it("forgets a guest's own answer once the venue takes no tips", async () => {
   await split.poll({ tips: null });
   await expect.element(button("Pay €30.00")).toBeVisible();
   expect(heading("Leave a tip?").query()).toBeNull();
-  await split.poll({ tips: { percents: [10] } });
+  await split.poll({ tips: { percents: [10], showTipsImmediately: false } });
   await expect.element(button("10%")).toHaveAttribute("aria-pressed", "false");
   await split.poll({ tips: null });
   await field("Pay").fill("20");
-  await split.poll({ tips: { percents: [10] } });
+  await split.poll({ tips: { percents: [10], showTipsImmediately: false } });
   await expect.element(field("Pay")).toHaveValue("20");
 });
 
@@ -613,7 +613,9 @@ it.each([
   const size = [innerWidth, innerHeight] as const;
   await page.viewport(width, height);
   onTestFinished(() => page.viewport(...size));
-  const { customer } = await openSplit({ tips: { percents: [5, 10, 15] } });
+  const { customer } = await openSplit({
+    tips: { percents: [5, 10, 15], showTipsImmediately: false },
+  });
   customer.standalone = true;
   await button("Everything €120.00").click();
   await button("Leave a tip?").click();
@@ -645,7 +647,10 @@ it.each([
 });
 
 it("uses the pay-first order's own rates and remaining amount", async () => {
-  const { customer } = await openSplit({ tips: null }, { tips: { percents: [15] } });
+  const { customer } = await openSplit(
+    { tips: null },
+    { tips: { percents: [15], showTipsImmediately: false } },
+  );
   await button("Our order").click();
   customer.checkout!.payOrder("meal", { total: "24.00", owed: "20.00" }, () => {});
   await expect.element(button("Pay €20.00")).toBeEnabled();
@@ -701,7 +706,9 @@ it.each([
     const size = [innerWidth, innerHeight] as const;
     await page.viewport(w, h);
     onTestFinished(() => page.viewport(...size));
-    const { customer } = await openSplit({ tips: { percents: [5, 10, 15] } });
+    const { customer } = await openSplit({
+      tips: { percents: [5, 10, 15], showTipsImmediately: false },
+    });
     customer.standalone = true;
     await button("Everything €120.00").click();
     await button("Leave a tip?").click();

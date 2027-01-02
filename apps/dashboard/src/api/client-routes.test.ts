@@ -1037,6 +1037,7 @@ describe("DashboardApi routes", () => {
   it("saves tips and practice settings with the revision the manager edited", async () => {
     const saved = {
       tipsEnabled: true,
+      showTipsImmediately: false,
       tipRates: ["5", "10", "15"],
       revision: 4,
     };
@@ -1044,13 +1045,18 @@ describe("DashboardApi routes", () => {
     const api = new DashboardApi("", fetchImpl);
 
     await expect(
-      api.savePaymentSettings({ tipsEnabled: true, tipRates: ["5", "10", "15"], revision: 3 }),
+      api.savePaymentSettings({
+        tipsEnabled: true,
+        showTipsImmediately: false,
+        tipRates: ["5", "10", "15"],
+        revision: 3,
+      }),
     ).resolves.toEqual(saved);
     expect(callsOf(fetchImpl)).toEqual([
       [
         "/management-api/payments/settings",
         "PUT",
-        { tipsEnabled: true, tipRates: ["5", "10", "15"], revision: 3 },
+        { tipsEnabled: true, showTipsImmediately: false, tipRates: ["5", "10", "15"], revision: 3 },
       ],
     ]);
   });

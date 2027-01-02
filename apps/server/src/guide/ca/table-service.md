@@ -2270,7 +2270,8 @@ envia o treu primer els articles pendents d’enviar. **Per pagar** mostra l’i
 **Cobra**, en un compte de taula sencer i impagat, imprès o no, mostra primer el compte al client. Gira la
 pantalla cap al client. Per passar a Cobra, el client toca **Fet** o **Sense propina** si se li ofereix deixar propina.
 Si les propines estan activades i es pot pagar amb targeta, **Deixar propina?** mostra les
-[propines suggerides](modules.md#payment-settings) del local damunt de **Sense propina**. El client toca un percentatge per tornar a Cobra,
+[propines suggerides](modules.md#payment-settings) del local damunt de **Sense propina**.
+Amb **Directament**, els percentatges es veuen des del principi. El client toca un percentatge per tornar a Cobra,
 que mostra el compte i la propina. Amb **Un altre import**, el client introdueix el total, propina inclosa,
 i toca **Fet**. **Tornar** des d’**Un altre import** conserva
 el total introduït.
@@ -2539,8 +2540,8 @@ marca els plats demanats des d’aquell mòbil i només apareix si en queda algu
 Amb **Tria plats** comença sense cap plat marcat. Comprova amb el client
 l’import de **Continua**.
 
-Si el client veu **Vols deixar propina?** damunt de **Paga** al mòbil, pot prémer la pregunta
-per veure les propines suggerides o prémer **Paga** directament per pagar sense propina.
+Amb **Pregunta abans**, el client prem **Vols deixar propina?** damunt de **Paga** al mòbil
+per veure les propines suggerides. Amb **Directament**, ja són a la vista.
 
 Per repartir a parts iguals el que queda, un client prem **Divideix a parts iguals** al seu mòbil i
 tria quantes persones són i quina propina deixar. Qui premi després **Divideix a parts iguals** a la

@@ -22,6 +22,9 @@ and choose **Save**. When tips are on, enter up to three percentages under **Sug
 The starting rates are 5%, 10% and 15%. Leave boxes empty to offer fewer, and enter at least one.
 Guests can also choose **Other amount**. Switching tips off keeps your saved rates for next time.
 
+Under **Show suggested tips**, choose when guests see the percentages on the till and on their phones.
+**Ask first** is the default. Choose **Straight away** to show the percentages without asking first.
+
 After the first clock-in, choose **Who gets the tips** even if you have switched off tip offers.
 If you have several departments, open each one separately. Choose **Each waiter keeps their own**
 or **Shared**. For shared tips, choose **By hours** or **Equal**. Select **Who takes part** in

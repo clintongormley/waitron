@@ -46,7 +46,7 @@ import "@waitron/ui/src/components/wt-segmented-control.js";
 import { radioChoiceStyles, renderRadioChoices } from "../widgets/radio-choice-row.js";
 
 type Department = TipSharing["departments"][number];
-type TipsDraft = Pick<PaymentSettingsView, "tipsEnabled" | "tipRates"> & {
+type TipsDraft = Pick<PaymentSettingsView, "tipsEnabled" | "showTipsImmediately" | "tipRates"> & {
   choice: TipChoice | null;
 };
 
@@ -245,6 +245,7 @@ export class VenuePaymentsPanel extends LitElement {
     this.draft = {
       choice: this.#initialChoice,
       tipsEnabled: view.tipsEnabled,
+      showTipsImmediately: view.showTipsImmediately,
       tipRates: rateSlots.map((i) => view.tipRates[i] ?? ""),
     };
     if (this.#scope === undefined) {
@@ -255,7 +256,8 @@ export class VenuePaymentsPanel extends LitElement {
         equal: (a, b) =>
           sameChoice(a.choice, b.choice) &&
           a.tipsEnabled === b.tipsEnabled &&
-          (!a.tipsEnabled || sameSlots(a.tipRates, b.tipRates)),
+          (!a.tipsEnabled ||
+            (a.showTipsImmediately === b.showTipsImmediately && sameSlots(a.tipRates, b.tipRates))),
         restore: (draft) => {
           this.draft = draft;
           this.#clearErrors();
@@ -340,7 +342,9 @@ export class VenuePaymentsPanel extends LitElement {
         if (!this.dirty) return;
       }
       const saved = await this.api.savePaymentSettings({
-        ...(rates === null ? { tipsEnabled: false } : { tipsEnabled: true, tipRates: rates }),
+        ...(rates === null
+          ? { tipsEnabled: false }
+          : { tipsEnabled: true, showTipsImmediately: draft.showTipsImmediately, tipRates: rates }),
         revision: this.#read.revision,
       });
       if (generation !== this.#generation) return;
@@ -459,6 +463,21 @@ export class VenuePaymentsPanel extends LitElement {
       }
       <p class="tips-hint" id="tips-hint">${t("venue_settings.tip_rates_hint")}</p>
     </div>`;
+  }
+
+  private renderTipTiming(draft: TipsDraft) {
+    return html`<wt-segmented-control
+      class="suggested-tips"
+      name="showTipsImmediately"
+      label=${t("venue_settings.show_tips")}
+      ?disabled=${this.saving}
+      .value=${draft.showTipsImmediately ? "now" : "ask"}
+      .options=${[
+        { value: "ask", label: t("venue_settings.tips_ask") },
+        { value: "now", label: t("venue_settings.tips_now") },
+      ]}
+      @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change({ ...draft, showTipsImmediately: event.detail.value === "now" })}
+    ></wt-segmented-control>`;
   }
 
   #choiceRefusal(error: unknown) {
@@ -605,7 +624,7 @@ export class VenuePaymentsPanel extends LitElement {
                 >
                 <wt-button
                   variant=${action.variant}
-                  ?disabled=${action.unchanged || this.saving || (this.#feedback.attempted && this.#invalidChoice(editor.choice))}
+                  ?disabled=${action.unchanged || (this.#feedback.attempted && this.#invalidChoice(editor.choice))}
                   ?loading=${this.saving}
                   @click=${() => void this.#saveDepartment()}
                   >${t("action.save")}</wt-button
@@ -736,7 +755,7 @@ export class VenuePaymentsPanel extends LitElement {
     >
       <wt-button
         variant=${action.variant}
-        ?disabled=${action.unchanged || this.saving || !!this.#rateError(this.draft!) || (this.#feedback.attempted && this.#invalidChoice(this.draft!.choice))}
+        ?disabled=${action.unchanged || !!this.#rateError(this.draft!) || (this.#feedback.attempted && this.#invalidChoice(this.draft!.choice))}
         ?loading=${this.saving}
         @click=${() => void this.#save()}
         >${t("action.save")}</wt-button
@@ -764,7 +783,7 @@ export class VenuePaymentsPanel extends LitElement {
                 ?disabled=${this.saving}
                 @wt-change=${(event: CustomEvent<{ checked: boolean }>) => this.#change({ ...this.draft!, tipsEnabled: event.detail.checked })}
               ></wt-switch>
-              ${this.draft.tipsEnabled ? this.renderRates(this.draft) : nothing}
+              ${this.draft.tipsEnabled ? html`${this.renderRates(this.draft)}${this.renderTipTiming(this.draft)}` : nothing}
               ${
                 this.sharing === null
                   ? html`<div class="sharing">

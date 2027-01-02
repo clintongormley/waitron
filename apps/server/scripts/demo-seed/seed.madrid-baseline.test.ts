@@ -1404,6 +1404,7 @@ for (const locale of ["en", "es"] as const) {
           doc: {
             providers: {},
             tipsEnabled: true,
+            showTipsImmediately: false,
             tipRates: ["5", "10", "15"],
             otherCardMachines: [],
           },

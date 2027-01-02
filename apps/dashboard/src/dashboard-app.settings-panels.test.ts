@@ -128,6 +128,7 @@ function stubApi(
     tipSharing: vi.fn().mockResolvedValue(null),
     getPaymentSettings: vi.fn().mockResolvedValue({
       tipsEnabled: true,
+      showTipsImmediately: false,
       tipRates: ["5", "10", "15"],
       revision: 1,
     }),

@@ -13,6 +13,7 @@ import "./venue-payments-panel.js";
 
 const initial: PaymentSettingsView = {
   tipsEnabled: false,
+  showTipsImmediately: false,
   tipRates: ["5", "10", "15"],
   revision: 3,
 };
@@ -156,9 +157,33 @@ it("draws the Payments box with the tips switch alone and keeps Save quiet until
   await save.click();
   expect(savePaymentSettings).toHaveBeenCalledExactlyOnceWith({
     tipsEnabled: true,
+    showTipsImmediately: false,
     tipRates: ["5", "10", "15"],
     revision: 3,
   });
+  await expect.element(save).toBeDisabled();
+});
+
+it("saves when to show suggestions without editing a rate and hides the choice when off", async () => {
+  const { savePaymentSettings } = await mount(undefined, async () => ({
+    ...initial,
+    tipsEnabled: true,
+  }));
+  const immediate = page.getByRole("radio", { name: "Straight away" });
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  await expect.element(page.getByRole("radio", { name: "Ask first" })).toBeChecked();
+  await immediate.click();
+  await save.click();
+  expect(savePaymentSettings).toHaveBeenCalledExactlyOnceWith({
+    ...initial,
+    tipsEnabled: true,
+    showTipsImmediately: true,
+  });
+  await expect.element(save).toBeDisabled();
+  await page.getByRole("switch").click();
+  expect(immediate.query()).toBeNull();
+  await page.getByRole("switch").click();
+  await expect.element(immediate).toBeChecked();
   await expect.element(save).toBeDisabled();
 });
 
@@ -183,6 +208,7 @@ it("saves the decimal rates and fills the boxes from the saved answer", async ()
   const savePaymentSettings = vi.fn().mockResolvedValue({
     ...initial,
     tipsEnabled: true,
+    showTipsImmediately: false,
     tipRates: ["10", "12.5"],
     revision: 4,
   });
@@ -194,6 +220,7 @@ it("saves the decimal rates and fills the boxes from the saved answer", async ()
   await page.getByRole("button", { name: "Save", exact: true }).click();
   expect(savePaymentSettings).toHaveBeenCalledExactlyOnceWith({
     tipsEnabled: true,
+    showTipsImmediately: false,
     tipRates: ["12.5", "10", ""],
     revision: 3,
   });
@@ -289,7 +316,7 @@ it("keeps the person's tips change after a newer save", async () => {
   const getPaymentSettings = vi
     .fn()
     .mockResolvedValueOnce(initial)
-    .mockResolvedValue({ ...initial, revision: 4 });
+    .mockResolvedValue({ ...initial, showTipsImmediately: true, revision: 4 });
   const savePaymentSettings = vi
     .fn()
     .mockRejectedValueOnce({ code: "settings.out_of_date", params: { revision: 4 } })
@@ -311,8 +338,8 @@ it("keeps the person's tips change after a newer save", async () => {
   expect(savePaymentSettings).toHaveBeenCalledTimes(1);
   await save.click();
   expect(savePaymentSettings.mock.calls).toEqual([
-    [{ tipsEnabled: true, tipRates: ["5", "10", "15"], revision: 3 }],
-    [{ tipsEnabled: true, tipRates: ["5", "10", "15"], revision: 4 }],
+    [{ tipsEnabled: true, showTipsImmediately: false, tipRates: ["5", "10", "15"], revision: 3 }],
+    [{ tipsEnabled: true, showTipsImmediately: false, tipRates: ["5", "10", "15"], revision: 4 }],
   ]);
   await expect.element(save).toBeDisabled();
 });

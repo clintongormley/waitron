@@ -164,6 +164,23 @@ describe("each guest's tip on their own share of a bill split equally", () => {
     expect(box.sent()[1]).not.toHaveProperty("addedTip");
   });
 
+  it("shows rates straight away for the bill and the share without choosing a tip", async () => {
+    const el = await openPay(boxOf(), { tillOver: { showTipsImmediately: true } });
+    const check = () => {
+      expect(inGuest(el, "[data-guest-leave-tip]")).toBeNull();
+      expect(inGuest(el, '[data-guest-tip="10"]')).not.toBeNull();
+      expect(chosen(el)).toBeNull();
+    };
+    check();
+    await tap(el, "[data-guest-done]");
+    await split(el, 3);
+    await guestAsked(el, 1, 3);
+    expect(share(el)!.shadowRoot!.activeElement).toBe(inGuest(el, "#guest-bill-heading"));
+    check();
+    await tap(el, "[data-guest-done]");
+    await expect.poll(() => amount(el)).toBe(money("24.44"));
+  });
+
   it("takes a typed tip on a share when every suggested rate rounds to zero", async () => {
     const el = await openPay(boxOf(), { tillOver: { tipRates: ["0.01"] } });
     await tap(el, "[data-guest-done]");

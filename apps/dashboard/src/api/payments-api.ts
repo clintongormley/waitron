@@ -7,12 +7,13 @@ import type { StuckTenderRefundRow, TenderRefundView } from "./tender-refund-typ
 
 export interface PaymentSettingsView {
   tipsEnabled: boolean;
+  showTipsImmediately: boolean;
   tipRates: string[];
   revision: number;
 }
 
 export type PaymentSettingsEdit = { revision: number } & (
-  { tipsEnabled: false } | { tipsEnabled: true; tipRates: string[] }
+  { tipsEnabled: false } | { tipsEnabled: true; showTipsImmediately: boolean; tipRates: string[] }
 );
 
 export interface OtherCardMachine {

@@ -25,6 +25,9 @@ Para ofrecer menos, deixa campos baleiros, pero indica polo menos unha porcentax
 O cliente tamén pode escoller **Outro importe**. Se desactivas as propinas, as porcentaxes
 quedan gardadas para a próxima vez.
 
+En **Amosa as propinas suxeridas**, escolle cando se ven as porcentaxes na caixa e no móbil.
+A opción inicial é **Pregunta antes**. Escolle **Directamente** para amosalas sen preguntar.
+
 Tras a primeira fichaxe, escolle **Quen recibe as propinas** aínda que non as ofrezas.
 Se tes varios departamentos, ábreos un por un. Escolle **Cada camareiro, as súas** ou **Repártense**.
 Para repartilas, escolle **Por horas** ou **A partes iguais**. En ambos os casos, selecciona

@@ -939,7 +939,7 @@ it.each(cases)("returns from the card page once (%s)", long, async (state) => {
           print || dishes
             ? [{ name: "Lunch", after: null, dishes: charges.length ? [water] : all }]
             : [],
-        tips: tips ? { percents: [10] } : null,
+        tips: tips ? { percents: [10], showTipsImmediately: state === "paid" } : null,
         payments: charges.length ? [{ paymentId, state: result }] : [],
         paid: "0.00",
         waiting: "0.00",
@@ -1388,8 +1388,11 @@ it.each(cases)("returns from the card page once (%s)", long, async (state) => {
     ]);
   } else {
     await button("Everything €6.00").click();
-    await button("Leave a tip?").click();
+    if (state !== "paid") await button("Leave a tip?").click();
     if (state === "paid") {
+      expect(button("Leave a tip?").query()).toBeNull();
+      await expect.element(button("No")).toBeVisible();
+      await expect.element(button("Pay €6.00")).toBeVisible();
       await page.getByRole("textbox", { name: "Email, for your receipt" }).fill("a@example.org");
       expect(
         page

@@ -1,4 +1,5 @@
 import { html, type TemplateResult } from "lit";
+import type { TillBillPayDialog } from "./bill-pay-dialog.js";
 import { DEFAULT_TIP_RATES } from "@waitron/shared";
 import { guestBillLabelsFor } from "@waitron/country-packs";
 import { guestLanguage, type GuestBillView } from "../state/guest-bill.js";
@@ -40,7 +41,7 @@ export function guestBillPanel(
   tipOffered: boolean,
   actions: GuestBillActions,
   share: GuestShare | null = null,
-  tipRates: readonly string[] = DEFAULT_TIP_RATES,
+  tips?: Pick<TillBillPayDialog, "tipRates" | "showTipsImmediately">,
   docked = false,
 ): TemplateResult {
   return html`<till-guest-bill
@@ -48,7 +49,8 @@ export function guestBillPanel(
     .picked=${state.picked}
     .tipOffered=${tipOffered}
     .docked=${docked}
-    .tipRates=${tipRates}
+    .showTipsImmediately=${tips?.showTipsImmediately ?? false}
+    .tipRates=${tips?.tipRates ?? DEFAULT_TIP_RATES}
     .customStep=${state.step === "guest-custom"}
     .share=${share}
     @guest-bill-language=${(event: CustomEvent<{ code: string }>) =>

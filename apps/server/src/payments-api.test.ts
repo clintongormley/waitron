@@ -3505,6 +3505,7 @@ describe("payments settings", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       tipsEnabled: false,
+      showTipsImmediately: false,
       tipRates: ["5", "10", "15"],
       revision: 0,
     });
@@ -3526,6 +3527,7 @@ describe("payments settings", () => {
         doc: {
           providers: { stripe: false },
           tipsEnabled: false,
+          showTipsImmediately: false,
           tipRates: ["5", "10", "15"],
           otherCardMachines: [],
         },
@@ -3533,10 +3535,16 @@ describe("payments settings", () => {
         personId: null,
       }),
     );
-    const saved = await put({ tipsEnabled: true, tipRates: ["12.50", "5"], revision: 1 });
+    const saved = await put({
+      tipsEnabled: true,
+      showTipsImmediately: true,
+      tipRates: ["12.50", "5"],
+      revision: 1,
+    });
     expect(saved.status).toBe(200);
     expect(await saved.json()).toEqual({
       tipsEnabled: true,
+      showTipsImmediately: true,
       tipRates: ["5", "12.5"],
       revision: 2,
     });
@@ -3549,6 +3557,7 @@ describe("payments settings", () => {
       doc: {
         providers: { stripe: false },
         tipsEnabled: true,
+        showTipsImmediately: true,
         tipRates: ["5", "12.5"],
         otherCardMachines: [],
       },
@@ -3557,10 +3566,16 @@ describe("payments settings", () => {
   });
 
   it("keeps the saved rates when tips are off, regardless of the submitted rates", async () => {
-    await put({ tipsEnabled: true, tipRates: ["12.5"], revision: 0 });
-    const off = await put({ tipsEnabled: false, tipRates: ["invalid"], revision: 1 });
+    await put({ tipsEnabled: true, showTipsImmediately: true, tipRates: ["12.5"], revision: 0 });
+    const ignored = { showTipsImmediately: false, tipRates: ["invalid"] };
+    const off = await put({ tipsEnabled: false, ...ignored, revision: 1 });
     expect(off.status).toBe(200);
-    expect(await off.json()).toEqual({ tipsEnabled: false, tipRates: ["12.5"], revision: 2 });
+    expect(await off.json()).toEqual({
+      tipsEnabled: false,
+      showTipsImmediately: true,
+      tipRates: ["12.5"],
+      revision: 2,
+    });
   });
 
   it.each([
@@ -3578,6 +3593,8 @@ describe("payments settings", () => {
 
   it.each([
     ["tipsEnabled", null],
+    ["showTipsImmediately", null],
+    ["showTipsImmediately", "false"],
     ["revision", -1],
     ["revision", 0.5],
   ])("refuses an invalid %s", async (field, value) => {
@@ -3636,6 +3653,7 @@ describe("other card machines", () => {
         doc: {
           providers: { stripe: false },
           tipsEnabled: true,
+          showTipsImmediately: false,
           tipRates: ["8.5"],
           otherCardMachines: [],
         },
@@ -3670,6 +3688,7 @@ describe("other card machines", () => {
       doc: {
         providers: { stripe: false },
         tipsEnabled: true,
+        showTipsImmediately: false,
         tipRates: ["8.5"],
         otherCardMachines: body.otherCardMachines,
       },
@@ -3794,6 +3813,7 @@ describe("provider On/Off", () => {
         doc: {
           providers: { sumup: false },
           tipsEnabled: true,
+          showTipsImmediately: false,
           tipRates: ["8.5"],
           otherCardMachines: [],
         },
@@ -3816,6 +3836,7 @@ describe("provider On/Off", () => {
       doc: {
         providers: { sumup: false, stripe: false },
         tipsEnabled: true,
+        showTipsImmediately: false,
         tipRates: ["8.5"],
         otherCardMachines: [],
       },

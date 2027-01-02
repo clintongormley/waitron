@@ -165,6 +165,7 @@ export function mountPaymentsProviderSettingsRoutes(
   }: Awaited<ReturnType<typeof readPaymentsSettings>>) {
     return {
       tipsEnabled: doc.tipsEnabled,
+      showTipsImmediately: doc.showTipsImmediately,
       tipRates: doc.tipRates,
       revision,
     };
@@ -181,19 +182,27 @@ export function mountPaymentsProviderSettingsRoutes(
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
       const body = await readJsonBody<Record<string, unknown>>(c);
-      const { tipsEnabled } = body;
+      const { tipsEnabled, showTipsImmediately } = body;
+      if (showTipsImmediately !== undefined && typeof showTipsImmediately !== "boolean")
+        throw new AppError("management.request_invalid", { field: "showTipsImmediately" });
       if (typeof tipsEnabled !== "boolean")
         throw new AppError("management.request_invalid", { field: "tipsEnabled" });
       const revision = requireRevision(body.revision);
       const saved = await gated(sessionId, async (tx, personId) => {
         const { doc } = await readPaymentsSettings(tx);
-        const rates = parseSuggestedTipRates(tipsEnabled ? body.tipRates : doc.tipRates);
+        const tips = tipsEnabled ? { tipRates: body.tipRates, showTipsImmediately } : doc;
+        const rates = parseSuggestedTipRates(tips.tipRates);
         if (!rates.ok)
           throw new AppError(rates.code, {
             field: rates.index === null ? "tipRates" : `tipRates.${rates.index}`,
           });
         return saveSettings(tx, PAYMENTS_SETTINGS, {
-          doc: { ...doc, tipsEnabled, tipRates: rates.rates },
+          doc: {
+            ...doc,
+            tipsEnabled,
+            showTipsImmediately: tips.showTipsImmediately ?? doc.showTipsImmediately,
+            tipRates: rates.rates,
+          },
           expectedRevision: revision,
           personId,
         });

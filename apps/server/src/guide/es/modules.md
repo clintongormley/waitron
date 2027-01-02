@@ -23,6 +23,9 @@ tres porcentajes en **Propinas sugeridas**. Los valores iniciales son 5 %, 10 
 vacías para ofrecer menos e introduce al menos un porcentaje. El cliente también puede elegir
 **Otro importe**. Al desactivar las propinas, se guardan los porcentajes para la próxima vez.
 
+En **Mostrar las propinas sugeridas**, elige cuándo se ven los porcentajes en la caja y en el móvil.
+La opción inicial es **Preguntar antes**. Elige **Directamente** para mostrarlos sin preguntar.
+
 Tras el primer fichaje, elige **Quién recibe las propinas** aunque hayas desactivado la oferta
 de propinas. Si tienes varios departamentos, abre cada uno por separado. Elige **Cada camarero,
 las suyas** o **Se reparten**. Para repartirlas, elige **Por horas** o **A partes iguales**.

@@ -160,6 +160,9 @@ export const catalanVenueSettings = {
   "venue_settings.no_clock_in": "Encara no ha fitxat ningú.",
   "venue_settings.tips_label": "Oferir propina abans de pagar",
   "venue_settings.tip_rates_label": "Propines suggerides",
+  "venue_settings.show_tips": "Mostra les propines suggerides",
+  "venue_settings.tips_ask": "Pregunta abans",
+  "venue_settings.tips_now": "Directament",
   "venue_settings.tip_rate": "Propina suggerida {number}",
   "venue_settings.tip_rate_invalid":
     "Una propina suggerida ha de ser un nombre amb dos decimals com a màxim.",
