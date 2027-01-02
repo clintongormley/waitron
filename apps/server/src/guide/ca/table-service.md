@@ -2163,8 +2163,6 @@ s’obre la seva carta encara que hagis triat una sala a **S’obre primer**.
 Si comences a **Taules** i no n’hi ha cap de configurada, s’obre **Taules** si hi ha zones de taula,
 o el primer **Taulell** si només hi ha zones de taulell.
 
-Encara que la caixa no mostri cap zona, obre **Més** i **Aquest dispositiu** per accedir a **Equipament** o **Tria les zones**.
-
 A **Més** → **Aquest dispositiu** → **Comença a**, **Carta** és l’opció predeterminada.
 Si hi ha més d’un taulell, toca **Taulell per a comandes amb nom** i tria el que
 fas servir. Si només n’hi ha un, la caixa el tria automàticament. Quan inicies la sessió i cada

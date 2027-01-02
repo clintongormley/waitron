@@ -2274,8 +2274,6 @@ s’obri la seua carta encara que hages triat una sala en **S’obri primer**.
 Si comences en **Taules** i no hi ha cap de les dues, s’obri en
 **Taules** si hi ha zones de taules, o en el primer **Taulell** si només hi ha zones de taulell.
 
-Encara que la caixa no mostre cap zona, obri **Més** i **Este dispositiu** per a accedir a **Equipament** o **Tria les zones**.
-
 En **Més** → **Este dispositiu** → **Comença a**, **Carta** és l’opció predeterminada.
 Si hi ha diversos taulells, tria **Taulell per a comandes amb nom** i el que fas
 servir. Si només n’hi ha un, la caixa l’usa automàticament. Tens una carta nova quan inicies la

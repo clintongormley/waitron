@@ -32,6 +32,10 @@ export const tillAppStyles = css`
     gap: var(--wt-space-2);
   }
 
+  [data-device-zones-empty] .zone-recovery-actions {
+    justify-content: center;
+  }
+
   .zone-recovery-actions wt-button::part(button) {
     min-block-size: calc(var(--wt-tap-min) + var(--wt-space-1));
   }

@@ -2158,8 +2158,6 @@ even if you chose a room under **Opens first**.
 If you start on **Tables** and neither is set, you open on **Tables** if there are table zones,
 or on the first **Counter** if there are only counter zones.
 
-Even if the till shows no zones, open **More** and **This device** to reach **Hardware** or **Choose zones**.
-
 **Menu** is selected by default under **More** → **This device** → **Starts on**.
 With several counters, choose **Counter for named orders** and pick the one
 you use. With one counter, the till uses it automatically. You get a fresh menu when you sign in

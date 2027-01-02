@@ -18,11 +18,10 @@ import { lostNothing } from "../state/refusal-errors.js";
 import type { DeviceZonesRefusal } from "../widgets/device-zones-dialog.js";
 import { PAGE_NOTICE, pendingZonesNotice } from "../widgets/page-notices.js";
 import type { ProfileNotice } from "../widgets/profile-dialog.js";
-import "@waitron/ui/src/components/wt-form-actions.js";
 
 function zoneRetryButton(retry: () => void): TemplateResult {
   return html`<wt-button data-reload-empty-zones variant="secondary" @click=${retry}
-    >${t("find_page.retry")}</wt-button
+    >${t("server.try_again")}</wt-button
   >`;
 }
 

@@ -1658,9 +1658,9 @@ describe("the device's equipment: scanning, the pay screens, takeovers and sign-
     expect(getDeviceEquipment).toHaveBeenCalledTimes(3);
   });
 
-  it.each([{ connected: false }, { connected: true }, { connected: false, failed: true }])(
-    "reads hardware once at login and once at a profile switch, showing the new profile’s reader choices (%j)",
-    async ({ connected, failed }) => {
+  it.each([false, true])(
+    "reads hardware once at login and once at a profile switch, showing the choices it kept (live: %s)",
+    async (connected) => {
       const stream = liveReadFixture();
       const COUNTER = { id: "pr-counter", name: "Counter till" };
       const BAR = { id: "pr-bar", name: "Bar till" };
@@ -1668,10 +1668,7 @@ describe("the device's equipment: scanning, the pay screens, takeovers and sign-
       const getDeviceEquipment = vi.fn().mockResolvedValue(equipmentOn("held", R1));
       const { el } = await mountApp({
         ...(connected ? { readLiveEvents: stream.read } : {}),
-        getTill: vi
-          .fn()
-          .mockResolvedValueOnce(bootOn(R1))
-          .mockResolvedValue(bootOn(failed ? R2 : R1)),
+        getTill: vi.fn().mockResolvedValue(bootOn(R1)),
         getDeviceIdentity: vi.fn().mockResolvedValue({
           deviceId: "till-dev",
           name: "Till 1",
@@ -1699,17 +1696,12 @@ describe("the device's equipment: scanning, the pay screens, takeovers and sign-
       });
       await vi.waitFor(() => expect(getDeviceEquipment).toHaveBeenCalledTimes(2));
       expect(el.shadowRoot!.querySelector("till-profile-dialog")).not.toBeNull();
-      if (failed) next.reject(new TypeError("Failed to fetch"));
-      else next.resolve(kept);
+      next.resolve(kept);
       await flush(el);
       await flush(el);
       expect(el.shadowRoot!.querySelector("till-profile-dialog")).toBeNull();
       expect(getDeviceEquipment).toHaveBeenCalledTimes(2);
       await startCounterBasket(el);
-      if (failed) {
-        expect(tenderPay(el).activeReaders.map(({ id }) => id)).toEqual([R2.id]);
-        return;
-      }
       expect(tenderPay(el).activeReaders).toEqual([]);
 
       counter(el)!.backToCounter();

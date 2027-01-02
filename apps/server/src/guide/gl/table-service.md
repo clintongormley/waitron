@@ -2296,8 +2296,6 @@ sobre a zona inicial do perfil. Se comezas en **Carta** e só hai un mostrador,
 Se comezas en **Mesas** e non se escolleu ningunha das dúas, ábrese **Mesas** se hai
 zonas de mesas ou o primeiro **Mostrador** se só hai mostradores.
 
-Aínda que o punto de venda non amose zonas, abre **Máis** e **Este dispositivo** para acceder a **Equipamento** ou **Escolle as zonas**.
-
 En **Máis** → **Este dispositivo** → **Comezar en**, **Carta** é a opción predeterminada.
 Se hai varios mostradores, escolle **Mostrador para pedidos con nome**
 e indica cal usas. Se só hai un, o punto de venda úsao automaticamente. Ábrese a carta cun pedido

@@ -2461,6 +2461,14 @@ it.each(["empty", "failed"])(
       getDeviceZones,
       getDeviceEquipment: vi.fn().mockResolvedValue(NFC_EQUIPMENT),
     });
+    if (state === "empty") {
+      const section = el.shadowRoot!.querySelector("[data-device-zones-empty]")!;
+      const retry = section.querySelector("[data-reload-empty-zones]")!;
+      const button = retry.getBoundingClientRect();
+      const area = section.getBoundingClientRect();
+      expect.soft(retry.textContent?.trim()).toBe(t("server.try_again"));
+      expect(Math.abs(button.left + button.right - area.left - area.right)).toBeLessThan(2);
+    }
     const menu = await openTillMore(shell(el), "phone");
     await userEvent.click(menu.querySelector<HTMLElement>(".equipment")!);
     await vi.waitFor(() =>
