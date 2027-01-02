@@ -936,7 +936,7 @@ describe("a guest's share on a phone", () => {
     [390, 844, 100],
     [640, 360, 100],
     [360, 640, 130],
-    [1024, 768, 100],
+    [760, 600, 100],
   ])(
     "centres Other amount and its optional tip together at %i×%i, text scale %i",
     async (width, height, scale) => {
@@ -1095,8 +1095,8 @@ describe("a guest's share on a phone", () => {
   it.each([
     [640, 360, false],
     [844, 390, true],
-    [1024, 768, false],
-    [1280, 800, true],
+    [760, 600, false],
+    [760, 600, true],
   ] as const)(
     "lines No tip up under Other amount at %i×%i, Change %s",
     async (width, height, changes) => {

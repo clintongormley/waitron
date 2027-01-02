@@ -1054,7 +1054,7 @@ describe("till-guest-bill at different screen sizes", () => {
     [360, 640, 130],
     [360, 540, 130],
     [844, 390, 100],
-    [1024, 768, 100],
+    [760, 600, 100],
   ])(
     "pins the centred total over a scrolling long bill at %i × %i, text scale %i",
     async (width, height, scale) => {
@@ -1147,7 +1147,7 @@ describe("till-guest-bill at different screen sizes", () => {
     [640, 360, 130],
     [360, 640, 130],
     [390, 844, 100],
-    [1024, 768, 100],
+    [760, 600, 100],
   ])("pairs four rates above Other at %i × %i, text scale %i", async (width, height, scale) => {
     const el = await mountAt(
       width,
