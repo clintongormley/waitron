@@ -13,7 +13,7 @@ cut, a failing disk, a restore, an incomplete copy; and whatever stops two boxes
 
 **Corrected the same day: the law does not ask for the check of the last invoice record before each new one.** `verify.ts` cites Orden HAC/1177/2024 art. 7.i. Article 3 of the same order says that for VERI\*FACTU systems, «en tanto actúen
 como «VERI\*FACTU», no les serán de aplicación los artículos 6.b), 6.c), 6.d), 6.e), 6.f), 7.f), 7.h), 7.i), 7.j), 8 y 9» ([BOE-A-2024-22138](https://www.boe.es/buscar/act.php?id=BOE-A-2024-22138#a3), read 2 January 2027). Waitron is declared as
-VERI\*FACTU only. Our own research had this on 6 November 2026 (`docs/compliance/research/2026-11-06-adviser-clock.md`); the comment was never changed. Whether the check itself goes is the owner's decision, asked on 2 January. Until they answer, it stays.
+VERI\*FACTU only. Our own research had this on 6 November 2026 (`docs/compliance/research/2026-11-06-adviser-clock.md`); the comment was never changed. The owner, told this, answered "y" to deleting the check (part 4).
 
 The first pull request adds this rule to `CLAUDE.md` section 3, beside "Keep the checks on what a request sends", with the two quotes in its topic file.
 
@@ -64,6 +64,9 @@ Last. **The owner lands each one**, small, with full review. Every invoice test 
 - Three tries to add a record (`watch[4]`): one. A record that was already corrected is still refused in its own words.
 - **The invoice series** (`watch[14]`, `fixed[3]`, `money[20]`): don't just delete the refusals. The writer finds the live series itself, once, so that no caller can pass a wrong one. Keep `requireCorrectiveSeries`, which checks a request.
 - `watch[7]` (an impossible case is still refused, not filed), `[8]`, `[9]` (keep line 342), `[10]`, `[11]`, `[15]`, `[16]`, `[17]`, `[18]`; `money[9]`, `[19]`.
+- **The check of the last record before each new one** (`watch[1]`, `money[24]`): goes from every sale, correction, customer change, replacement, cancellation and remedy (`record-sale.ts:227`, `record-correction.ts:591`, `record-customer-correction.ts:151`,
+  `record-replacement.ts:128`, `record-void.ts:51`, `record-remedy.ts:203`), with its alert `chain.verification_failed`. **It stays before an upgrade** (`upgrade-checks.ts`), which is then the only caller. A restore keeps its own check that the copy is intact.
+  Each record still carries the fingerprint of the one before it, which articles 7.a and 6.a ask of every system: the tests that show this stay. Delete the comment and the tests that cite article 7.i. After the next point, so that nothing still asks.
 - **Refusing a correction while the last record looks wrong** (`watch[2]`, five places): goes. The owner said yes on 2 January. A refund of dishes or goodwill is recorded like a sale: the problem is noted, and the work goes on. First show by a test what was
   only read: damage the last record, and the refusal comes; make one more sale, and it is gone, with nothing repaired. Delete the till's words for it (`give-back-refusals.ts`, `codes.ts`) and the waiting state that depends on it.
 - First setup, Go live and restore: `setup[3]`, `[6]`, `[13]`, `[14]`, `[19]`, `[20]`, `[21]`, `[26]`.
