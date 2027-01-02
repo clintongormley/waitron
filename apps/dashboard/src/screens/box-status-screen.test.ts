@@ -489,8 +489,8 @@ it.each([
   },
 );
 
-it("asks in Spanish whether the backup and the master key were saved", async () => {
-  setLocale("es");
+it.each(["eu-ES", "es"] as const)("fits the download row (%s)", async (locale) => {
+  setLocale(locale);
   const name = "waitron-final.backup.enc";
   const download = {
     phase: "download",
@@ -499,9 +499,15 @@ it("asks in Spanish whether the backup and the master key were saved", async () 
     delivered: true,
     available: true,
   } as const;
-  const { el } = await mount(stubApi({}, health({ shutdown: download })));
+  const { el, host } = await mount(stubApi({}, health({ shutdown: download })));
   el.canCheckClock = true;
   await el.updateComplete;
+  host.style.width = "1110px";
+  await document.fonts.ready;
+  const card = q(el, "[data-stopping]")!;
+  expect(card.querySelector(".words")!.getBoundingClientRect().width).toBeGreaterThanOrEqual(192);
+  expect(card.scrollWidth).toBe(card.clientWidth);
+  if (locale !== "es") return;
   await userEvent.click(q(el, '[data-test="box-shutdown-backup-saved"]')!);
   const confirmation = q(el, '[data-test="box-shutdown-confirm"]')!.closest("wt-dialog")!;
   expect(confirmation.getAttribute("heading")).toBe(
