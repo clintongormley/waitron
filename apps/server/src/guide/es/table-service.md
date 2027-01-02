@@ -2349,7 +2349,7 @@ habitual, envía o quita primero los artículos sin enviar. **A pagar** muestra 
 cuenta. Gira la pantalla hacia el cliente. Para pasar a Cobrar, el cliente toca **Listo**
 o **Sin propina** si se le ofrece dejar propina.
 Si están activadas las propinas y puedes cobrar con tarjeta, **¿Dejar propina?** muestra las
-[propinas sugeridas](modules.md#payment-settings) del local sobre **Sin propina**. El cliente toca un
+[propinas sugeridas](modules.md#payment-settings) del local encima de **Sin propina**. El cliente toca un
 porcentaje para volver a Cobrar, donde ves la cuenta y la propina. Con **Otro importe**, escribe el
 total con la propina incluida y pulsa **Listo**. **Volver** desde
 **Otro importe** conserva el total escrito. La propina se cobra con el pago con tarjeta que

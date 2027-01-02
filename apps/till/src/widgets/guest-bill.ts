@@ -172,9 +172,6 @@ export class TillGuestBill extends LitElement {
       .dishes:focus-visible {
         outline-offset: calc(-1 * var(--wt-space-1));
       }
-      .inline-bill .share-tip {
-        padding-block-start: var(--wt-space-1);
-      }
       :where([data-guest-wide]) {
         .inline-bill {
           grid-template-rows: 1fr;
@@ -226,6 +223,7 @@ export class TillGuestBill extends LitElement {
         block-size: var(--wt-font-size-xl);
       }
       .total[data-pinned] {
+        box-shadow: inset 0 var(--wt-field-line-width) var(--wt-color-border);
         position: sticky;
         inset-block-end: 0;
         background: var(--wt-color-bg);

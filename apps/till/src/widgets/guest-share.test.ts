@@ -1061,6 +1061,20 @@ describe("a guest's share on a phone", () => {
     expect(rates).toHaveLength(3);
     expect.soft(new Set(rates.map((rate) => rate.getBoundingClientRect().top)).size).toBe(1);
     const choices = root(el).querySelector(".share-tips")!;
+    const first = rates[0]!.getBoundingClientRect();
+    expect.soft(rates[1]!.getBoundingClientRect().left - first.right).toBeCloseTo(8, 0);
+    expect
+      .soft(inner(el, "[data-guest-custom]").getBoundingClientRect().top - first.bottom)
+      .toBeCloseTo(8, 0);
+    expect
+      .soft(
+        rates[0]!.shadowRoot!.querySelector('[part="label"]')!.getBoundingClientRect().left -
+          first.left,
+      )
+      .toBeCloseTo(12, 0);
+    const group = rates[0]!.closest<HTMLElement>('[role="group"]');
+    expect(group).not.toBeNull();
+    await expect.element(group).toHaveAccessibleName("Leave a tip?");
     expect(window.innerHeight - choices.getBoundingClientRect().top).toBeLessThanOrEqual(260);
     const footer = root(el)
       .querySelector("wt-foot-button-bar")!

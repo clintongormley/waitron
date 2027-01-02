@@ -64,7 +64,7 @@ export function shareLabels(labels: GuestBillLabels): GuestBillLabels {
 
 const stackedRateStyles = css`
   .share wt-choice-tile::part(button) {
-    --wt-share-tile-padding: var(--wt-space-2);
+    --wt-share-tile-padding: var(--wt-space-3);
     padding-inline: calc(var(--wt-share-tile-padding) - var(--wt-choice-border-width));
   }
   .share [data-guest-tip]::part(button) {
@@ -99,7 +99,7 @@ export const guestShareStyles = css`
   }
   .share-tip {
     margin: 0;
-    padding: calc(var(--wt-space-4) + var(--wt-space-1) / 2) var(--wt-space-4)
+    padding: calc(var(--wt-space-2) + var(--wt-space-1) / 2) var(--wt-space-4)
       calc(var(--wt-space-1) / 2);
     text-align: center;
     font-size: var(--wt-font-size-md);
@@ -129,7 +129,7 @@ export const guestShareStyles = css`
       padding-block: var(--wt-space-1);
     }
     [data-guest-share-step][data-compact] .share-tip {
-      padding-block-start: var(--wt-space-1);
+      padding-block-start: var(--wt-space-3);
     }
     [data-guest-share-step][data-compact] .share .tips {
       gap: calc(var(--wt-space-1) + var(--wt-space-1) / 2);
@@ -197,7 +197,6 @@ export const guestShareStyles = css`
       display: none;
     }
     .share-tip {
-      padding-block-start: var(--wt-space-2);
       border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
     }
     .share-tips {
@@ -207,9 +206,10 @@ export const guestShareStyles = css`
     }
     &[data-guest-share-step] wt-foot-button-bar::part(footer) {
       border-block-start: none;
-    }
-    &[data-guest-share-step]:not([data-compact]) wt-foot-button-bar::part(footer) {
       padding-block-start: 0;
+    }
+    &[data-guest-share-step][data-compact] wt-foot-button-bar::part(footer) {
+      padding-block-start: var(--wt-space-1);
     }
     .share:not(.inline-bill) {
       display: flex;
@@ -246,7 +246,7 @@ export const guestShareStyles = css`
     &[data-guest-share-step] {
       container-type: inline-size;
       /* Large text needs room for three currency amounts without splitting their words. */
-      --wt-tip-column: clamp(50cqi, 21 * var(--wt-font-size-md), 60cqi);
+      --wt-tip-column: clamp(50cqi, 22 * var(--wt-font-size-md), 60cqi);
     }
     &[data-guest-share-step]::part(body) {
       display: grid;
@@ -257,14 +257,14 @@ export const guestShareStyles = css`
       min-block-size: 100%;
       grid-template-columns: minmax(0, 1fr) var(--wt-tip-column);
     }
+    .share wt-choice-tile::part(button) {
+      --wt-share-tile-padding: var(--wt-space-2);
+    }
     .share-tips {
       align-self: end;
     }
-    .share .tips {
-      padding-inline-start: var(--wt-space-1);
-    }
     &[data-guest-share-step] wt-foot-button-bar [data-guest-done] {
-      flex: 0 0 calc(var(--wt-tip-column) - var(--wt-space-4) - var(--wt-space-1));
+      flex: 0 0 calc(var(--wt-tip-column) - 2 * var(--wt-space-4));
       margin-inline-start: auto;
     }
     &[data-guest-share-step] wt-foot-button-bar [data-guest-tip-back] {
@@ -326,6 +326,6 @@ export function guestShareBody(
 }
 
 export function guestTipTiles(labels: GuestBillLabels, tips: TemplateResult): TemplateResult {
-  return html`<p class="share-tip" data-guest-share-tip>${labels.leaveTip}</p>
-    ${tips}`;
+  return html`<p id="tip-question" class="share-tip" data-guest-share-tip>${labels.leaveTip}</p>
+    <div role="group" aria-labelledby="tip-question">${tips}</div>`;
 }

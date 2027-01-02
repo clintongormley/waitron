@@ -1113,6 +1113,7 @@ describe("till-guest-bill at different screen sizes", () => {
       await expect.element(scroll).toHaveAccessibleName("Here is your bill");
       if (width > height) {
         const edge = scroll.getBoundingClientRect();
+        expect.soft(tips.left - edge.right).toBeCloseTo(16, 0);
         expect.soft(box.top).toBeCloseTo(edge.top, 0);
         expect.soft(getComputedStyle(scroll).borderRightWidth).not.toBe("0px");
         expect
@@ -1124,7 +1125,7 @@ describe("till-guest-bill at different screen sizes", () => {
             }),
           )
           .toBe(true);
-      }
+      } else expect(getComputedStyle(pinned).boxShadow).not.toBe("none");
       scroll.scrollTop = scroll.scrollHeight;
       expect(pinned.getBoundingClientRect().top).toBe(box.top);
       expect(rows[23]!.getBoundingClientRect().bottom).toBeLessThanOrEqual(

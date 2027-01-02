@@ -823,7 +823,7 @@ for **Your share**. Both the share and the whole bill use `guestTipTiles` for th
 and choices. On the whole bill, keep the dishes and Total visible when the guest reveals
 the rates. In landscape, put Total at the top of the column beside the scrolling dishes.
 When Pay is docked, pass `docked` to `guestBillPanel` to keep one column in the narrow panel.
-On an upright share, keep **Other amount** just above **No tip**. Show three rates
+Centre **Other amount** just above **No tip**. Show three rates
 side by side when they fit and stack them when the text needs more room. Show four
 rates in pairs. Use `PanelKeysFit` to fit the tiles above the foot.
 Percentages hand the tip back immediately.
@@ -2952,9 +2952,9 @@ compact keys where full-size keys would make its body scroll (`DialogKeysFit` in
 elsewhere only with earlier refunds, and only where one and a half choices show. A `wt-full-screen-panel` holding it, such as Cash or the guest's custom
 amount, uses `PanelKeysFit` from the same file, naming the panel, the content it holds and, if
 only the keys must end above the foot, the keys: compact keys first, then `crowded`, which each
-screen draws with its own `[data-crowded]` styles, then `tight`, which a screen may draw. A guest's
-share, which has no keypad, uses `PanelKeysFit` to fit its tip tiles, and draws the first step too,
-with its own `[data-compact]` styles, and `tight` with `[data-tight]`. No step goes back while the panel stays shown at the same screen size. Pass
+screen draws with its own `[data-crowded]` styles, then `tight`, which a screen may draw. The guest's
+bill and share use `PanelKeysFit` to fit the tip tiles and draw the first step too,
+with their own `[data-compact]` styles, and `tight` with `[data-tight]`. No step goes back while the panel stays shown at the same screen size. Pass
 `locale` to write the amount and the keypad's decimal
 key in another language, such as the guest's; it defaults to the staff's. Cash and the guest's custom
 amount, which mark the field the keys type into rather than the keypad, add
