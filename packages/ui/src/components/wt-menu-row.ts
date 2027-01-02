@@ -1,8 +1,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { EMPTY_REQUIRED, fieldFeedbackStyles, requiredMarker } from "@waitron/ui-core/field-styles";
+import { fieldFeedbackStyles, requiredMarker } from "@waitron/ui-core/field-styles";
 import { baseStyles, disabledStyles } from "../base-styles.js";
-import { uniqueId } from "../interactive.js";
 import "./wt-help-tooltip.js";
 import "./wt-icon.js";
 import "./wt-spinner.js";
@@ -84,8 +83,7 @@ export class WtMenuRow extends LitElement {
       .row[data-invalid] {
         box-shadow: inset 0 calc(-1 * var(--wt-field-line-width-active)) 0 var(--wt-color-danger);
       }
-      .row[data-invalid] .label,
-      .label .error {
+      .row[data-invalid] .label {
         color: var(--wt-color-danger);
       }
       /* A contrast theme deletes box-shadows. */
@@ -150,8 +148,8 @@ export class WtMenuRow extends LitElement {
   @property() href?: string;
   @property() label = "";
   @property({ type: Boolean }) required = false;
-  /** Marks the row in red and shows this text under its label. `EMPTY_REQUIRED` marks it alone. */
-  @property() error = "";
+  /** Draws the row in red. The button holding the row carries `aria-invalid`. */
+  @property({ type: Boolean }) invalid = false;
   @property() description = "";
   @property() value: string | number = "";
   @property({ type: Boolean }) chevron = false;
@@ -161,8 +159,6 @@ export class WtMenuRow extends LitElement {
   @property({ type: Boolean }) busy = false;
   @property({ type: Boolean }) disabled = false;
   @property({ type: Boolean, reflect: true }) divider = false;
-
-  readonly #id = uniqueId("wt-menu-row");
 
   constructor() {
     super();
@@ -194,12 +190,9 @@ export class WtMenuRow extends LitElement {
   }
 
   private renderRow() {
-    const invalid = this.error !== "";
-    const message = this.error === EMPTY_REQUIRED ? "" : this.error;
     const leading = html`<slot name="leading"></slot>`;
     const label = html`<span class="label" part="label"
-      ><span id=${`${this.#id}-label`}>${this.label}</span
-      >${requiredMarker(this.required)}${this.description ? html`<small id=${`${this.#id}-description`}>${this.description}</small>` : nothing}${message ? html`<small class="error" id=${`${this.#id}-error`} data-error>${message}</small>` : nothing}</span
+      >${this.label}${requiredMarker(this.required)}${this.description ? html`<small>${this.description}</small>` : nothing}</span
     >`;
     const marks = this.busy
       ? html`<wt-spinner part="spinner" decorative></wt-spinner>`
@@ -208,8 +201,7 @@ export class WtMenuRow extends LitElement {
     const trailing =
       this.value !== "" || this.chevron || this.check || this.busy
         ? html`<span class="trailing" part="trailing">
-            ${this.value === "" ? nothing : html`<span class="value" id=${`${this.#id}-value`}>${this.value}</span>`}
-            ${marks}
+            ${this.value === "" ? nothing : html`<span class="value">${this.value}</span>`} ${marks}
           </span>`
         : nothing;
     if (this.href != null)
@@ -222,29 +214,17 @@ export class WtMenuRow extends LitElement {
         @click=${this.disabled ? this.ignoreClick : nothing}
         >${leading}${label}${trailing}</a
       >`;
-    if (this.action) {
-      // A plain button cannot report a required or invalid value, so the row acts as a closed field.
-      const field = this.required || invalid;
-      const described = [this.description && "description", message && "error"].filter(Boolean);
+    if (this.action)
       return html`<button
         type="button"
         class="row"
-        ?data-invalid=${invalid}
-        role=${field ? "combobox" : nothing}
-        aria-haspopup=${field ? "dialog" : nothing}
-        aria-expanded=${field ? "false" : nothing}
-        aria-required=${field && this.required ? "true" : nothing}
-        aria-invalid=${invalid ? "true" : nothing}
-        aria-labelledby=${field ? `${this.#id}-label${this.value === "" ? "" : ` ${this.#id}-value`}` : nothing}
-        aria-describedby=${field && described.length ? described.map((part) => `${this.#id}-${part}`).join(" ") : nothing}
         ?disabled=${this.disabled}
         aria-busy=${this.busy ? "true" : nothing}
       >
         ${leading}${label}${trailing}
       </button>`;
-    }
     return this.label
-      ? html`<div class="row" ?data-invalid=${invalid}>
+      ? html`<div class="row" ?data-invalid=${this.invalid}>
           ${leading}${label}${trailing}<slot></slot>
         </div>`
       : html`<slot></slot>`;

@@ -482,11 +482,11 @@ it("marks an empty reason in red without a sentence, and keeps the words of a re
   const el = await mount();
   const row = () => root(el).querySelector("wt-menu-row")!;
   const field = () => page.getByRole("combobox", { name: /^Reason/ });
-  expect(row().error).toBe("");
+  expect(row().invalid).toBe(false);
   await expect.element(field()).toHaveAttribute("aria-invalid", "false");
   button(el).click();
   await el.updateComplete;
-  expect(row().error).toBe(EMPTY_REQUIRED);
+  expect(row().invalid).toBe(true);
   expect(row().description).toBe(t("adjust.reason_required"));
   await expect.element(field()).toHaveAttribute("aria-invalid", "true");
   await expect.element(field()).toHaveAttribute("aria-required", "true");
@@ -496,13 +496,13 @@ it("marks an empty reason in red without a sentence, and keeps the words of a re
   await expect.poll(() => root(el).activeElement).toBe(field().element());
 
   await reason(el);
-  expect(row().error).toBe("");
+  expect(row().invalid).toBe(false);
   await expect.element(field()).toHaveAttribute("aria-invalid", "false");
 
   el.refusal = "Reason unavailable";
   el.refusalField = "reason";
   await el.updateComplete;
-  expect(row().error).toBe(EMPTY_REQUIRED);
+  expect(row().invalid).toBe(true);
   await expect.element(field()).toHaveAttribute("aria-invalid", "true");
   await expect.element(field()).toHaveAccessibleDescription("Reason unavailable");
   expect(root(el).querySelector("[role=alert]")!.textContent).toBe("Reason unavailable");

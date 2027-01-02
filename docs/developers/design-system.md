@@ -1409,11 +1409,9 @@ What each element sends, and what its code does not show at a glance:
 - `wt-menu-row`: a leading `wt-icon` sits 14 px before the label. Use the `leading` slot for decorative content before the label, for example
   `wt-initials` in a person row. Use `description` for a short muted second line under the label.
   Set `required` to show the required star after the label. The caller handles validation.
-  Pass `EMPTY_REQUIRED` as `error` to turn the label and the line under the row red and keep the
-  description. Any other `error` text also appears in red under the label.
-  An `action` row with `required` or `error` is a `combobox` that opens a dialog, so assistive
-  technology hears that it is required or invalid. When your own button holds the row, put the
-  `combobox` role and its `aria-*` attributes on that button, as Finish table does.
+  Set `invalid` to turn the label and the line under a row inside your own button red. The mark is
+  only visual: that button carries `role="combobox"`, `aria-required` and `aria-invalid`, as in
+  Finish table. `invalid` does nothing on an `action` or `href` row.
   The action button contains the leading item, label, description and trailing indicator.
   A wrapped `value` aligns each line to the end of the row’s value area.
   `busy` does not disable the button; also set `disabled` where a tap must do nothing.
@@ -2981,8 +2979,7 @@ form's own checks disable the action.
   the native constraint. A field with `hide-label` draws no asterisk, so where one sits in a table
   column with a visible heading, that heading carries the `*` while any row's field is required;
 - when a required value is missing on submission, pass `EMPTY_REQUIRED` as `error` on
-  `wt-input`, `wt-textarea`, `wt-combobox`, `wt-file-input`, `wt-count-row`, `wt-number-stepper`
-  and `wt-menu-row`.
+  `wt-input`, `wt-textarea`, `wt-combobox`, `wt-file-input`, `wt-count-row` and `wt-number-stepper`.
   Keep the marker out of `wt-slider` and `wt-colour-chooser` because they display it.
   For dates and times, set `badInputMessage` on `wt-input` to explain an incomplete or impossible
   entry when the form has no usable value but the field still shows what you typed.

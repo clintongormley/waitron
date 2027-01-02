@@ -647,7 +647,7 @@ export class TillFinishTableDialog extends LitElement {
     const message = this.priceRefusal ?? refusal;
     const locked = this.#busy() || this.confirmationLocked;
     const reasonRefusal = serverField === "reason" ? this.refusal : "";
-    const reasonError = reasonRefusal || invalidReason ? EMPTY_REQUIRED : "";
+    const reasonInvalid = reasonRefusal !== "" || invalidReason;
     const list = reasonStep({
       reasons: this.reasons === null ? null : this.#reasons(),
       loading: this.reasonsLoading,
@@ -724,7 +724,7 @@ export class TillFinishTableDialog extends LitElement {
                             aria-required="true"
                             aria-labelledby="reason"
                             aria-describedby=${reasonRefusal ? "reason-refusal" : nothing}
-                            aria-invalid=${reasonError !== ""}
+                            aria-invalid=${reasonInvalid}
                             @click=${() => {
                               this.picking = "reason";
                             }}
@@ -735,7 +735,7 @@ export class TillFinishTableDialog extends LitElement {
                               required
                               .label=${t("adjust.reason")}
                               .value=${this.#reason()?.name ?? ""}
-                              .error=${reasonError}
+                              .invalid=${reasonInvalid}
                               .description=${reasonRefusal ? "" : !this.#reason() ? t("adjust.reason_required") : this.#noteInvalid() ? t("adjust.note_required") : ""}
                             ></wt-menu-row>
                           </button>
