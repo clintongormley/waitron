@@ -3195,7 +3195,18 @@ it.each(["role", "person"])("opens Ana's hours from the %s warning list", async 
   await el.updateComplete;
   const hours = q<HTMLElement>(el, ".person-warnings button");
   expect(hours).toBeTruthy();
+  expect(hours!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  const closed = new Promise<boolean>((resolve) => {
+    q(el, "[data-test=warnings]")!.addEventListener(
+      "wt-close",
+      () => {
+        resolve(!q(el, "rota-popup rota-cost"));
+      },
+      { once: true },
+    );
+  });
   hours!.click();
+  expect(await closed).toBe(true);
   await expect.poll(() => q(el, "rota-cost")?.closest("rota-popup")?.shown).toBe(true);
   const detail = q(el, "rota-popup rota-cost")!;
   expect(detail).toHaveProperty("person.personId", "ana");

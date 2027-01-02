@@ -21,6 +21,11 @@ export const warningListStyles = css`
     color: inherit;
     text-decoration: underline;
   }
+  .person-warnings :is(.whole-line, button) {
+    display: flex;
+    align-items: center;
+    min-block-size: var(--wt-tap-min);
+  }
   .person-warnings button {
     background: none;
     padding: 0;
@@ -84,7 +89,7 @@ export function warningList(
     }
   >();
   const targets = new Map([...(actions?.around ?? []), ...week.shifts].map((s) => [s.shiftId, s]));
-  function link(text: string, id?: string) {
+  function link(text: string, id: string | undefined, grouped = false) {
     const shift = id && targets.get(id);
     const content = keepTimesTogether(text);
     if (!actions || !shift) return content;
@@ -92,6 +97,7 @@ export function warningList(
     const area = show.kind === "area" ? show.key : EVERYONE;
     return itemEditLink({
       test: "warning-shift",
+      className: grouped ? undefined : "whole-line",
       disabled: false,
       content: html`${content}`,
       href: rotaPath("week", { week: monday, area, by: actions.by, shift: shift.shiftId }),
@@ -151,7 +157,7 @@ export function warningList(
       const line =
         days.size === 1
           ? link(prefix + labels[0], ids[0])
-          : html`${keepTimesTogether(prefix)}${conjunctionListParts(labels, locale.startsWith("en") ? "en-GB" : locale).map((part) => (part.type === "literal" ? part.value : link(part.value, ids[i++])))}`;
+          : html`${keepTimesTogether(prefix)}${conjunctionListParts(labels, locale.startsWith("en") ? "en-GB" : locale).map((part) => (part.type === "literal" ? part.value : link(part.value, ids[i++], true)))}`;
       add(breach.personId, line, breachTone(breach));
       continue;
     }

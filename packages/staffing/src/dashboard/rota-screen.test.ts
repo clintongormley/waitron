@@ -1774,6 +1774,7 @@ it.each([false, true])(
     await week(screen)!.updateComplete;
     const link = root().querySelector<HTMLAnchorElement>(".person-warnings a");
     expect(link).toBeTruthy();
+    expect(link!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     expect(link!.pathname).toBe(start.replace("2026-11-30", monday) + "/shift/next");
     for (const key of ["ctrlKey", "metaKey"]) {
       const event = new MouseEvent("click", { [key]: true, cancelable: true });
