@@ -854,6 +854,7 @@ async function runAdmittedEntry(
     throw error;
   }
 
+  let localCountCleared: Promise<void> | undefined;
   deps.installShutdownHandlers({
     stateDir: deps.stateDir,
     markRestart: server.markRestart,
@@ -861,9 +862,8 @@ async function runAdmittedEntry(
       await trial?.adopt().catch(() => deps.log("warn", "recovery.state_write_failed", {}));
       return server.close();
     },
-    // A restart the server asked for itself is not a failed start.
     beforeRestart: async () => {
-      void reports.takeBackStarting();
+      await (localCountCleared ?? reports.takeBackStarting());
       await trial?.adopt();
       await takeBackAttempt();
     },
@@ -888,7 +888,8 @@ async function runAdmittedEntry(
   deps.scheduleStayedUp(STAYED_UP_MS, () => {
     void trial?.adopt().catch(() => deps.log("warn", "recovery.state_write_failed", {}));
     void persistState(deps, stayedUpClear);
-    void reports.ranProperly().then(() => reports.keepSending());
+    localCountCleared = reports.ranProperly();
+    void localCountCleared.then(() => reports.keepSending());
     void endFinishedSetup(deps.stateDir).catch((error: unknown) => {
       deps.log("warn", "setup.finished_cleanup_failed", {
         errorCode: codeOf(error),
