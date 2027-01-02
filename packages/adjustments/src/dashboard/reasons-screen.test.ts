@@ -3217,11 +3217,15 @@ describe("permission-based limits", () => {
 });
 
 it("enables Save when a suggestion is rejected without changing the name", async () => {
-  const el = await mount(fakeApi());
+  const api = fakeApi();
+  const el = await mount(api);
+  const reviewedNames = {
+    edits: [{ language: "es", text: "Guest complaint (es)", suggestionId: "offer" }],
+  };
   let reject!: () => void;
   let reviewed = false;
   el.nameTranslations = () => ({
-    review: () => (reviewed ? { reviewedNames: { edits: [] } } : {}),
+    review: () => (reviewed ? { reviewedNames } : {}),
     render(_languages, _name, names, _busy, change) {
       reject = () => {
         reviewed = true;
@@ -3235,6 +3239,8 @@ it("enables Save when a suggestion is rejected without changing the name", async
   reject();
   await el.updateComplete;
   expect(button(el, "save-editor").disabled).toBe(false);
+  await press(el, "save-editor");
+  expect(api.updateReason).toHaveBeenCalledWith("c", expect.objectContaining({ reviewedNames }));
 });
 
 it("keeps only the main language field when regional versions are enabled", async () => {

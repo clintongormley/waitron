@@ -2702,7 +2702,8 @@ For photos and adjustment reasons, use `DashboardModuleContext.nameTranslations`
 Pass the host, kind, saved ID (or `undefined` for a new item), original names and languages.
 If the editor has its own draft, pass that draft’s ID last so Back checks unfinished translations.
 Keep the returned editor for the life of the draft. Call `render` with the current names and
-include the result of `review(names)` in Save, even when only a suggestion changed.
+include the result of `review(names)` in Save. Count a pending review as a change so staff
+can save a rejected suggestion without editing the name.
 
 When you open translations from a form, mount `dashboard-form-translations` for that
 opening. Pass the language configuration, item, waiting offers and current form values.
