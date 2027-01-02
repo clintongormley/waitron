@@ -201,7 +201,6 @@ export class TillGuestBill extends LitElement {
           padding-block: 0;
           line-height: 1.05;
         }
-        &[data-crowded] .inline-bill [data-guest-tip]::part(label),
         &[data-crowded] .inline-bill [data-guest-tip]::part(hint) {
           line-height: 1.05;
         }
@@ -255,7 +254,6 @@ export class TillGuestBill extends LitElement {
   @property({ attribute: false }) view!: GuestBillView;
   /** The guest's language pick, held by the host so that its own words can follow it. */
   @property({ attribute: false }) picked: string | null = null;
-  /** Whether this payment can take the guest's tip. */
   @property({ type: Boolean }) docked = false;
   @property({ type: Boolean }) tipOffered = false;
   @property({ attribute: false }) tipRates: readonly string[] = DEFAULT_TIP_RATES;
@@ -490,7 +488,7 @@ export class TillGuestBill extends LitElement {
         // Measure the full space before sharing any spare pixels above and below Total.
         const total = list.nextElementSibling as HTMLElement | null;
         if (dishes) {
-          syncScrollTabStop(body, "overflow", guestBillLabelsFor(body.parentElement!.lang).heading);
+          syncScrollTabStop(body, "overflow", null, "guest-bill-heading");
           body.style.removeProperty("padding-block-start");
         }
         total?.removeAttribute("data-pinned");

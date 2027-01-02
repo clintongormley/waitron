@@ -1052,10 +1052,11 @@ describe("till-guest-bill at different screen sizes", () => {
     [390, 844, 100],
     [360, 640, 100],
     [360, 640, 130],
+    [360, 540, 130],
     [844, 390, 100],
     [1024, 768, 100],
   ])(
-    "pins the centred total over a scrolling long bill at %i × %i, text %i%%",
+    "pins the centred total over a scrolling long bill at %i × %i, text scale %i",
     async (width, height, scale) => {
       const loaded = view({
         lines: Array.from({ length: 24 }, (_, i) => ({
@@ -1109,7 +1110,7 @@ describe("till-guest-bill at different screen sizes", () => {
       else expect(first.bottom).toBeLessThanOrEqual(box.top);
       const scroll = root(el).querySelector<HTMLElement>(".dishes")!;
       expect.soft(scroll.tabIndex).toBe(0);
-      expect.soft(scroll.getAttribute("aria-label")).toBe("Here is your bill");
+      await expect.element(scroll).toHaveAccessibleName("Here is your bill");
       if (width > height) {
         const edge = scroll.getBoundingClientRect();
         expect.soft(box.top).toBeCloseTo(edge.top, 0);
@@ -1129,6 +1130,13 @@ describe("till-guest-bill at different screen sizes", () => {
       expect(rows[23]!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
         width > height ? footBar(el).getBoundingClientRect().top : Math.ceil(box.top),
       );
+      // Let the initial resize settle so it cannot refresh the name after the language change.
+      await measured();
+      await measured();
+      el.picked = "es-ES";
+      await el.updateComplete;
+      await measured();
+      await expect.element(scroll).toHaveAccessibleName(guestBillLabelsFor("es-ES").heading);
     },
   );
 
@@ -1139,7 +1147,7 @@ describe("till-guest-bill at different screen sizes", () => {
     [360, 640, 130],
     [390, 844, 100],
     [1024, 768, 100],
-  ])("pairs four rates above Other at %i × %i, text %i%%", async (width, height, scale) => {
+  ])("pairs four rates above Other at %i × %i, text scale %i", async (width, height, scale) => {
     const el = await mountAt(
       width,
       height,

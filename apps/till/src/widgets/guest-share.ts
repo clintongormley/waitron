@@ -169,7 +169,6 @@ export const guestShareStyles = css`
      line of its own, cut to one line, and where the guest and the bill need both lines the name is
      pushed out of sight above them. */
   :where(wt-full-screen-panel:not([data-guest-wide])) {
-    /* A crowded upright screen needs the single-line tiles to keep every choice above the foot. */
     &[data-guest-share-step]:has([data-guest-tip]:nth-of-type(4)) {
       ${stackedRateStyles}
     }
@@ -230,10 +229,10 @@ export const guestShareStyles = css`
       display: grid;
       grid-template-columns: minmax(0, 1fr);
     }
-    &[data-guest-share-step][data-crowded] .share > div {
+    &[data-guest-share-step][data-crowded] .share:not(.inline-bill) > div {
       margin-block-start: auto;
     }
-    &[data-guest-share-step][data-crowded] .share::after {
+    &[data-guest-share-step][data-crowded] .share:not(.inline-bill)::after {
       content: "";
       background: var(--wt-color-surface);
       flex: 1;

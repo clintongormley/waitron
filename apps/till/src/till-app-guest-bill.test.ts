@@ -1052,36 +1052,33 @@ describe("the guest's tip, charged once with the card", () => {
       return { shadow, languages, pickLanguage, headingSize, footTop, tap, settle };
     }
 
-    it("keeps each docked rate and amount whole in every guest language at 130% text", async () => {
-      const { shadow, languages, pickLanguage, footTop } = await openDockedTip(768, 130);
-      for (const language of languages) {
-        await pickLanguage(language);
-        for (const tile of shadow.querySelectorAll("[data-guest-tip], [data-guest-custom]")) {
-          expect(tile.getBoundingClientRect().bottom, language).toBeLessThanOrEqual(footTop());
-          for (const part of tile.shadowRoot!.querySelectorAll('[part="label"], [part="hint"]')) {
-            const range = document.createRange();
-            range.selectNodeContents(part);
-            expect(linesOf(range), language + part.textContent).toBe(1);
-            expect(part.scrollWidth, language).toBeLessThanOrEqual(part.clientWidth);
-          }
-        }
-      }
-    });
-
-    it.each([768, 820])(
-      "on a 1024×%i till, keeps tip tiles above the foot in every guest language",
-      async (height) => {
-        const { shadow, languages, pickLanguage, headingSize, footTop } =
-          await openDockedTip(height);
+    it.each([
+      [768, 100],
+      [820, 100],
+      [768, 130],
+    ])(
+      "on a 1024×%i till at text scale %i, keeps tip tiles whole above the foot in every guest language",
+      async (height, scale) => {
+        const { shadow, languages, pickLanguage, headingSize, footTop } = await openDockedTip(
+          height,
+          scale,
+        );
         const dishes = shadow.querySelector(".dishes")!.getBoundingClientRect();
         const choices = shadow.querySelector(".share-tips")!.getBoundingClientRect();
         expect(dishes.width).toBeCloseTo(choices.width, 0);
         expect(dishes.bottom).toBeLessThanOrEqual(choices.top);
         for (const language of languages) {
           await pickLanguage(language);
-          expect(headingSize()).toBe("22px");
-          for (const tile of shadow.querySelectorAll("[data-guest-tip], [data-guest-custom]"))
+          expect(headingSize()).toBe(scale === 130 ? "29px" : "22px");
+          for (const tile of shadow.querySelectorAll("[data-guest-tip], [data-guest-custom]")) {
             expect(tile.getBoundingClientRect().bottom, language).toBeLessThanOrEqual(footTop());
+            for (const part of tile.shadowRoot!.querySelectorAll('[part="label"], [part="hint"]')) {
+              const range = document.createRange();
+              range.selectNodeContents(part);
+              expect(linesOf(range), language + part.textContent).toBe(1);
+              expect(part.scrollWidth, language).toBeLessThanOrEqual(part.clientWidth);
+            }
+          }
         }
       },
     );
