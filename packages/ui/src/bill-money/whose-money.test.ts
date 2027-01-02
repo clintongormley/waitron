@@ -7,7 +7,7 @@ import { bookingPayment, payoutParts, uncountedCash, whoseMoney } from "./whose-
 const cash = { id: "cash", method: "cash" } as const;
 const phone = { id: "phone", method: "cash", uncountedCash: true } as const;
 const card = { id: "card", method: "card" } as const;
-const booking = { id: "booking", method: "booking_advance" } as const;
+const booking = { id: "booking", method: "cash", booking: true } as const;
 const acme = { ...booking, payer: "Acme" };
 
 const offer = (method: RefundOffer["method"], ...ids: string[]): RefundOffer => ({
@@ -130,6 +130,17 @@ it("names a booking's payment only on a bill that holds somebody else's too", ()
   expect(bookingPayment([cash, booking], booking, "en-GB")).toBe("Booking payment");
   expect(bookingPayment([cash, acme], cash, "en-GB")).toBe("");
   expect(bookingPayment([{ ...cash, state: "failed" }, acme], acme, "en-GB")).toBe("");
+});
+
+it("knows a booking's payment by its mark when it was paid outside Waitron", () => {
+  const away = { ...acme, method: "outside_waitron" } as const;
+  expect(words(whoseMoney([cash, away], "en-GB", "6.00")(inCash))).toBe(
+    "Guests €5.00 · Acme €1.00",
+  );
+  expect(bookingPayment([cash, away], away, "en-GB")).toBe("Booking payment · Acme");
+  expect(payoutParts([away, card], offer("cash", "booking", "card"), "5.00")).toEqual([
+    { payment: card, amount: "5.00" },
+  ]);
 });
 
 it("counts cash as never in a drawer only when all that goes back is", () => {

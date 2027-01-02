@@ -1,4 +1,5 @@
 import type { RecipientIdentifierType } from "@waitron/country";
+import type { PaymentWay } from "@waitron/ui";
 import type {
   HardwareUnit,
   OptionSnapshot,
@@ -447,7 +448,8 @@ export interface BillPaymentView extends OutsideCardDetails {
   submissionId: string;
   kind: "contribution" | "share";
   shareOf: number | null;
-  method: "cash" | "card" | "booking_advance";
+  method: PaymentWay["method"];
+  booking?: true;
   /** Cash that entered no drawer and no waiter's float. */
   uncountedCash?: true;
   /** Who made a booking's payment. One without an invoice's customer is named only by
@@ -464,7 +466,7 @@ export interface BillPaymentView extends OutsideCardDetails {
   state: "pending" | "received" | "failed" | "declined";
   createdAt: string;
   receivedAt: string | null;
-  /** What a refund of it to its card and one in cash need; absent for a booking's payment. */
+  /** What a refund of it to its card and one in cash need. */
   refundNeeds?: {
     toCard?: "payment.take" | "sale.refund";
     inCash: "payment.take" | "sale.refund";

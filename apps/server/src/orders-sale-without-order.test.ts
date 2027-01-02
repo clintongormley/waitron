@@ -124,10 +124,14 @@ it("keeps the booking note on its payment in Orders before and after settlement"
     advanceSaleId,
   });
   expect(taken.status, JSON.stringify(taken.json)).toBe(200);
-  const booking = { method: "booking_advance", note };
+  const booking = { method: "booking_advance", booking: true, note };
   expect.soft((await detail(billId)).json.payments).toMatchObject([booking]);
   const paid = await cashPayment(venue(), cookie, billId, "30.00");
   expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+  expect((await detail(billId)).json.payments).toEqual([
+    expect.objectContaining(booking),
+    expect.not.objectContaining({ booking: true }),
+  ]);
   const money = await send(orders, admin, "GET", path(billId, "/money"));
   expect(money.json.payments).toMatchObject([booking, { method: "cash" }]);
   expect(money.json.payments).not.toContainEqual(expect.objectContaining({ method: "cash", note }));

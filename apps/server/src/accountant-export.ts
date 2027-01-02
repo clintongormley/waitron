@@ -58,6 +58,7 @@ import {
   listDeferredPaymentInvoices,
   type DeferredPaymentInvoice,
 } from "./deferred-payment-export.js";
+import { accountantPaymentMethod, type AccountantPaymentMethod } from "./bill-payment-method.js";
 import { ACCOUNTANT_EXPORT_WORDS } from "./i18n/accountant-export.js";
 import type { OutputLanguage } from "./i18n/output-language.js";
 import { numeric, renderWorkbook, type Cell } from "./xlsx-workbook.js";
@@ -97,10 +98,8 @@ export interface AccountantInvoice {
   bookingPayment?: { kept: Decimal | null; refunded: Decimal | null; vatOwed: Decimal | null };
 }
 
-type PaymentMethod = (typeof billPayments.$inferSelect)["method"];
-
 export interface AdvanceCell {
-  paidBy: PaymentMethod;
+  paidBy: AccountantPaymentMethod;
   takenOffBy: string | null;
 }
 
@@ -195,7 +194,7 @@ export interface PartPaymentRow {
   code: string;
   number: number;
   issuedAt: string;
-  method: PaymentMethod;
+  method: AccountantPaymentMethod;
   /** The full invoice its receipt was made into (`sale_reissues`), if any. */
   fullInvoice: { saleId: string; number: number } | null;
   fullInvoiceCode: string | null;
@@ -218,7 +217,7 @@ export function partPaymentsAmong(tx: Transaction, saleIds: readonly string[]) {
       code: invoiceSeries.code,
       number: sales.invoiceNumber,
       issuedAt: sales.issuedAt,
-      method: billPayments.method,
+      method: accountantPaymentMethod,
       fullInvoice: { saleId: fullInvoiceSales.id, number: fullInvoiceSales.invoiceNumber },
       fullInvoiceCode: fullInvoiceSeries.code,
     })

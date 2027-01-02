@@ -4382,7 +4382,7 @@ const offer = (method: string, maximum: string, from: object) => ({
   ...{ method, maximum, available: true, reason: null },
   ...from,
 });
-const booking = { method: "booking_advance", payer: "Acme SL" };
+const booking = { method: "cash", booking: true, payer: "Acme SL" };
 const both = [
   { paymentId: "cash", amount: "3.00" },
   { paymentId: "card", amount: "2.00" },
@@ -4391,7 +4391,7 @@ const byCard = { paymentId: "card" };
 it.each([
   [
     "names two people's money and opens outside Waitron for a booking's payment",
-    [booking, { ...booking, payer: "Berta" }],
+    [booking, { ...booking, method: "outside_waitron", payer: "Berta" }],
     [offer("cash", "5.00", { shares: both }), offer("outside_waitron", "2.00", byCard)],
     ["Cash 5 Acme SL €3.00 · Berta €2.00", "*Outside Waitron 2 Paid by Berta"],
   ],

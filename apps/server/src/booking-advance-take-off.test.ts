@@ -1138,7 +1138,9 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
             total: "10.00",
             paid: "10.00",
             owed: "0.00",
-            history: { payments: [{ method: "booking_advance", applied: "10.00" }] },
+            history: {
+              payments: [{ method: "booking_advance", booking: true, applied: "10.00" }],
+            },
           });
         }
         const apply = () =>

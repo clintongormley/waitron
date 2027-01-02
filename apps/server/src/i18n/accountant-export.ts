@@ -79,7 +79,7 @@ const catalan = {
   paymentMethods: {
     cash: "Efectiu",
     card: "Targeta",
-    booking_advance: "Pagament de la reserva",
+    booking: "Pagament de la reserva",
     outside_waitron: "Fora de Waitron",
   },
   takenOffBy: "descomptat a {number}",
@@ -207,7 +207,7 @@ export const ACCOUNTANT_EXPORT_WORDS = {
     paymentMethods: {
       cash: "Cash",
       card: "Card",
-      booking_advance: "Booking payment",
+      booking: "Booking payment",
       outside_waitron: "Outside Waitron",
     },
     takenOffBy: "taken off by {number}",
@@ -336,7 +336,7 @@ export const ACCOUNTANT_EXPORT_WORDS = {
     paymentMethods: {
       cash: "Efectivo",
       card: "Tarxeta",
-      booking_advance: "Pagamento da reserva",
+      booking: "Pagamento da reserva",
       outside_waitron: "Fóra de Waitron",
     },
     takenOffBy: "descontado en {number}",
@@ -465,7 +465,7 @@ export const ACCOUNTANT_EXPORT_WORDS = {
     paymentMethods: {
       cash: "Efectivo",
       card: "Tarjeta",
-      booking_advance: "Pago de la reserva",
+      booking: "Pago de la reserva",
       outside_waitron: "Fuera de Waitron",
     },
     takenOffBy: "descontado en {number}",

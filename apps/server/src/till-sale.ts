@@ -573,7 +573,7 @@ export async function completePrepaidBooking(tx: Transaction, billId: string) {
   const payment = await tx
     .select({ id: billPayments.id })
     .from(billPayments)
-    .where(and(eq(billPayments.workingOrderId, billId), eq(billPayments.method, "booking_advance")))
+    .where(and(eq(billPayments.workingOrderId, billId), isNotNull(billPayments.bookingId)))
     .get();
   if (payment)
     for (const seat of enabledBookingPayments(ALL_MODULES))

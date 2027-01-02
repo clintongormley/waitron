@@ -249,7 +249,7 @@ for (const action of ["Escape"]) {
 }
 it("draws the note 8 px under the only way, and counts it as unsaved", async () => {
   const { form } = await mount();
-  form.payment = { ...payment, id: "booking", method: "booking_advance" };
+  form.payment = { ...payment, id: "booking", method: "cash", booking: true };
   form.takesCash = false;
   await form.updateComplete;
   expect(unload()).toBe(false);

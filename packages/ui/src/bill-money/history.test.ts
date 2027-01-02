@@ -122,46 +122,50 @@ it.each([
   },
 );
 
-it("uses the actual cash payout and shows a booking payment at receipt time", () => {
-  const list = rows(
-    ui.paymentHistory(
-      {
-        payments: [
-          { ...card, refunds: [{ ...refund, method: "cash" }] },
-          {
-            ...card,
-            method: "booking_advance",
-            cardLast4: undefined,
-            receivedAt: later,
-            tip: "2.00",
-            refunds: [
-              { ...refund, method: "outside_waitron" },
-              {
-                ...refund,
-                method: "outside_waitron",
-                appliedAmount: "0.00",
-                keptTipAmount: "0.50",
-              },
-            ],
-          },
-        ],
-        keeps,
-      },
-      "en-GB",
-      "UTC",
-    ),
-  );
-  expect(list.map((row) => row.label)).toEqual([
-    "Card ending 1234",
-    "€2.00 kept as tip",
-    "Booking payment",
-    "Refunded in cash",
-    "Refunded outside Waitron",
-    "Tip refunded outside Waitron",
-  ]);
-  expect(list[2].description).not.toContain("Includes");
-  expect(list[2].querySelector("wt-icon")?.getAttribute("name")).toBe("calendar");
-});
+it.each(["cash", "outside_waitron"] as const)(
+  "uses the actual cash payout and shows a booking payment paid by %s at receipt time",
+  (method) => {
+    const list = rows(
+      ui.paymentHistory(
+        {
+          payments: [
+            { ...card, refunds: [{ ...refund, method: "cash" }] },
+            {
+              ...card,
+              method,
+              booking: true,
+              cardLast4: undefined,
+              receivedAt: later,
+              tip: "2.00",
+              refunds: [
+                { ...refund, method: "outside_waitron" },
+                {
+                  ...refund,
+                  method: "outside_waitron",
+                  appliedAmount: "0.00",
+                  keptTipAmount: "0.50",
+                },
+              ],
+            },
+          ],
+          keeps,
+        },
+        "en-GB",
+        "UTC",
+      ),
+    );
+    expect(list.map((row) => row.label)).toEqual([
+      "Card ending 1234",
+      "€2.00 kept as tip",
+      "Booking payment",
+      "Refunded in cash",
+      "Refunded outside Waitron",
+      "Tip refunded outside Waitron",
+    ]);
+    expect(list[2].description).not.toContain("Includes");
+    expect(list[2].querySelector("wt-icon")?.getAttribute("name")).toBe("calendar");
+  },
+);
 
 it("shows a refund's note only when the caller asks for it", () => {
   const balance = { payments: [{ ...card, refunds: [{ ...refund, note: "Transfer 28 Dec" }] }] };
@@ -305,7 +309,13 @@ it.each([
   [undefined, undefined, "Booking payment\n"],
   ["Acme SL", false, ""],
 ])("says whose booking's payment went back, for %s and naming payers %s", (payer, names, said) => {
-  const booking = { ...card, method: "booking_advance", cardLast4: undefined, payer } as const;
+  const booking = {
+    ...card,
+    method: "cash",
+    booking: true,
+    cardLast4: undefined,
+    payer,
+  } as const;
   const draw = (payments: (typeof booking | typeof card)[]) =>
     rows(ui.paymentHistory({ payments }, "en-GB", "UTC", undefined, names))
       .filter((row) => row.label.startsWith("Refunded"))

@@ -304,7 +304,7 @@ export async function readBillAdvances(
       workingOrderId: billPayments.workingOrderId,
       billPaymentId: billAdvances.billPaymentId,
       applied: billPayments.applied,
-      spentElsewhere: sql<number>`case when ${billPayments.method} = 'booking_advance'
+      spentElsewhere: sql<number>`case when ${billPayments.bookingId} is not null
         then ${spentOnReopeningSql(sql`${sales.id}`, sql`${billPayments.workingOrderId}`)}
         else 0 end`,
       deducted: deductedHereSql(sql`${sales.id}`, sql`${billPayments.workingOrderId}`),
@@ -314,7 +314,7 @@ export async function readBillAdvances(
       waitingTip: sql<number>`(select coalesce(sum(k.amount), 0) from bill_kept_tips k
         join invoice_corrections c on c.id = k.invoice_correction_id
         where k.bill_payment_id = ${billPayments}.id and c.state = 'open')`.mapWith(Number),
-      method: billPayments.method,
+      bookingId: billPayments.bookingId,
       saleId: sales.id,
       code: invoiceSeries.code,
       number: sales.invoiceNumber,
@@ -428,7 +428,7 @@ export async function readBillAdvances(
     const lateRefund = Math.max(0, (givenBack?.late ?? 0) - unreturned);
     payments.set(advance.billPaymentId, {
       saleId: advance.saleId,
-      ...(advance.method === "booking_advance" && {
+      ...(advance.bookingId !== null && {
         bookingRecord: { at: advance.issuedAt, operatorId: advance.operatorId },
       }),
       ...(advance.waitingTip > 0 && { waitingTip: centsToDecimal(advance.waitingTip) }),
@@ -523,7 +523,7 @@ export async function billOfAdvance(tx: Transaction, saleId: string) {
     .select({
       workingOrderId: billPayments.workingOrderId,
       billPaymentId: billPayments.id,
-      method: billPayments.method,
+      bookingId: billPayments.bookingId,
     })
     .from(billAdvances)
     .innerJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))

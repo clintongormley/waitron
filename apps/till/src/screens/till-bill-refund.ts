@@ -281,7 +281,7 @@ export function renderBillRefunding(view: RefundingView) {
         ? null
         : html`<till-supervisor-override-dialog
             data-refund-approval
-            .reason=${open.asked?.cashInstead || open.asked?.outside || refundParts(open, "approval").some(({ payment }) => payment.method === "booking_advance") ? t("refund_payout.pin") : undefined}
+            .reason=${open.asked?.cashInstead || open.asked?.outside || refundParts(open, "approval").some(({ payment }) => payment.booking) ? t("refund_payout.pin") : undefined}
             .authorizers=${view.approvers}
             .error=${view.approverError}
             @override-confirm=${view.approve}
@@ -603,9 +603,7 @@ export class BillRefunds {
     const balance = refundBalance(open, this.app.billPaying);
     this.#unansweredRefund = stillUnanswered(this.#unansweredRefund, balance);
     if (!balance || balance.cancelled || !owing(balance)) return;
-    const booked = balance.payments.some(
-      (p) => p.method === "booking_advance" && p.state === "received",
-    );
+    const booked = balance.payments.some((p) => p.booking && p.state === "received");
     if (!booked) return;
     const api = this.actions.api;
     const read = () => readInvoiceDeliveryOptions(api, open.billId, true);

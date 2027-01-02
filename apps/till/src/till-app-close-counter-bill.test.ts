@@ -988,7 +988,7 @@ it("offers Close when a booking covers the Counter order in Pay", async () => {
       received: paid ? "9.00" : "0.00",
       bookingPaymentsWaiting: paid ? [] : [waiting],
       payments: paid
-        ? [paymentOf({ method: "booking_advance", applied: "9.00", hasTicket: true })]
+        ? [paymentOf({ method: "cash", booking: true, applied: "9.00", hasTicket: true })]
         : [],
     });
   const { el } = await openCounter({

@@ -55,7 +55,8 @@ const takenOff: BillPaymentView = {
   submissionId: "s-1",
   kind: "contribution",
   shareOf: null,
-  method: "booking_advance",
+  method: "cash",
+  booking: true,
   entry: null,
   applied: "1000.00",
   tip: "0.00",
@@ -66,6 +67,7 @@ const takenOff: BillPaymentView = {
   receivedAt: "2026-12-14T20:00:00.000Z",
   refunds: [],
 };
+const paidOutside: BillPaymentView = { ...takenOff, method: "outside_waitron" };
 
 beforeEach(() => {
   setLocale("en");
@@ -196,7 +198,7 @@ it.each(["1000.00", "1400.00"])(
           total,
           received: "1000.00",
           outstanding: full ? "0.00" : "400.00",
-          payments: [takenOff],
+          payments: [full ? takenOff : paidOutside],
           bookingPaymentsWaiting: [],
         });
         getBillBalance.mockRejectedValueOnce(new TypeError("Failed to fetch"));
@@ -222,7 +224,9 @@ it.each(["1000.00", "1400.00"])(
   },
 );
 
-it.each(["Exact", "Lost", "Overpaid", "Cancel", "save refused", "Pay closed", "staff changed"])(
+const answers = ["Exact", "Lost", "Lost, paid outside", "Overpaid", "Cancel"];
+const interrupted = ["save refused", "Pay closed", "staff changed"];
+it.each([...answers, ...interrupted])(
   "%s when applying an advance asks about allergies",
   async (mode) => {
     const cancel = mode === "Cancel";
@@ -237,7 +241,7 @@ it.each(["Exact", "Lost", "Overpaid", "Cancel", "save refused", "Pay closed", "s
           total,
           received: "1000.00",
           status: "open",
-          payments: [takenOff],
+          payments: [mode.endsWith("outside") ? paidOutside : takenOff],
           outstanding: overpaid ? "-200.00" : "0.00",
           overpaid: overpaid ? "200.00" : undefined,
           refundDestinations: overpaid
@@ -255,7 +259,7 @@ it.each(["Exact", "Lost", "Overpaid", "Cancel", "save refused", "Pay closed", "s
               }
             : undefined,
         });
-        if (mode === "Lost") throw new TypeError("Failed to fetch");
+        if (mode.startsWith("Lost")) throw new TypeError("Failed to fetch");
         return owed;
       });
     const savePartyAllergy = vi.fn().mockResolvedValue(allergyView("none"));

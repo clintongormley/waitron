@@ -108,7 +108,8 @@ export async function readItemsSource(api: TillApi, source: string, counter = fa
       return compareDecimal(decimal(applied), decimal("0")) > 0
         ? [
             {
-              ...(payment.fromTip && { fromTip: true }),
+              ...(payment.fromTip && { fromTip: true as const }),
+              ...(payment.booking && { booking: true as const }),
               method: payment.method as BillPaymentView["method"] | null,
               applied,
               waiting: payment.state === "pending",

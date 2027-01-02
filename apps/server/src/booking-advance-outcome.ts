@@ -1,6 +1,6 @@
 import "./errors.js";
 import { correctionTargetFor } from "@waitron/core";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import {
   advanceOutcomes,
   billAdvances,
@@ -177,7 +177,7 @@ export async function recordGivenBackOnBill(
     .select({ id: billPayments.id })
     .from(billAdvances)
     .innerJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))
-    .where(and(eq(billAdvances.advanceSaleId, saleId), eq(billPayments.method, "booking_advance")));
+    .where(and(eq(billAdvances.advanceSaleId, saleId), isNotNull(billPayments.bookingId)));
   if (booked === undefined) return;
   await tx
     .insert(advanceOutcomes)

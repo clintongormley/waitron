@@ -46,7 +46,9 @@ export interface RefundOffer {
   reason?: { code: string } | null;
 }
 
-type RefundedPayment = Pick<DisplayPayment, "method" | "cardLast4" | "refunds"> & { id: string };
+type RefundedPayment = Pick<DisplayPayment, "method" | "booking" | "cardLast4" | "refunds"> & {
+  id: string;
+};
 
 export function refundLines(
   payments: readonly RefundedPayment[],
@@ -67,7 +69,8 @@ export function refundLines(
       const key =
         method === "outside_waitron"
           ? "give_back.refunded_outside"
-          : method === "cash" && (payment.method !== "cash" || choice === "outside_waitron")
+          : method === "cash" &&
+              (payment.booking || payment.method !== "cash" || choice === "outside_waitron")
             ? "give_back.refunded_cash"
             : method === "card" && choice && choice !== "card"
               ? payment.cardLast4

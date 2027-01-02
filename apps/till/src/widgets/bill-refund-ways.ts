@@ -14,7 +14,10 @@ import { sumOf } from "./give-back-result.js";
 import { cashPayoutRefusal } from "./refund-payout.js";
 
 type Way = RefundDestination["method"];
-type Paid = Pick<BillPaymentView, "id" | "method" | "cardLast4" | "payer" | "uncountedCash">;
+type Paid = Pick<
+  BillPaymentView,
+  "id" | "method" | "booking" | "cardLast4" | "payer" | "uncountedCash"
+>;
 
 /** The ways on a device whose cash back for money that was not paid in cash the box refuses
  * (`drawer.no_printer`): Cash gives back only what was paid in cash. */
@@ -26,7 +29,7 @@ export function waysWithoutDrawer(
     if (offer.method !== "cash") return offer;
     const all = offer.shares ?? [{ paymentId: offer.paymentId!, amount: offer.maximum }];
     const shares = all.filter((share) =>
-      payments.some(({ id, method }) => id === share.paymentId && method === "cash"),
+      payments.some((p) => p.id === share.paymentId && p.method === "cash" && !p.booking),
     );
     if (shares.length === all.length) return offer;
     if (!shares.length)
@@ -61,9 +64,7 @@ export function openingWay(
   const cash = offers.find(({ method }) => method === "cash");
   const id = cash?.paymentId ?? cash?.shares?.[0]?.paymentId;
   const first = payments.find((paid) => paid.id === id) ?? payment;
-  const outside =
-    first?.method === "booking_advance" &&
-    offers.find(({ method }) => method === "outside_waitron");
+  const outside = first?.booking && offers.find(({ method }) => method === "outside_waitron");
   return outside || offers.find(({ available }) => available);
 }
 

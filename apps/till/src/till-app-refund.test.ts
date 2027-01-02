@@ -460,7 +460,13 @@ describe("A737 post-invoice refund integration", () => {
         overpaidInAdvances: "3.00",
         payments: [
           paymentOf({ id: "guest", method: "cash", applied: "5.00" }),
-          paymentOf({ id: "acme", method: "booking_advance", payer: "Acme SL", applied: "10.00" }),
+          paymentOf({
+            id: "acme",
+            method: "cash",
+            booking: true,
+            payer: "Acme SL",
+            applied: "10.00",
+          }),
         ],
         refundDestinations: { overpaid: destinations, keptTip: [] },
       });

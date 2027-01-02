@@ -336,7 +336,7 @@ export function settlingPayments({ held, advances }: HeldMoney): PaymentMoney[] 
 
 export function heldBookingPayments(payments: PaymentMoney[]): PaymentMoney[] {
   return payments.filter(
-    (payment) => payment.row.method === "booking_advance" && receivedHoldsMoney(payment),
+    (payment) => payment.row.bookingId !== null && receivedHoldsMoney(payment),
   );
 }
 
@@ -638,8 +638,7 @@ export async function heldBillPayments(tx: Transaction, workingOrderId: string) 
     );
   const since = completing?.receivedAt ?? "";
   const bookingLast = rows.some(
-    (row) =>
-      row.method === "booking_advance" && row.state === "received" && row.receivedAt! >= since,
+    (row) => row.bookingId !== null && row.state === "received" && row.receivedAt! >= since,
   );
   return {
     completing,

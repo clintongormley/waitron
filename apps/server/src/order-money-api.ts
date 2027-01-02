@@ -81,7 +81,7 @@ export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger):
           const now = new Date();
           const bill = await readBillBalance(tx, id, { dashboard: true, showTimeZone: true, now });
           const bookings = bill.payments.flatMap((payment) =>
-            payment.method === "booking_advance" && payment.saleId ? [payment.saleId] : [],
+            payment.booking && payment.saleId ? [payment.saleId] : [],
           );
           const places = bookings.length
             ? await advancePlacesOf(tx, bookings, now.getTime())

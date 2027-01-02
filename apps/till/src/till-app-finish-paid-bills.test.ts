@@ -1143,6 +1143,7 @@ it.each(["bill.payments_received", "party.bill_outstanding"])(
         payments: [
           paymentOf({
             method: "booking_advance",
+            booking: true,
             hasTicket: true,
             applied: amount,
             refundable: { applied: amount, tip: "0.00" },
@@ -1182,7 +1183,9 @@ it("can return to Finish after keeping the booking as a tip and leaving the empt
           total: "0.00",
           outstanding: "0.00",
           tips: "10.00",
-          payments: [paymentOf({ method: "booking_advance", applied: "0.00", tip: "10.00" })],
+          payments: [
+            paymentOf({ method: "outside_waitron", booking: true, applied: "0.00", tip: "10.00" }),
+          ],
         }),
       ),
     },
@@ -1207,7 +1210,14 @@ it.each([true, false])(
           total,
           received: "10.00",
           outstanding: "-10.00",
-          payments: [paymentOf({ method: "booking_advance", hasTicket: true, applied: "10.00" })],
+          payments: [
+            paymentOf({
+              method: smallScreen ? "cash" : "outside_waitron",
+              booking: true,
+              hasTicket: true,
+              applied: "10.00",
+            }),
+          ],
         }),
       ),
     });

@@ -304,7 +304,7 @@ export const spentOnReopeningSql = (advance: SQL, bill: SQL) =>
  * still say it does. */
 function overBillSql(sale: SQL, less: SQL): SQL {
   return sql`max(0, case
-          when ap.method = 'booking_advance'
+          when ap.booking_id is not null
             and ${spentOnReopeningSql(sql`av.id`, sql`ap.working_order_id`)} then 0
           else av.total + coalesce((select sum(ac.total) from sales ac
             where ${correctivesOf(sql`ac`, sql`av.id`)}), 0) - ${less} end

@@ -1,10 +1,10 @@
-import type { billPayments } from "@waitron/db";
+import { billPayments } from "@waitron/db";
+import { sql } from "drizzle-orm";
 
 export type BillPaymentMethod = (typeof billPayments.$inferSelect)["method"];
 
-/** Cash and card move money; a booking payment taken off a bill moves none. */
-export function movesMoney(
-  method: BillPaymentMethod,
-): method is Exclude<BillPaymentMethod, "booking_advance" | "outside_waitron"> {
-  return method !== "booking_advance" && method !== "outside_waitron";
-}
+/** What the accountant reads as a payment's method: a booking's says only that it was one. */
+export type AccountantPaymentMethod = Exclude<BillPaymentMethod, "booking_advance"> | "booking";
+
+export const accountantPaymentMethod = sql<AccountantPaymentMethod>`case
+  when ${billPayments.bookingId} is null then ${billPayments.method} else 'booking' end`;

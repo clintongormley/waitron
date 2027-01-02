@@ -104,7 +104,8 @@ function overpaidByBooking() {
     {
       ...paid!,
       id: "booking",
-      method: "booking_advance",
+      method: "cash",
+      booking: true,
       applied: "20.00",
       hasTicket: true,
       saleId: "booking-sale",
@@ -119,7 +120,13 @@ const bookingRefund = () => refundOf({ paymentId: "booking", method: "cash" });
 function overpaidWithBooking() {
   overpaid();
   const [paid] = box.balance.payments!;
-  const booking = { ...paid!, id: "booking", method: "booking_advance", applied: "10.00" } as const;
+  const booking = {
+    ...paid!,
+    id: "booking",
+    method: "cash",
+    booking: true,
+    applied: "10.00",
+  } as const;
   box.balance.payments = [
     { ...paid!, applied: "50.00" },
     { ...booking, hasTicket: true },

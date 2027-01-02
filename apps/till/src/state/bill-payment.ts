@@ -399,8 +399,7 @@ export function refundSubmissionFor(
 
 /** What is left to give back of a payment: of a booking's, what the box says. */
 export function refundableOf(payment: BillPaymentView): { applied: string; tip: string } {
-  if (payment.method === "booking_advance")
-    return payment.refundable ?? { applied: "0.00", tip: "0.00" };
+  if (payment.booking) return payment.refundable ?? { applied: "0.00", tip: "0.00" };
   return leftOf(payment);
 }
 
@@ -638,7 +637,7 @@ export function finishBalance(balance: BillBalance): BillBalance {
   )
     return balance;
   const shares = balance.payments.flatMap((payment) => {
-    if (payment.method !== "booking_advance" || payment.state !== "received") return [];
+    if (!payment.booking || payment.state !== "received") return [];
     const amount = refundableOf(payment).applied;
     return amount === "0.00" ? [] : [{ paymentId: payment.id, amount }];
   });

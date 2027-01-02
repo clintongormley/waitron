@@ -2076,6 +2076,15 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
         { payment: { ...CARD, state: "pending", receivedAt: null }, tender: "none" },
       ],
       [
+        "received in the same statement",
+        false,
+        {
+          payment: { ...CARD, state: "pending", receivedAt: null },
+          tender: "none",
+          also: `, state = 'received', received_at = '${AT}'`,
+        },
+      ],
+      [
         "with no tender, where the target's advance names another payment",
         false,
         { tender: "none", advanceOf: "another payment" },

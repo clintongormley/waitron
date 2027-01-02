@@ -79,7 +79,7 @@ export const billPayments = table(
     recipientIdentifierType: label("recipient_identifier_type"),
     recipientIdentifierCountryCode: label("recipient_identifier_country_code"),
     invoiceDelivery: json<StagedInvoiceDelivery>("invoice_delivery"),
-    /** Filled in only on a booking's payment, and never changed. */
+    /** The booking a payment was made for, null on any other payment; never changed. */
     bookingId: id("booking_id"),
     /** The highest `rowid` of this table when a pending payment moved to received, written by
      * `completeBillPayment` in that move; `bill_payments_guard_update` refuses any other change to

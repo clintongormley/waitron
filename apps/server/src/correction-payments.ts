@@ -1,4 +1,4 @@
-import { isNull, sql, and, eq, gt, inArray, ne, or } from "drizzle-orm";
+import { isNotNull, isNull, sql, and, eq, gt, inArray, ne, or } from "drizzle-orm";
 import {
   correctionTargetFor,
   correctionDeductions,
@@ -109,9 +109,7 @@ async function isBookingPayment(tx: Transaction, advanceId: string): Promise<boo
     .select({ id: billPayments.id })
     .from(billAdvances)
     .innerJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))
-    .where(
-      and(eq(billAdvances.advanceSaleId, advanceId), eq(billPayments.method, "booking_advance")),
-    );
+    .where(and(eq(billAdvances.advanceSaleId, advanceId), isNotNull(billPayments.bookingId)));
   return payment !== undefined;
 }
 

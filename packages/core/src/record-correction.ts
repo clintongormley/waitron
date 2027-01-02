@@ -711,16 +711,16 @@ async function advancesOfReopened(
         sql`${billPayments.workingOrderId}`,
         "returned",
       ),
-      method: billPayments.method,
+      bookingId: billPayments.bookingId,
     })
     .from(billAdvances)
     .innerJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))
     .innerJoin(billReopenings, eq(billReopenings.workingOrderId, billPayments.workingOrderId))
     .where(eq(billReopenings.id, authz.reopeningId));
   return new Map(
-    rows.map(({ id, method, other }) => [
+    rows.map(({ id, bookingId, other }) => [
       id,
-      { spentElsewhere: method === "booking_advance" && other !== null },
+      { spentElsewhere: bookingId !== null && other !== null },
     ]),
   );
 }

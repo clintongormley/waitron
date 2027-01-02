@@ -153,6 +153,8 @@ type OrderRefund = ReturnType<typeof refundDecision> & {
 export interface OrderBillPayment {
   note?: string;
   method: string;
+  /** Paid for a booking. */
+  booking?: true;
   state: string;
   applied: Decimal;
   tip: Decimal;
@@ -799,6 +801,7 @@ async function readBillPayments(
       note: advancePlaces.note,
       fingerprint: billPayments.fingerprint,
       method: billPayments.method,
+      bookingId: billPayments.bookingId,
       state: billPayments.state,
       applied: billPayments.applied,
       held: billPayments.held,
@@ -827,6 +830,7 @@ async function readBillPayments(
     return {
       ...(payment.note && { note: payment.note }),
       method: payment.method,
+      ...(payment.bookingId !== null && { booking: true as const }),
       state: payment.state,
       applied: centsToDecimal(receivedBeforeTip(payment) + payment.tip - tip),
       tip: centsToDecimal(tip),

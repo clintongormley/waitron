@@ -22,7 +22,7 @@ export async function returnMoney(tx: Transaction): Promise<Record<string, Canon
           and (w.status not in ('open','placed') or
             not exists (select 1 from bill_advances a where a.bill_payment_id = b.id))) as receipted
       from bill_payments b join working_orders w on w.id = b.working_order_id
-      where (b.state = 'received' and b.method in ('cash','card'))
+      where (b.state = 'received' and b.booking_id is null)
          or (b.state = 'pending' and b.method = 'card')
     )
     select b.id as id, b.working_order_id as orderId,

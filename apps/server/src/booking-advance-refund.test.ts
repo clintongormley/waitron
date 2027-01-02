@@ -1,7 +1,8 @@
 import { fireLines } from "./working-order-kitchen-fire.js";
 import { priceTabRound, insertTabRound } from "./working-order-open.js";
 import { randomUUID } from "node:crypto";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
+import { advanceOutcomes, billPayments } from "@waitron/db";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -17,6 +18,12 @@ import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { letTheTillPrintReceipts, takeTheTillsPrinter } from "./testing/receipt-printing-till.js";
 import { tillWithout } from "./testing/till-without.js";
 import { closeBillOnNextDay } from "./testing/later-sale-date-fixture.js";
+import { partPaymentsAmong } from "./accountant-export.js";
+import { linkBookingAdvance } from "./bill-advances.js";
+import { getBillBalance } from "./bill-balance.js";
+import { guestBillBalance } from "./guest-table.js";
+import { readPaymentsSince } from "./old-box-data-since.js";
+import { returnMoney } from "./return-money-alert.js";
 import { filedOf, pressClose } from "./testing/exactly-paid-fixture.js";
 import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { undeliveredSaleIds } from "./testing/undelivered-alerts.js";
@@ -157,6 +164,93 @@ describe("A €10 booking payment on a €6 meal", () => {
     expect((await bills.filedAs(await bills.restId(b.billId))).total).toBe("0.00");
     await expectHeldAndDeclared(b, 600);
   });
+
+  it.each(["cash", "outside_waitron"] as const)(
+    "is still the booking's when it is stored as %s",
+    async (method) => {
+      await letTheTillPrintReceipts(venue());
+      const b = await booked();
+      const receivedAt = new Date().toISOString();
+      const [row] = await venue()
+        .db.insert(billPayments)
+        .values({
+          workingOrderId: b.billId,
+          bookingId: b.advanceSaleId,
+          submissionId: randomUUID(),
+          fingerprint: "booking",
+          kind: "contribution",
+          method,
+          applied: 1000,
+          tendered: method === "cash" ? 1000 : null,
+          state: "received",
+          receivedAt,
+          requestedBy: venue().adminId,
+          source: "device",
+          deviceId: venue().deviceId,
+        })
+        .returning();
+      const paymentId = row!.id;
+      await inTx(venue(), (tx) =>
+        linkBookingAdvance(
+          tx,
+          { workingOrderId: b.billId, billPaymentId: paymentId },
+          b.advanceSaleId,
+        ),
+      );
+      const { app, cookie, db } = venue();
+      const [listed] = await partPaymentsAmong(db, [b.advanceSaleId]);
+      expect.soft(listed).toMatchObject({ method: "booking" });
+      const kept = await readPaymentsSince(db, { kind: "all" });
+      expect.soft(kept.find(({ id }) => id === paymentId)).toMatchObject({ method: "booking" });
+      const balance = await getBillBalance(venue(), b.billId, { now: new Date() });
+      expect.soft(balance.payments).toMatchObject([{ booking: true, payer: ACME.legalName }]);
+      expect.soft(balance.payments[0]!.refundNeeds).toEqual({ inCash: "sale.refund" });
+      const phone = await inTx(venue(), (tx) =>
+        guestBillBalance(
+          tx,
+          { billId: b.billId, number: 1, name: null },
+          new Date(),
+          venue().zoneId,
+        ),
+      );
+      expect.soft(phone).toMatchObject({
+        overpaid: "4.00",
+        history: { payments: [{ method, booking: true }] },
+      });
+      expect.soft(JSON.stringify(await returnMoney(db))).not.toContain(paymentId);
+      expect
+        .soft(
+          await send(app, cookie, "POST", `/api/working-orders/${b.billId}/payment-slip`, {
+            paymentId,
+          }),
+        )
+        .toMatchObject({ status: 400, json: { code: "bill.payment_not_found" } });
+      const options = await send(
+        app,
+        cookie,
+        "GET",
+        `/api/invoice-delivery-options?orderId=${b.billId}&refund=booking`,
+      );
+      expect.soft(Object.keys(options.json.bookingCorrections as object)).toEqual([paymentId]);
+
+      const refund = (extra: object) =>
+        steps.refund(b.billId, paymentId, "4.00", { overpaid: true, ...extra });
+      expect.soft(await refund({ withoutPin: true })).toMatchObject({
+        status: 403,
+        json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
+      });
+      const refunded = await refund({});
+      expect.soft(refunded).toMatchObject({ status: 200, json: { refund: { method: "cash" } } });
+      expect
+        .soft(
+          await db
+            .select({ outcome: advanceOutcomes.outcome, amount: advanceOutcomes.amount })
+            .from(advanceOutcomes)
+            .where(eq(advanceOutcomes.advanceSaleId, b.advanceSaleId)),
+        )
+        .toEqual([{ outcome: "given_back", amount: 400 }]);
+    },
+  );
 
   it.each(["full", "ticket"] as const)(
     "offers the booking %s address only for Refund on a proven device",

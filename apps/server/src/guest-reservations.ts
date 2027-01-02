@@ -41,7 +41,7 @@ function bookingPaid(tx: Transaction) {
       .where(
         and(
           eq(billPayments.workingOrderId, workingOrders.id),
-          eq(billPayments.method, "booking_advance"),
+          isNotNull(billPayments.bookingId),
           eq(billPayments.state, "received"),
         ),
       ),
@@ -228,7 +228,7 @@ function roundSeatCriteria(
         .where(
           and(
             eq(billPayments.workingOrderId, bill.id),
-            or(ne(billPayments.method, "booking_advance"), ne(billPayments.state, "received")),
+            or(isNull(billPayments.bookingId), ne(billPayments.state, "received")),
             or(
               not(
                 or(

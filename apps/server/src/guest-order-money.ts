@@ -128,6 +128,7 @@ export async function guestHistory(
       {
         state: p.state,
         method: p.method,
+        ...(p.booking && { booking: p.booking }),
         applied: p.applied,
         ...(p.held && { held: p.held }),
         tip,

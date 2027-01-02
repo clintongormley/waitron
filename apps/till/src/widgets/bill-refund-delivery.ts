@@ -32,7 +32,7 @@ export function refundReceiptOffer(
   const { open, mayPrint, equipment } = ask;
   const corrections = open.deliveryOptions?.bookingCorrections;
   if (!corrections) return null;
-  const bookings = parts().filter(({ payment }) => payment.method === "booking_advance");
+  const bookings = parts().filter(({ payment }) => payment.booking);
   if (bookings.length !== 1) return null;
   const due = corrections[bookings[0]!.payment.id];
   return due

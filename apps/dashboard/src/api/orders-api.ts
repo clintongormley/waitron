@@ -245,7 +245,8 @@ export interface OrderDetailDto {
   tenders: { method: string; amount: string; tip: string; refunds?: OrderRefundDto[] }[];
   payments: {
     note?: string;
-    method: string;
+    method: HistoryPayment["method"];
+    booking?: true;
     state: string;
     applied: string;
     tip: string;

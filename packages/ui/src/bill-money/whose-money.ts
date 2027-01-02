@@ -9,11 +9,10 @@ import {
 } from "@waitron/shared";
 import { dotParts } from "../dot-parts.js";
 import { billMoneyWords, fill } from "../i18n/bill-money-strings.js";
-import type { PAYMENT_METHODS } from "./history.js";
+import type { PaymentWay } from "./history.js";
 import { refundMaximum, type RefundOffer } from "./way-lines.js";
 
-interface Payer {
-  method: keyof typeof PAYMENT_METHODS;
+interface Payer extends PaymentWay {
   payer?: string;
   state?: string;
 }
@@ -23,7 +22,7 @@ interface Paid extends Payer {
 }
 
 /** Cash, then a guest's cards, then a booking's payments: the guests' own money goes back first. */
-const PAYOUT_ORDER = { cash: 0, card: 1, booking_advance: 2 };
+const payoutOrder = ({ method, booking }: Payer) => (booking ? 2 : method === "card" ? 1 : 0);
 
 export function payoutParts<P extends Paid>(
   payments: readonly P[],
@@ -37,8 +36,7 @@ export function payoutParts<P extends Paid>(
     payment: payments.find((p) => p.id === share.paymentId)!,
     amount: share.amount,
   }));
-  if (order === "cash-first")
-    parts.sort((a, b) => PAYOUT_ORDER[a.payment.method] - PAYOUT_ORDER[b.payment.method]);
+  if (order === "cash-first") parts.sort((a, b) => payoutOrder(a.payment) - payoutOrder(b.payment));
   return parts.flatMap(({ payment, amount }) => {
     const cents = Math.min(left, stringToCents(amount));
     left -= cents;
@@ -46,10 +44,8 @@ export function payoutParts<P extends Paid>(
   });
 }
 
-const payerOf = ({ method, payer }: Payer, words: ReturnType<typeof billMoneyWords>) =>
-  method === "booking_advance"
-    ? payer || words["bill_pay.method_booking"]
-    : words["refund_payout.guests"];
+const payerOf = ({ booking, payer }: Payer, words: ReturnType<typeof billMoneyWords>) =>
+  booking ? payer || words["bill_pay.method_booking"] : words["refund_payout.guests"];
 
 function twoPayers(payments: readonly Payer[], words: ReturnType<typeof billMoneyWords>) {
   const paid = payments.filter(({ state = "received" }) => state === "received");
@@ -59,7 +55,7 @@ function twoPayers(payments: readonly Payer[], words: ReturnType<typeof billMone
 /** "Booking payment · Acme SL" for a booking's `payment`, on a bill that holds somebody else's too. */
 export function bookingPayment(payments: readonly Payer[], payment: Payer, locale: string) {
   const words = billMoneyWords(locale);
-  if (payment.method !== "booking_advance" || !twoPayers(payments, words)) return "";
+  if (!payment.booking || !twoPayers(payments, words)) return "";
   return [words["bill_pay.method_booking"], payment.payer].filter(Boolean).join(" · ");
 }
 
@@ -94,10 +90,10 @@ export function whoseMoney(
     const most = refundMaximum(offer.maximum, requested);
     const parts = payoutParts(payments, offer, most, "as-offered").filter(({ payment }) => payment);
     const first = parts[0]?.payment;
-    if (!first || (!shared && !(showBookingPayer && first.method === "booking_advance"))) return "";
+    if (!first || (!shared && !(showBookingPayer && first.booking))) return "";
     const amounts = payerAmounts(parts, locale);
     if (amounts) return amounts;
-    if (first.method !== "booking_advance") return words["refund_payout.paid_guests"];
+    if (!first.booking) return words["refund_payout.paid_guests"];
     if (!first.payer) return words["bill_pay.method_booking"];
     return fill(words["refund_payout.paid_booking"], { payer: first.payer });
   };

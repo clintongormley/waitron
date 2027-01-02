@@ -52,7 +52,7 @@ import { refuseGoodwillGivenAway } from "./bill-reopen-goodwill.js";
 import { reopenedOverpaid } from "./reopened-bill-money.js";
 import { readTillBalance } from "./guest-split.js";
 import { ownOverpaid, readBillBalance, refundableOverpaid, toRefundView } from "./bill-balance.js";
-import { readBillExcess, readOnePaymentMoney } from "./bill-payment-rows.js";
+import { readBillExcess, readOnePaymentMoney, type PaymentRow } from "./bill-payment-rows.js";
 import type { BillBalance, BillRefundView } from "./bill-balance.js";
 import {
   claimTenderRefund,
@@ -83,7 +83,6 @@ import { deviceDrawer, enqueueRefundDrawer } from "./receipt-print.js";
 import type { TenderKind } from "./device-session.js";
 import { isDeviceConfig, type TradingContext } from "./trading-context.js";
 import { fingerprint } from "./parties.js";
-import type { BillPaymentMethod } from "./bill-payment-method.js";
 import { OVERPAID_REFUND_REASON, overpaidRefundReason } from "./i18n/bill-refund.js";
 import {
   refusePaymentInFlight,
@@ -190,12 +189,12 @@ async function resultOf(
   { workingOrderId, paymentId }: { workingOrderId: string; paymentId: string },
   now: Date,
   replayed: boolean,
-  originalMethod?: BillPaymentMethod,
+  paid?: PaymentRow,
 ): Promise<BillRefundResult> {
-  const receipt = await readRefundReceipt(tx, refund, originalMethod);
+  const receipt = await readRefundReceipt(tx, refund, paid?.bookingId != null);
   return {
     refund: {
-      ...toRefundView({ ...refund, paymentId }, originalMethod),
+      ...toRefundView({ ...refund, paymentId }, paid),
       ...failedRefundReturned(tx, refund),
     },
     balance: await readTillBalance(tx, workingOrderId, { now }),
@@ -328,7 +327,7 @@ async function readRefundSubject(
       : refundNeedsOf(
           // A booking may have paid by any means, so its cash back needs what a card's does; so
           // does money given back outside Waitron.
-          payment.method === "cash" && !req.outside ? "cash" : "card",
+          payment.method === "cash" && payment.bookingId === null && !req.outside ? "cash" : "card",
           provided?.provider === MANUAL_PROVIDER,
           payment.receivedAt !== null && (await receivedOnEarlierDay(tx, payment.receivedAt, at)),
           decimalToCents(decimal(req.tipAmount)) > 0 || isTipUsed(payment),
@@ -485,7 +484,7 @@ export async function refundPayment(
               { workingOrderId, paymentId },
               reading.instant,
               true,
-              payment.method,
+              payment,
             ),
           };
         }
@@ -598,7 +597,7 @@ export async function refundPayment(
             ? { kind: "payment" as const }
             : await refundParentOf(tx, paymentId, req.keptTip);
         if (parent.kind === "tender") {
-          const booking = guestAdvance && payment.method === "booking_advance";
+          const booking = guestAdvance && payment.bookingId !== null;
           const choice = cfg.receiptWay?.billId === workingOrderId ? cfg.receiptWay : null;
           if (booking && choice && bookingRefunded) throw invalid("receipt");
           if (booking) bookingRefunded = true;
@@ -632,7 +631,7 @@ export async function refundPayment(
             },
             backedOutExcess,
             // A booking may have paid by any means, so as with a card this till's drawer never held it.
-            cashInstead || payment.method === "booking_advance",
+            cashInstead || payment.bookingId !== null,
             correction,
           );
           const correctionId = guestAdvance || closedExcess ? correction?.correction.id : undefined;
@@ -662,7 +661,7 @@ export async function refundPayment(
                 { workingOrderId, paymentId },
                 reading.instant,
                 replayed,
-                payment.method,
+                payment,
               ),
             };
           }
@@ -776,7 +775,7 @@ export async function refundPayment(
               { workingOrderId, paymentId },
               reading.instant,
               false,
-              payment.method,
+              payment,
             ),
           };
         }

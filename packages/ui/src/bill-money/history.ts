@@ -17,11 +17,24 @@ import {
 } from "./balance.js";
 import { bookingPayment } from "./whose-money.js";
 
-export const PAYMENT_METHODS = {
+const PAYMENT_METHODS = {
   cash: "tender.cash",
   card: "tender.card",
+  outside_waitron: "tender.outside_waitron",
   booking_advance: "bill_pay.method_booking",
 } as const;
+
+export interface PaymentWay {
+  method: keyof typeof PAYMENT_METHODS;
+  /** A booking's payment, however it was paid. */
+  booking?: true;
+  fromTip?: true;
+}
+
+export function paymentLabel({ method, booking, fromTip }: PaymentWay, locale: string) {
+  const key = booking ? "bill_pay.method_booking" : PAYMENT_METHODS[method];
+  return billMoneyWords(locale)[fromTip ? "bill_pay.tip" : key];
+}
 
 interface HistoryRefund extends RefundDecision {
   superseded?: boolean;
@@ -41,10 +54,8 @@ interface HistoryRefund extends RefundDecision {
   createdAt: string;
   completedAt: string | null;
 }
-export interface HistoryPayment extends BillMoneyPayment {
+export interface HistoryPayment extends BillMoneyPayment, PaymentWay {
   state: "pending" | "received" | "declined" | "failed";
-  method: keyof typeof PAYMENT_METHODS;
-  fromTip?: true;
   submissionId?: string;
   entry?: string | null;
   by?: string;
@@ -123,16 +134,12 @@ export function paymentHistory<P extends DisplayPayment>(
     if (payment.state !== "received" && !host?.payment) continue;
     const label = payment.cardLast4
       ? fill(t("bill_refund.card_digits"), { last4: payment.cardLast4 })
-      : t(PAYMENT_METHODS[payment.method]);
+      : paymentLabel(payment, locale);
     const originalTip = subtractDecimal(decimal(payment.tip), decimal(payment.keptTip ?? "0.00"));
     const summary = entry(
       at,
       payment.by,
-      payment.state === "pending"
-        ? "clock"
-        : payment.method === "booking_advance"
-          ? "calendar"
-          : payment.method,
+      payment.state === "pending" ? "clock" : payment.booking ? "calendar" : payment.method,
       payment.state === "received" ? label : label + " · " + money(paymentTotal(payment)),
       payment.state === "received" ? money(paymentTotal(payment)) : "",
       [

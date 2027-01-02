@@ -1058,7 +1058,7 @@ describe("what closing a reopened bill may file that no other correction may (A1
         billId: string,
         advance: Advance,
         cents: number,
-        method: "cash" | "booking_advance",
+        method: "cash" | "outside_waitron",
         rowOn = billId,
       ) {
         const origin = { source: "device" as const, deviceId: seed.deviceId };
@@ -1070,6 +1070,7 @@ describe("what closing a reopened bill may file that no other correction may (A1
             submissionId: crypto.randomUUID(),
             fingerprint: "payment",
             kind: "contribution",
+            bookingId: method === "cash" ? null : advance.saleId,
             method,
             applied: cents,
             tendered: method === "cash" ? cents : null,
@@ -1092,7 +1093,7 @@ describe("what closing a reopened bill may file that no other correction may (A1
           const meal = () => dayClose([advance], { base: "8.18", gross: "9.00" }, [null], []);
           const { bill, change } = await meal();
           if (kind !== "unlinked")
-            await payment(bill.billId, advance, 2000, kind === "cash" ? "cash" : "booking_advance");
+            await payment(bill.billId, advance, 2000, kind === "cash" ? "cash" : "outside_waitron");
           if (kind !== "only here") {
             const other = await meal();
             if (kind !== "local receipt")
@@ -1264,7 +1265,7 @@ describe("what closing a reopened bill may file that no other correction may (A1
         /** The salad raised by what is taken off again, and a further 2.00. */
         async function takingOff(base: string, gross: string) {
           const { bill, cut, raised } = await cutToNothing();
-          await payment(bill.billId, cut, 300, "booking_advance");
+          await payment(bill.billId, cut, 300, "outside_waitron");
           const change = raised(cut.saleId);
           const taken = { unitPrice: `-${base}`, lineTotal: `-${base}`, lineGross: `-${gross}` };
           const salad = [decimal(base), decimal(gross)].map((value, at) =>
@@ -1303,7 +1304,7 @@ describe("what closing a reopened bill may file that no other correction may (A1
 
         it("is taken off at the 2.00 its receipt still stands at once the rest went back", async () => {
           const { bill, cut, raised } = await cutToNothing();
-          await payment(bill.billId, cut, 300, "booking_advance");
+          await payment(bill.billId, cut, 300, "outside_waitron");
           await fileFromTill(draft(cut, [[0, "Advance", "-7.27", "-8.00"]], ["-7.27", "-0.73"]));
           const change = raised(cut.saleId);
           const taken = { unitPrice: "-1.82", lineTotal: "-1.82", lineGross: "-2.00" };

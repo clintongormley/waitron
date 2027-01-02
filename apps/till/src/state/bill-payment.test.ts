@@ -4,7 +4,7 @@ import { codeMessage } from "../i18n/codes.js";
 import { formatMoney } from "@waitron/shared";
 import type { PendingDiscountView } from "@waitron/shared";
 import { describe, expect, it } from "vitest";
-import { line } from "../../test/bill-pay-app.js";
+import { balanceOf, line, paymentOf } from "../../test/bill-pay-app.js";
 import type { BillPaymentView } from "../api/payments-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import { NO_BOX_ANSWERING } from "../api/server-router.js";
@@ -13,6 +13,7 @@ import {
   afterCheckAgain,
   chargedRefusal,
   confirmationOf,
+  finishBalance,
   isLatestSend,
   itemsPayLines,
   payLines,
@@ -1224,3 +1225,23 @@ it("distinguishes no answer from a pending refund", () => {
     "SumUp did not answer, so the card refund was not sent.",
   );
 });
+
+it.each(["cash", "outside_waitron"] as const)(
+  "gives back at Finish what the box says is left of a booking's payment paid by %s",
+  (method) => {
+    const refundable = { applied: "7.00", tip: "0.00" };
+    const booked = paymentOf({ id: "b", method, booking: true, applied: "10.00", refundable });
+    expect(refundableOf(booked)).toEqual(refundable);
+    expect(refundableOf({ ...booked, refundable: undefined }).applied).toBe("0.00");
+    const unused = { total: "0.00", received: "7.00", outstanding: "-7.00", payments: [booked] };
+    expect(finishBalance(balanceOf(unused))).toMatchObject({
+      overpaid: "7.00",
+      refundDestinations: {
+        overpaid: ["cash", "outside_waitron"].map((way) => ({
+          method: way,
+          shares: [{ paymentId: "b", amount: "7.00" }],
+        })),
+      },
+    });
+  },
+);

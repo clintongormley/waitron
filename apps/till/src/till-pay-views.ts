@@ -264,7 +264,7 @@ export class TillPayViews {
                   pending &&
                   now?.balance?.payments.some(
                     (p) =>
-                      p.method === "booking_advance" &&
+                      p.booking &&
                       p.saleId !== undefined &&
                       pending.key === this.#bookingKey(open, p.saleId),
                   )
@@ -352,12 +352,7 @@ export class TillPayViews {
           } catch (error) {
             if (!mayHaveSaved(error, false) || !current()) throw error;
             const refreshed = await results.rereadBillPaying(id, billId);
-            if (
-              !refreshed?.payments.some(
-                (p) => p.method === "booking_advance" && p.saleId === saleId,
-              )
-            )
-              throw error;
+            if (!refreshed?.payments.some((p) => p.booking && p.saleId === saleId)) throw error;
             if (current()) await this.#bookingApplied(open, refreshed);
             return;
           }

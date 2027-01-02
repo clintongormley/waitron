@@ -19,7 +19,9 @@ async function openCardRefund(entry = "reader", split = false, kept = false, cas
   const { detail, balance } = paidOrder(entry);
   if (entry === "booked") {
     const guest = { ...balance.payments[0]!, applied: "5.00" };
-    const payments = [guest, { ...guest, id: "q", method: "booking_advance", payer: "Acme" }];
+    const refundNeeds = { inCash: "sale.refund" };
+    const booking = { id: "q", method: "cash", booking: true, payer: "Acme", refundNeeds };
+    const payments = [guest, { ...guest, ...booking }];
     const part = (paymentId: string, amount: string) => ({ paymentId, amount });
     const shares = [part("p", "5.00"), part("q", "3.00")];
     const offer = { method: "cash", available: true, maximum: "8.00", shares };
