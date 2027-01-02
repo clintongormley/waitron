@@ -26,9 +26,9 @@ export const tableTipStyles = css`
   }
   .detail .order-bar[data-keyboard-band] {
     /* Below the space for Other and the email field, scroll the bar with the page. */
-    inset-block-end: calc(
-      var(--wt-keyboard-inset, 0px) *
-        max(0, sign(100dvb - var(--wt-keyboard-top, 0px) - var(--wt-keyboard-inset, 0px) - 16rem))
+    inset-block-end: min(
+      var(--wt-keyboard-inset, 0px),
+      calc((100dvb - var(--wt-keyboard-top, 0px) - var(--wt-keyboard-inset, 0px) - 16rem) * 999)
     );
   }
 `;
