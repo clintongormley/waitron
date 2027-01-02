@@ -678,3 +678,37 @@ it("keeps No selected and focused when removing the table's tip in Change split"
   expect(chosen()).toEqual(["No"]);
   expect(button("No").element().matches(":focus")).toBe(true);
 });
+
+it.each([
+  [844, 390, 210],
+  [640, 360, 200],
+])(
+  "keeps the receipt email clear of tips with a sideways keyboard at %i × %i",
+  async (w, h, keyboard) => {
+    const size = [innerWidth, innerHeight] as const;
+    await page.viewport(w, h);
+    onTestFinished(() => page.viewport(...size));
+    const { customer } = await openSplit({ tips: { percents: [5, 10, 15] } });
+    customer.standalone = true;
+    await button("Everything €120.00").click();
+    await button("Leave a tip?").click();
+    await email.fill("a@");
+    const viewport = window.visualViewport!;
+    vi.spyOn(viewport, "height", "get").mockReturnValue(h - keyboard);
+    viewport.dispatchEvent(new Event("resize"));
+    const bar = customer.shadowRoot!.querySelector(".order-bar")!;
+    await expect
+      .poll(() => {
+        const box = email.element().getBoundingClientRect();
+        if (
+          getComputedStyle(bar).getPropertyValue("--wt-keyboard-inset").trim() !==
+          keyboard + "px"
+        )
+          return false;
+        return (
+          box.top >= 0 && box.bottom <= Math.min(h - keyboard, bar.getBoundingClientRect().top)
+        );
+      })
+      .toBe(true);
+  },
+);
