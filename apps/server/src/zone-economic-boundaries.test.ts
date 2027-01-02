@@ -31,7 +31,7 @@ import { mergeBills, moveDishes } from "./bill-actions.js";
 import { applyAdjustment } from "./adjustments-apply.js";
 import { creditWholeInvoice, readOrderInvoice } from "./cancel-credit.js";
 import { createTable } from "./testing/live-table.js";
-import { openPartyTab, fireAll, splitPartyBill } from "./testing/serve-line.js";
+import { openPartyTab, fireAll, serveSent, splitPartyBill } from "./testing/serve-line.js";
 import { readBillEditState } from "./bill-editing.js";
 import { takeBillPayment } from "./testing/bill-payment-fixture.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
@@ -120,6 +120,11 @@ async function tableBill() {
     return party;
   });
 }
+async function servedTableBill() {
+  const { tabId } = await tableBill();
+  serveSent(venue, tabId);
+  return tabId;
+}
 async function issued(id: string) {
   await withTransaction(venue.db, async (tx) => {
     await issueUnpaidInvoice(
@@ -199,6 +204,7 @@ describe("direct economic orchestration before startup admission", () => {
       "move-dishes",
       "merge",
       "adjustment",
+      "departure",
       "cancel",
       "auto-issue",
       "unpaid-issue",
@@ -216,6 +222,7 @@ describe("direct economic orchestration before startup admission", () => {
           )
         ).billId;
       }
+      if (operation === "departure") id = await servedTableBill();
       if (operation === "cancel" || operation === "credit") await issued(id);
       if (operation === "auto-issue") await received(id, 2420);
       const admission = closed(state);
@@ -247,6 +254,8 @@ describe("direct economic orchestration before startup admission", () => {
             lines: [{ workingOrderLineId: line.id, menuItemId: offer, quantity: "1" }],
           });
         if (operation === "cancel") return cancelBillDirectly(deps, venue.cfg, id, actor);
+        if (operation === "departure")
+          return cancelBillDirectly(deps, venue.cfg, id, actor, "unpaid");
         return withTransaction(venue.db, async (tx) => {
           if (operation === "line")
             return updateOrderLine(
@@ -590,17 +599,18 @@ it.each(["move-dishes", "merge"] as const)(
   },
 );
 
-const DATED = [
+it.each([
   "save",
   "cancel",
   "line",
   "move-dishes",
   "adjustment",
   "auto-issue",
+  "departure",
   "credit",
-] as const;
-it.each(DATED)("%s dates one new fiscal record in the venue zone at night", async (operation) => {
-  const { id, line, lines } = await held(operation === "move-dishes" ? "two" : "one");
+] as const)("%s dates one new fiscal record in the venue zone at night", async (operation) => {
+  const { id: heldId, line, lines } = await held(operation === "move-dishes" ? "two" : "one");
+  const id = operation === "departure" ? await servedTableBill() : heldId;
   const reading = venue.clock.now();
   const clock = {
     ...venue.clock,
@@ -609,7 +619,7 @@ it.each(DATED)("%s dates one new fiscal record in the venue zone at night", asyn
   const deps = { ...fiscal(ready), clock };
   if (operation === "credit") await issued(id);
   // The save lowers the count, which the whole-order save refuses for a dish the kitchen has.
-  else
+  else if (operation !== "departure")
     await received(
       id,
       operation === "auto-issue" || operation === "line" ? 2420 : 1210,
@@ -639,6 +649,8 @@ it.each(DATED)("%s dates one new fiscal record in the venue zone at night", asyn
     );
     const pressed = await pressClose({ db: venue.db, app }, venue.cookie, id);
     expect(pressed.status, JSON.stringify(pressed.json)).toBe(200);
+  } else if (operation === "departure") {
+    await cancelBillDirectly(deps, venue.cfg, id, actor, "unpaid");
   } else if (operation === "cancel") {
     await withTransaction(venue.db, async (tx) => {
       const { target, lineId, body } = await observedCancelItem(tx, id, line.lineNo, "1");
