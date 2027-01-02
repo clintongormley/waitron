@@ -57,9 +57,9 @@ export interface TableParty {
   /** `name`, or else the party's tables' shown names ({@link partyDisplayName}). */
   displayName: string;
   /**
-   * The bill the till opens the table on: the lowest-numbered bill still owing, else the
-   * highest-numbered shown bill, else null. Only a read for opening the screen; nothing writes to it
-   * or sends to it in its stead.
+   * The bill the till opens the table on: the lowest-numbered open or placed bill not left
+   * unpaid, else the highest-numbered shown bill, else null. Only a read for opening the screen;
+   * nothing writes to it or sends to it in its stead.
    */
   openingBillId: string | null;
   /** What the party's bills, and those of every party merged into it, still owe. */
@@ -476,8 +476,9 @@ async function readSeatedParties(
   const labels = await partyTableLabels(tx, partyIds);
   const bills = await readBillsOfParties(tx, partyIds, log, off);
   const all = [...bills.values()].flat();
-  const open = all.filter((bill) => bill.status === "open").map((bill) => bill.workingOrderId);
-  const priced = await withReopenedMoney(tx, all, new Set(open));
+  const open = all.filter((bill) => bill.status === "open");
+  const ids = new Set(open.map((bill) => bill.workingOrderId));
+  const priced = await withReopenedMoney(tx, open, ids);
   const owed = new Map(priced.map((bill) => [bill.workingOrderId, bill.outstanding]));
   for (const [id, { outstanding }] of await closedBillMoneyOf(tx, all)) owed.set(id, outstanding);
   const unsentDrafts = await readUnsentDrafts(tx, partyIds, bills);
