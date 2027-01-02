@@ -63,7 +63,10 @@ import {
   type GuestTipChoice,
   type GuestTipDone,
 } from "./guest-share.js";
-import { guestTipChoices } from "@waitron/ui/src/bill-money/guest-tip.js";
+import {
+  guestTipChoices,
+  guestTipStyles as guestTipChoiceStyles,
+} from "@waitron/ui/src/bill-money/guest-tip.js";
 import {
   guestCustomEntry,
   guestCustomFoot,
@@ -247,6 +250,7 @@ export class TillGuestBill extends LitElement {
       }
     `,
     guestShareStyles,
+    guestTipChoiceStyles,
   ];
 
   @property({ attribute: false }) view!: GuestBillView;
