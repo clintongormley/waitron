@@ -34,15 +34,6 @@ Left open:
 - A home shortcut to a menu that is included in two lists of one menu opens the top-level copy,
   else the copy indexed last.
 
-## Products table scrolling (W80, #1187)
-
-_2026-11-09, A653: the shared dashboard cap replaces Products' opt-in fill chain. The phone-space
-slice landed in #2667. With 40 products in Preparation, the final English screenshots at 375×667
-and 390×844 show 3/5 whole Products data rows plus the root. Structure shows 1/4 initially and 3/6
-after moving the page heading away; selection shows 1/4 plus the root after that move. Native touch
-cases record the row and content-column offsets separately. The cap, held headings and isolation
-contract are in [design-system.md](../developers/design-system.md)._
-
 ## Menu: no two categories with one parent, and no two Active products, share a name (W72 to W72h): left open
 
 The guard W72d added (`scripts/id-columns-are-references.test.ts`) knows an id column only by its
@@ -97,9 +88,7 @@ the 2026-09-30 folders design; what remains:
   classification or gross.
 - **The category sales report (#738).** `wt-button` disables only its inner `<button>`, so a
   scripted click on the host still reaches a click handler; the Sales screen's print handler checks
-  for itself, other screens relying on `?disabled` alone have not been checked. The owner's
-  decision (menus design §10.6) asks for the category analysis to be printable with the daily
-  close, but no daily-close print exists.
+  for itself, other screens relying on `?disabled` alone have not been checked.
 - **`sections_owner_menu_fk` has no delete rule**, so removing a `menus` row that owns a section
   is refused until one is chosen. The Menus screen's Delete removes no row: `deleteMenu`
   (`packages/menu/src/delete.ts`) marks the menu inactive and keeps its sections. Media's triggers
@@ -140,19 +129,6 @@ the 2026-09-30 folders design; what remains:
   2147483647, which needs about 82px against the 66px between the buttons (measured by #1151's
   review); three digits need about 26px. Left alone because widening the box would undo the size
   the owner approved. OPEN, unqueued.
-
-## Allergens and dietary preferences are edited in place (A213): what #1079 left open
-
-Settled by [A668](../superpowers/specs/2026-10-14-a668-allergen-info-editor-and-till-design.md) (owner, 2026-10-14); kept so older links resolve.
-
-## "May contain" survives in the data with no way to see or set it
-
-Settled by [A668](../superpowers/specs/2026-10-14-a668-allergen-info-editor-and-till-design.md) (owner, 2026-10-14); kept so older links resolve.
-
-## The product editor summarises the same values twice
-
-Settled by [A668](../superpowers/specs/2026-10-14-a668-allergen-info-editor-and-till-design.md) (owner, 2026-10-14); kept so older links resolve.
-
 
 ## Category authoring serialises across the whole database, and nobody has measured what that costs
 
