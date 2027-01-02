@@ -74,6 +74,7 @@ import { enrolDeviceForTest } from "./testing/enrol.js";
 import { listInvoicePrinter } from "./testing/invoice-printer.js";
 import { printOrderForTest } from "./testing/issue-order.js";
 import { serveLine } from "./testing/serve-line.js";
+import { leaveUnpaidOnTill } from "./testing/cancel-bill.js";
 import { publishWorkingMenu } from "./testing/publish-menu.js";
 import {
   OPERATOR,
@@ -238,7 +239,6 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * | POST /api/parties/:id/drafts/:did/take-over, /submit, /split | party                  | refuses POST /api/parties/:id/drafts/:did/<verb>     |
  * | POST /api/parties/:id/bills/:billId/recall              | party                  | refuses POST /api/parties/:id/bills/:billId/recall   |
  * | POST /api/parties/:id/bills/:billId/link                | party                  | refuses POST /api/parties/:id/bills/:billId/link     |
- * | POST /api/parties/:id/unpaid-departure                  | party                  | refuses POST /api/parties/:id/unpaid-departure       |
  * | GET /api/bills/:id/close-without-paying                 | bill                   | refuses GET /api/bills/:id/close-without-paying      |
  * | POST /api/bills/:id/close-without-paying                | bill                   | refuses POST /api/bills/:id/close-without-paying     |
  * | POST /api/parties/:id/end-meal                          | party                  | refuses POST /api/parties/:id/end-meal               |
@@ -1349,13 +1349,6 @@ const ROUTES: readonly Row[] = [
     deliTableZone,
   ],
   [
-    "POST /api/parties/:id/unpaid-departure",
-    "POST",
-    (x) => `/api/parties/${x.deliParty}/unpaid-departure`,
-    (x) => ({ billId: x.deliTab, expectedPartyRevision: 0, reason: "Left" }),
-    deliTableZone,
-  ],
-  [
     "POST /api/parties/:id/end-meal",
     "POST",
     (x) => `/api/parties/${x.deliParty}/end-meal`,
@@ -2111,7 +2104,7 @@ describe("a Restaurant profile on another department's zone", () => {
   });
 
   it("refuses Reopen naming a table in another department's zone, filing nothing", async () => {
-    const { partyId, tabId } = await seat(v, await v.table(`Left ${randomUUID().slice(0, 8)}`));
+    const { tabId } = await seat(v, await v.table(`Left ${randomUUID().slice(0, 8)}`));
     await order(v, tabId, "Draught beer");
     await withTransaction(suite.db, (tx) => serveLine(tx, v.cfg, tabId, 1));
     await printOrderForTest(
@@ -2120,13 +2113,8 @@ describe("a Restaurant profile on another department's zone", () => {
       tabId,
       OPERATOR,
     );
-    const left = await send(restaurant, "POST", `/api/parties/${partyId}/unpaid-departure`, {
-      billId: tabId,
-      expectedPartyRevision: await revisionOf(v, partyId),
-      expectedEdits: [await withTransaction(suite.db, (tx) => readBillEditState(tx, tabId))],
-      reason: "Left without paying",
-    });
-    expect(left.status, JSON.stringify(left.body)).toBe(200);
+    const left = await leaveUnpaidOnTill({ app, cookie: restaurant, db: suite.db }, tabId);
+    expect(left.status, JSON.stringify(left.json)).toBe(200);
     const reopen = (tableId: string) =>
       send(restaurant, "POST", `/api/working-orders/${tabId}/split-after-print`, {
         to: { tableId },

@@ -7,6 +7,7 @@ import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
 import { invoiceDeliveryAlertSource } from "./alert-sources.js";
 import * as receipts from "./receipt-print.js";
+import { serveSent } from "./testing/serve-line.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { chooseFullInvoice, CUSTOMER_TAX_ID } from "./testing/full-invoice-give-back.js";
 import { recordIncidentOnce, markIncidentHandled } from "@waitron/core";
@@ -229,12 +230,13 @@ async function settleInTwoShares(billId: string) {
 it.each(["receipt", "full invoice"])(
   "settles a %s left unpaid once across two shares",
   async (kind) => {
-    const { partyId, tabId } = await seatedWith(venue, "Seafood rice");
+    const { tabId } = await seatedWith(venue, "Seafood rice");
     if (kind === "full invoice") {
       await venue.db.update(taxpayer).set({ taxpayerDomicile: "8 Main Street, Madrid" });
       await chooseFullInvoice(venue, tabId);
     }
-    const left = await settledBillSteps(() => venue).leaveUnpaid(partyId, tabId);
+    serveSent(venue, tabId);
+    const left = await settledBillSteps(() => venue).leaveUnpaid(tabId);
     expect(left.status, JSON.stringify(left.json)).toBe(200);
     expect(await settleInTwoShares(tabId)).toMatchObject({
       counterparty_tax_id: kind === "full invoice" ? CUSTOMER_TAX_ID : null,

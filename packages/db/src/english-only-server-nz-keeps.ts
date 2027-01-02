@@ -182,7 +182,7 @@ export const SERVER_NZ_KEEPS = {
     reason: "Spanish receipt labels",
     findings: 6,
   },
-  "apps/server/src/unpaid-departure.test.ts": { reason: VERIFACTU_NAMES, findings: 8 },
+  "apps/server/src/unpaid-departure.test.ts": { reason: VERIFACTU_NAMES, findings: 4 },
   "apps/server/src/receipt-document.test.ts": {
     reason: "Spanish receipt labels, shared invoice examples and locale-specific dish names",
     findings: 102,

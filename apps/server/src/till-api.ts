@@ -24,7 +24,6 @@ import { mountStationTodayApi } from "./station-today-api.js";
 import { mountPartyAllergyApi } from "./party-allergy-api.js";
 import { mountOrderKitchenNoteApi } from "./order-kitchen-note-api.js";
 import { mountMealEndApi } from "./meal-end-api.js";
-import { mountUnpaidDepartureApi } from "./unpaid-departure-api.js";
 import { mountCloseWithoutPayingApi } from "./close-without-paying-api.js";
 import { mountInvoiceLookupApi } from "./invoice-lookup-api.js";
 import { mountFindBillApi } from "./find-bill-api.js";
@@ -141,7 +140,6 @@ export function mountTillApi(root: Hono, deps: TillApiDeps, log: Logger): void {
   mountPutBackApi(app, deps, log, run, pinThrottle);
   mountLineCancelApi(app, deps, log, run, pinThrottle);
   mountCancelItemsApi(app, deps, log, pinThrottle);
-  mountUnpaidDepartureApi(app, deps, log, run, pinThrottle);
   mountCloseWithoutPayingApi(app, deps, log, run, pinThrottle);
   mountMealEndApi(app, deps, log, run);
   mountStationTodayApi(app, deps, log, run, pinThrottle);

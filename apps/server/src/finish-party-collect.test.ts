@@ -77,6 +77,7 @@ import {
   provisionAdjustmentVenue,
   type AdjustmentVenue,
 } from "./testing/adjustment-venue.js";
+import { leaveUnpaidOnTill } from "./testing/cancel-bill.js";
 
 let venue: AdjustmentVenue;
 useVenueDb({
@@ -1070,21 +1071,13 @@ describe("a finished table's paid bills are collected (A1344)", () => {
     const t = await table([{ name: "Burger" }, { name: "Burger" }], "fire", [[2]], ["12.00", null]);
     const [paid, unpaid] = t.billIds as [string, string];
     await serveAll(t, paid);
-    const { expectedPartyRevision, expectedEdits } = await bodyFor(t);
+    await serveAll(t, unpaid);
 
-    const response = await venue.app.request(`/api/parties/${t.partyId}/unpaid-departure`, {
-      method: "POST",
-      headers: { "content-type": "application/json", cookie: venue.cookie.staff },
-      body: JSON.stringify({
-        billId: unpaid,
-        expectedPartyRevision,
-        expectedEdits,
-        reason: "Left",
-        override: { personId: venue.supervisorId, pin: PINS.supervisor },
-      }),
+    const response = await leaveUnpaidOnTill({ ...venue, cookie: venue.cookie.staff }, unpaid, {
+      override: { personId: venue.supervisorId, pin: PINS.supervisor },
     });
-    expect(response.status, await response.clone().text()).toBe(200);
-    expect(await response.json()).toMatchObject({ state: "closed" });
+    expect(response.status, JSON.stringify(response.json)).toBe(200);
+    expect(response.json).toMatchObject({ state: "closed" });
 
     expect(await cardsFor(paid)).toEqual([]);
     expect(await billRow(paid)).toMatchObject({

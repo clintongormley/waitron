@@ -24,6 +24,7 @@ import {
   statusOf,
   type BillVenue,
 } from "./testing/bill-venue.js";
+import { leaveUnpaidOnTill } from "./testing/cancel-bill.js";
 import { clockAt } from "./testing/deferred-close-fixture.js";
 
 import { placeOrder } from "./testing/order-writer-fixture.js";
@@ -183,11 +184,9 @@ function revisionOfParty(partyId: string): number {
   return row!.revision;
 }
 
-function departUnpaid(partyId: string, billId: string) {
-  return send(venue.app, venue.cookie, "POST", `/api/parties/${partyId}/unpaid-departure`, {
-    billId,
-    expectedPartyRevision: revisionOfParty(partyId),
-    reason: "Left without paying",
+function departUnpaid(billId: string) {
+  serveSent(venue, billId);
+  return leaveUnpaidOnTill(venue, billId, {
     override: { personId: venue.adminId, pin: "1234" },
   });
 }
@@ -377,8 +376,8 @@ describe("a sent order from a pay-first counter files the 10% it holds", () => {
   });
 
   it("a placed Counter order moved to a table, invoiced by unpaid departure", async () => {
-    const { party, id } = await movedToATable();
-    const departed = await departUnpaid(party.partyId, id);
+    const { id } = await movedToATable();
+    const departed = await departUnpaid(id);
     expect(departed.status, JSON.stringify(departed.json)).toBe(200);
     await expectFiledTenPercent(id);
   });

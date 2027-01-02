@@ -18,6 +18,7 @@ import {
   takeContribution,
   type Answer,
 } from "./testing/bill-venue.js";
+import { leaveUnpaidOnTill } from "./testing/cancel-bill.js";
 import { GIVE_AWAY_REASON, reasonIdOf } from "./testing/cancel-line.js";
 import { pressClose } from "./testing/exactly-paid-fixture.js";
 import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
@@ -330,15 +331,7 @@ const cases: Record<string, Case> = {
   "left unpaid by a person, Reopen bill on both (0.00 is right)": {
     async setUp(old) {
       const p = await on(old).printedUnpaid();
-      must(
-        await post(old, `/api/parties/${p.partyId}/unpaid-departure`, {
-          billId: p.tabId,
-          expectedPartyRevision: await partyRevisionOf(old.venue, p.tabId),
-          expectedEdits: [await inTx(old.venue, (tx) => readBillEditState(tx, p.tabId))],
-          reason: "Guest left without paying",
-          override: PIN(old),
-        }),
-      );
+      must(await leaveUnpaidOnTill(old.venue, p.tabId, { override: PIN(old) }));
       return p.tabId;
     },
     there: reopenBill,

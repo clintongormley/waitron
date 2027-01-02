@@ -39,6 +39,7 @@ import {
 } from "./testing/receipt-printing-till.js";
 import { alertsOf } from "./testing/undelivered-alerts.js";
 import { failEmailContactReads } from "./testing/unreadable-email-contact.js";
+import { leaveUnpaidOnTill } from "./testing/cancel-bill.js";
 import { CANCEL_REASON, cancelItemHttp, reasonIdOf } from "./testing/cancel-line.js";
 import { expectNoDishOnTwoLiveReceipts } from "./testing/live-receipts.js";
 
@@ -716,17 +717,7 @@ describe("Pay for items on a printed bill", () => {
     );
     expect(moved.status, JSON.stringify(moved.json)).toBe(200);
     await printed(party);
-    const left = await send(
-      venue.app,
-      venue.supervisorTill,
-      "POST",
-      `/api/parties/${party.partyId}/unpaid-departure`,
-      {
-        billId: party.tabId,
-        expectedPartyRevision: fixture.revisionOf(venue, party.partyId),
-        reason: "Se marcharon sin pagar",
-      },
-    );
+    const left = await leaveUnpaidOnTill({ ...venue, cookie: venue.supervisorTill }, party.tabId);
     expect(left.status, JSON.stringify(left.json)).toBe(200);
     const original = await fixture.invoiceOf(venue, party.tabId);
 

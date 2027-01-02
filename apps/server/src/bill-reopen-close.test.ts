@@ -54,7 +54,7 @@ import {
 } from "./testing/cancel-line.js";
 import { printedLines, withoutRules } from "./testing/decode-ticket.js";
 import { changeThenPress } from "./testing/exactly-paid-fixture.js";
-import { serveLine, splitPartyBill } from "./testing/serve-line.js";
+import { serveLine, serveSent, splitPartyBill } from "./testing/serve-line.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { saveDraftForTest as saveDraft } from "./testing/draft-command-fixture.js";
 import {
@@ -1627,7 +1627,7 @@ describe("A reopened bill closed with more paid than its new total", () => {
   });
 
   it("keeps the table open when its other bill is left unpaid", async () => {
-    const { partyId, tabId } = await seatedWith(venue, "Octopus", "Croquettes");
+    const { tabId } = await seatedWith(venue, "Octopus", "Croquettes");
     const { billId: other } = await inTx(venue, (tx) =>
       splitPartyBill(tx, venue.cfg, tabId, [{ lineNo: 2 }]),
     );
@@ -1637,7 +1637,8 @@ describe("A reopened bill closed with more paid than its new total", () => {
     ok(await settled.discountDish(tabId, "Octopus", "5.00"));
     ok(await close(tabId, "print"));
 
-    const left = await settled.leaveUnpaid(partyId, other);
+    serveSent(venue, other);
+    const left = await settled.leaveUnpaid(other);
 
     ok(left);
     expect(left.json).toMatchObject({ state: "open" });

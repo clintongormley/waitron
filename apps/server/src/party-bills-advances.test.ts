@@ -46,7 +46,7 @@ async function partyBills(billId: string) {
   return inTx(venue(), async (tx) => readPartyBills(tx, (await partyOfOrder(tx, billId))!));
 }
 
-/** What the unpaid departure counts the printed bill as owing ({@link stillOwedOnIssuedBill}). */
+/** What leaving the printed bill unpaid counts it as owing ({@link stillOwedOnIssuedBill}). */
 async function boxStillOwed(billId: string, amountDue: string): Promise<string> {
   return inTx(venue(), async (tx) =>
     (await stillOwedOnIssuedBill(tx, billId, decimal(amountDue))).toString(),

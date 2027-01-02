@@ -27,7 +27,11 @@ import { isCancelled } from "./cancelled-bill.js";
 import { readBillsOfParties, readPartyBills } from "./parties.js";
 import { printerLookup } from "./receipt-print.js";
 import { storedDeviceOrigin } from "./request-config.js";
-import { cancelBillRequest, closeWithoutPayingPath } from "./testing/cancel-bill.js";
+import {
+  cancelBillRequest,
+  closeWithoutPayingPath,
+  leaveUnpaidOnTill,
+} from "./testing/cancel-bill.js";
 import {
   fiscalRecordCount,
   inTx,
@@ -752,21 +756,9 @@ describe("a card's tip on a waiting bill", () => {
         422,
       ),
     );
-    const left = {
-      billId: bill.tabId,
-      expectedPartyRevision: await partyRevision(bill.partyId),
-      reason: "Left",
-      override: admin(),
-    };
-    expect(
-      await send(
-        venue.app,
-        venue.cookie,
-        "POST",
-        `/api/parties/${bill.partyId}/unpaid-departure`,
-        left,
-      ),
-    ).toEqual(refusal("unpaid_departure.nothing_outstanding", { partyId: bill.partyId }));
+    expect(await leaveUnpaidOnTill(venue, bill.tabId, { override: admin() })).toEqual(
+      refusal("bill.nothing_outstanding", { workingOrderId: bill.tabId }),
+    );
     await expectWaiting(bill, saleId);
     await giveBack(bill, ids[0]!, { tip: "1.00", ...confirmed });
     await expectEnded(bill, saleId);

@@ -14,6 +14,7 @@ import {
   statusOf,
   type BillVenue,
 } from "./testing/bill-venue.js";
+import { leaveUnpaidOnTill } from "./testing/cancel-bill.js";
 import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
 import { openedAt } from "./testing/exactly-paid-fixture.js";
 import { writeGroupedLines } from "./testing/grouped-counter-order.js";
@@ -146,16 +147,9 @@ describe("a bill left open past its business day is dated by its close, never by
     const [, ...device] = venue.cookie.split("; ");
     const supervisor = [`${SESSION_COOKIE}=${session.token}`, ...device].join("; ");
 
-    const departed = await send(
-      venue.appAt(clockAt(THU_1200)),
-      supervisor,
-      "POST",
-      `/api/parties/${party.partyId}/unpaid-departure`,
-      {
-        billId: party.tabId,
-        expectedPartyRevision: partyRevisionNow(venue, party.partyId),
-        reason: "Guest left without paying",
-      },
+    const departed = await leaveUnpaidOnTill(
+      { app: venue.appAt(clockAt(THU_1200)), cookie: supervisor, db: venue.db },
+      party.tabId,
     );
 
     expect(departed.status, JSON.stringify(departed.json)).toBe(200);

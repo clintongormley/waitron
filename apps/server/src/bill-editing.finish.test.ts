@@ -10,10 +10,11 @@ import { readBillEditState } from "./bill-editing.js";
 import { partyRevisionOfOrder } from "./parties.js";
 import { closeParty, finishTable } from "./party-close.js";
 import { saveDraft, type BillEditExpected } from "./order-drafts.js";
-import { fireAll } from "./testing/serve-line.js";
+import { fireAll, serveSent } from "./testing/serve-line.js";
 import { SESSION_COOKIE } from "./till-session.js";
 import { inTx, provisionBillVenue, tabWith, type BillVenue } from "./testing/bill-venue.js";
 import { numberBill } from "./testing/bill-identities.js";
+import { leaveUnpaidOnTill } from "./testing/cancel-bill.js";
 
 let venue: BillVenue;
 let adminCookie: string;
@@ -33,7 +34,10 @@ const modes = ["finish", "close", "finish-http", "departure-http"] as const;
 type Mode = (typeof modes)[number];
 async function fixture(mode: Mode) {
   const billId = await tabWith(venue, ...(mode === "departure-http" ? ["Seafood rice"] : []));
-  if (mode === "departure-http") await inTx(venue, (tx) => fireAll(tx, venue.cfg, billId));
+  if (mode === "departure-http") {
+    await inTx(venue, (tx) => fireAll(tx, venue.cfg, billId));
+    serveSent(venue, billId);
+  }
   const party = (await inTx(venue, (tx) => partyRevisionOfOrder(tx, billId)))!;
   return { billId, partyId: party.id, revision: party.revision };
 }
@@ -74,20 +78,25 @@ async function ask(p: Fixture, mode: Mode, expectedEdits: unknown, actor = venue
     return inTx(venue, (tx) =>
       closeParty(tx, p.partyId, [p.billId], actor, undefined, expectedEdits as BillEditExpected[]),
     );
-  const response = await venue.app.request(
-    `/api/parties/${p.partyId}/${mode === "finish-http" ? "finish" : "unpaid-departure"}`,
-    {
-      method: "POST",
-      headers: { "content-type": "application/json", cookie: adminCookie },
-      body: JSON.stringify({
-        billId: p.billId,
-        expectedPartyRevision: p.revision,
-        expectedEdits,
-        reason: "Guests left",
-        operatorId: actor,
-      }),
-    },
-  );
+  if (mode === "departure-http") {
+    const { app, db } = venue;
+    const { status, json } = await leaveUnpaidOnTill({ app, db, cookie: adminCookie }, p.billId, {
+      expectedPartyRevision: p.revision,
+      expectedEdits,
+      operatorId: actor,
+    });
+    if (status !== 200) throw { ...json, status };
+    return json;
+  }
+  const response = await venue.app.request(`/api/parties/${p.partyId}/finish`, {
+    method: "POST",
+    headers: { "content-type": "application/json", cookie: adminCookie },
+    body: JSON.stringify({
+      expectedPartyRevision: p.revision,
+      expectedEdits,
+      operatorId: actor,
+    }),
+  });
   const body = (await response.json()) as { error?: { code: string; params: unknown } };
   if (body.error) throw { ...body.error, status: response.status };
   expect(response.status).toBe(200);
@@ -167,11 +176,12 @@ for (const mode of modes)
         edit: owned.edit,
       });
     });
-    it("requires explicit resolution of its editor's saved dishes", async () => {
-      const p = await fixture(mode),
-        owned = await own(p);
-      await refused(p, mode, [owned.edit], "bill.unsent_dishes", { billId: p.billId });
-    });
+    if (mode !== "departure-http")
+      it("requires explicit resolution of its editor's saved dishes", async () => {
+        const p = await fixture(mode),
+          owned = await own(p);
+        await refused(p, mode, [owned.edit], "bill.unsent_dishes", { billId: p.billId });
+      });
     it("compares an empty sibling bill, including a later acquisition", async () => {
       const p = await fixture(mode),
         second = await sibling(p);

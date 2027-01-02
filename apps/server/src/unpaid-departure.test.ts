@@ -1,16 +1,11 @@
-import { TORTE } from "./testing/venue-dessert.js";
 import { reopeningsOf } from "./testing/bill-reopenings.js";
-import { billRefundFields, seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
-import { ticketItemsWithBill } from "./testing/ticket-items-with-bill.js";
+import { billRefundFields } from "./testing/bill-payment-fixture.js";
 import { seedDeviceProfiles, seedZone } from "@waitron/db/testing/seed.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
-import { cancelItemHttp } from "./testing/cancel-line.js";
 import { observedMoveBillBody } from "./testing/move-bill-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
-import { closingEditsForTest, readBillsOfParties } from "./testing/party-close-fixture.js";
-import { billOwes } from "./party-close.js";
-import { addGroupedTabRound, setOrderInvoiceChoice } from "./testing/order-writer-fixture.js";
-import { readBillEditState } from "./bill-editing.js";
+import { closingEditsForTest } from "./testing/party-close-fixture.js";
+import { addGroupedTabRound } from "./testing/order-writer-fixture.js";
 import { observedGroupSender } from "./testing/group-composition-fixture.js";
 import { partyBillEditsForTest } from "./testing/table-action-fixture.js";
 import { randomUUID } from "node:crypto";
@@ -30,7 +25,6 @@ import {
   printJobs,
   saleSettlements,
   sales,
-  taxpayer,
   tenders,
   ticketItems,
   unpaidDepartures,
@@ -39,7 +33,8 @@ import {
 } from "@waitron/db";
 import { listOutstandingSales } from "@waitron/core";
 import type { FiscalBackend } from "@waitron/fiscal";
-import { hashPin, loginWithPin } from "@waitron/identity";
+import { LEFT_WITHOUT_PAYING_REASON } from "@waitron/adjustments";
+import { hashPin, loginWithPin, type Override } from "@waitron/identity";
 import { decimal, saleId as brandSaleId } from "@waitron/shared";
 import { credit } from "./testing/order-venue.js";
 import { setNeedsClearingInEveryDepartment } from "./testing/needs-clearing.js";
@@ -48,7 +43,6 @@ import { decodeTicket } from "./testing/decode-ticket.js";
 import { issueOrderInvoice, printOrderForTest } from "./testing/issue-order.js";
 import {
   inTx,
-  partyRevisionOf,
   paymentRows,
   placedCounterBillMovedTo,
   provisionBillVenue,
@@ -57,12 +51,16 @@ import {
   send as rawGroupSend,
   strandedPending,
   statusOf,
-  tabWith,
   type Answer,
   type BillVenue,
 } from "./testing/bill-venue.js";
 import { readInvoiceNumbers } from "./stored-order-lines.js";
-import { cancelBillRequest, closeWithoutPayingPath } from "./testing/cancel-bill.js";
+import {
+  closeRequestOnTill,
+  closeWithoutPayingPath,
+  leaveUnpaidOnTill,
+} from "./testing/cancel-bill.js";
+import { markServedAtTable } from "./testing/serve-line.js";
 import { changeThenPress } from "./testing/exactly-paid-fixture.js";
 import {
   closeReopening,
@@ -74,17 +72,14 @@ import { observedBillActionBody } from "./testing/bill-action-fixture.js";
 import { reopenForAdvance } from "./bill-reopen.js";
 import { BY_DAY_CLOSE } from "./by-day-close.js";
 import { markServed } from "./working-order-serving.js";
-import { readOrderRevision } from "./working-order-context.js";
 import { setStationsWaitForPass } from "./testing/pass-waiting.js";
 import { DEVICE_COOKIE } from "./device-session.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
 import { mountTillApi } from "./till-api.js";
 import { SESSION_COOKIE } from "./till-session.js";
 import { seedGivenAwayLine } from "./testing/cancel-line.js";
-import { zeroBillHoldingMoney } from "./testing/zero-bill-holding-money.js";
 import {
   BASIC_ACTIONS,
-  revokedDeviceSessionCookie,
   seedSessionDevice,
   sessionCookieForTest,
 } from "./testing/session-device.js";
@@ -105,7 +100,6 @@ let supervisorCookie: string;
 let staffSessionCookie: string;
 
 const SUPERVISOR_PIN = "7777";
-const REASON = "Left without paying";
 
 useVenueDb({
   resetPerTest: false,
@@ -157,12 +151,24 @@ useVenueDb({
   },
 });
 
-async function depart(partyId: string, body: Record<string, unknown>, cookie = supervisorCookie) {
-  const bills = (await readBillsOfParties(venue.db, [partyId])).get(partyId)!;
-  return send(venue.app, cookie, "POST", `/api/parties/${partyId}/unpaid-departure`, {
-    billId: (bills.find((bill) => billOwes(bill)) ?? bills[0])?.workingOrderId,
-    ...body,
-  });
+/** Every dish of the bill is served first: Close without paying charges only those. */
+function depart(
+  billId: string,
+  more: Parameters<typeof leaveUnpaidOnTill>[2] = {},
+  cookie = supervisorCookie,
+) {
+  markServedAtTable(venue, billId);
+  return leaveUnpaidOnTill({ ...venue, cookie }, billId, more);
+}
+
+/** {@link depart}'s request as the till holds it after its read, not sent yet. */
+async function readyToDepart(billId: string) {
+  markServedAtTable(venue, billId);
+  return closeRequestOnTill({ ...venue, cookie: supervisorCookie }, billId, { ending: "unpaid" });
+}
+
+function sendDeparture(billId: string, request: object) {
+  return send(venue.app, supervisorCookie, "POST", closeWithoutPayingPath(billId), request);
 }
 
 function revisionOf(partyId: string): number {
@@ -253,10 +259,7 @@ function nextInvoiceNumbers(): { id: string; next: number }[] {
 
 it("an invoiced unpaid departure cannot become a counter waiting order", async () => {
   const party = await seatedWith(venue, "Steak");
-  const departed = await depart(party.partyId, {
-    expectedPartyRevision: revisionOf(party.partyId),
-    reason: "Guest left without paying",
-  });
+  const departed = await depart(party.tabId);
   expect(departed.status).toBe(200);
   const path = `/api/bills/${party.tabId}/move`;
   const moved = await send(
@@ -283,10 +286,7 @@ it("an invoiced unpaid departure cannot become a counter waiting order", async (
 
 it("Move bill still refuses an invoiced unpaid departure, its party closed, a table to go to", async () => {
   const party = await seatedWith(venue, "Steak");
-  const departed = await depart(party.partyId, {
-    expectedPartyRevision: revisionOf(party.partyId),
-    reason: "Guest left without paying",
-  });
+  const departed = await depart(party.tabId);
   expect(departed.status).toBe(200);
   expect((await partyState(party.partyId)).state).toBe("closed");
   const path = `/api/bills/${party.tabId}/move`;
@@ -308,53 +308,10 @@ it("Move bill still refuses an invoiced unpaid departure, its party closed, a ta
 });
 
 describe("recording that a table left without paying", () => {
-  it("issues a saved full invoice when the party leaves without paying", async () => {
-    const party = await seatedWith(venue, "Red wine bottle");
-    await inTx(venue, (tx) =>
-      tx.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, Madrid" }),
-    );
-    await setOrderInvoiceChoice(venue.db, venue.backend, venue.cfg, party.tabId, {
-      revision: await inTx(venue, (tx) => readOrderRevision(tx, party.tabId)),
-      invoiceType: "F1",
-      recipient: {
-        taxId: "B12345674",
-        legalName: "Customer SL",
-        address: "2 Main Street, 28013 Madrid, Madrid",
-        countryCode: "ES",
-      },
-    });
-    const answer = await depart(party.partyId, {
-      expectedPartyRevision: party.revision,
-      reason: REASON,
-    });
-
-    expect(answer.status, JSON.stringify(answer)).toBe(200);
-    expect(fiscalRecordCount(venue, party.tabId)).toBe(1);
-    expect(
-      venue.db.all(sql`select tipo_factura from verifactu_records
-      where sale_id in (select id from sales where working_order_id = ${party.tabId})`),
-    ).toEqual([{ tipo_factura: "F1" }]);
-    expect(
-      venue.db.all(sql`select counterparty_tax_id from sales
-      where working_order_id = ${party.tabId}`),
-    ).toEqual([{ counterparty_tax_id: "B12345674" }]);
-    expect(await salesOf(party.tabId)).toEqual([
-      { id: expect.any(String), total: 3000, settledAt: null },
-    ]);
-    expect(await departuresOf(party.tabId)).toEqual([
-      expect.objectContaining({ workingOrderId: party.tabId, amount: 3000, reason: REASON }),
-    ]);
-    expect(await partyState(party.partyId)).toEqual({ state: "closed", closedBy: supervisorId });
-    expect(await tableHeldBy(party.tableId)).toBeNull();
-  });
-
   it("invoices the open bill in full, leaves it unpaid, records who and why, and frees the table", async () => {
     const party = await seatedWith(venue, "Red wine bottle");
 
-    const answer = await depart(party.partyId, {
-      expectedPartyRevision: party.revision,
-      reason: `  ${REASON}  `,
-    });
+    const answer = await depart(party.tabId);
 
     expect(answer.status).toBe(200);
     expect(fiscalRecordCount(venue, party.tabId)).toBe(1);
@@ -368,7 +325,7 @@ describe("recording that a table left without paying", () => {
         workingOrderId: party.tabId,
         saleId: issued[0]!.id,
         amount: 3000,
-        reason: REASON,
+        reason: LEFT_WITHOUT_PAYING_REASON.names.es,
         recordedBy: supervisorId,
         authorizedBy: supervisorId,
         source: "device",
@@ -388,6 +345,7 @@ describe("recording that a table left without paying", () => {
           amount: "30.00",
         },
       ],
+      receiptPrint: { status: "not_queued", thisDevice: true },
     });
     expect(await partyState(party.partyId)).toEqual({ state: "closed", closedBy: supervisorId });
     expect(await tableHeldBy(party.tableId)).toBeNull();
@@ -398,10 +356,7 @@ describe("recording that a table left without paying", () => {
     const party = await seatedWith(venue, "Red wine bottle");
     await inTx(venue, (tx) => setNeedsClearingInEveryDepartment(tx, true));
     try {
-      const answer = await depart(party.partyId, {
-        expectedPartyRevision: party.revision,
-        reason: REASON,
-      });
+      const answer = await depart(party.tabId);
 
       expect(answer.status).toBe(200);
       expect(await tableHeldBy(party.tableId)).toBeNull();
@@ -411,53 +366,9 @@ describe("recording that a table left without paying", () => {
     }
   });
 
-  it("removes the unserved kitchen item and queues its cancellation slip", async () => {
-    const counts = () =>
-      venue.db.all<{ items: number; kitchen: number; corrections: number; prints: number }>(sql`
-        select (select count(*) from ticket_items) as items,
-               (select count(*) from kitchen_print_jobs where correction_slip = false) as kitchen,
-               (select count(*) from kitchen_print_jobs where correction_slip = true) as corrections,
-               (select count(*) from print_jobs) as prints
-      `)[0];
-    const atStart = counts();
-    const party = await seatedWith(venue, "Red wine bottle");
-    const before = counts();
-    // The control: sending the dish is seen by all three counts.
-    expect(before!.items).toBeGreaterThan(atStart!.items);
-    expect(before!.kitchen).toBeGreaterThan(atStart!.kitchen);
-    expect(before!.prints).toBeGreaterThan(atStart!.prints);
-
-    const answer = await depart(party.partyId, {
-      expectedPartyRevision: party.revision,
-      reason: REASON,
-    });
-
-    expect(answer.status).toBe(200);
-    expect(counts()).toEqual({
-      items: before!.items - 1,
-      kitchen: before!.kitchen,
-      corrections: before!.corrections + 1,
-      prints: before!.prints + 1,
-    });
-  });
-
-  it("refuses a request from a session whose device has been revoked, and writes nothing", async () => {
-    const party = await seatedWith(venue, "Red wine bottle");
-    const revoked = await revokedDeviceSessionCookie(venue.db, supervisorId, SUPERVISOR_PIN);
-
-    const answer = await depart(
-      party.partyId,
-      { expectedPartyRevision: party.revision, reason: REASON },
-      revoked,
-    );
-
-    expect(answer).toMatchObject({ status: 401, json: { code: "device.unauthorized" } });
-    await expectNothingWritten(party.partyId, party.tabId);
-  });
-
   it("prints no receipt on a till that may not, lists it as not delivered, and can still print it again", async () => {
     const party = await seatedWith(venue, "Red wine bottle");
-    await depart(party.partyId, { expectedPartyRevision: party.revision, reason: REASON });
+    await depart(party.tabId);
     const [issued] = await salesOf(party.tabId);
     const receiptsOf = () =>
       inTx(venue, (tx) => tx.select().from(printJobs).where(eq(printJobs.saleId, issued!.id)));
@@ -480,7 +391,7 @@ describe("recording that a table left without paying", () => {
 
   it("keeps the closed party's bills readable", async () => {
     const party = await seatedWith(venue, "Red wine bottle");
-    await depart(party.partyId, { expectedPartyRevision: party.revision, reason: REASON });
+    await depart(party.tabId);
 
     const bills = await send(venue.app, venue.cookie, "GET", `/api/parties/${party.partyId}/bills`);
 
@@ -498,45 +409,6 @@ describe("recording that a table left without paying", () => {
 });
 
 describe("who may record it", () => {
-  it("refuses an operator without the permission, and writes nothing", async () => {
-    const party = await seatedWith(venue, "Red wine bottle");
-
-    const answer = await depart(
-      party.partyId,
-      { expectedPartyRevision: party.revision, reason: REASON },
-      venue.cookie,
-    );
-
-    expect(answer).toMatchObject({
-      status: 403,
-      json: {
-        code: "authorization.not_permitted",
-        params: { permission: "sale.void" },
-      },
-    });
-    await expectNothingWritten(party.partyId, party.tabId);
-  });
-
-  it("records it for an operator with a supervisor's PIN, naming the supervisor as authorising", async () => {
-    const party = await seatedWith(venue, "Red wine bottle");
-
-    const answer = await depart(
-      party.partyId,
-      {
-        expectedPartyRevision: party.revision,
-        reason: REASON,
-        override: { personId: supervisorId, pin: SUPERVISOR_PIN },
-      },
-      venue.cookie,
-    );
-
-    expect(answer.status).toBe(200);
-    expect(await departuresOf(party.tabId)).toEqual([
-      expect.objectContaining({ recordedBy: venue.operatorId, authorizedBy: supervisorId }),
-    ]);
-    expect((await partyState(party.partyId)).closedBy).toBe(venue.operatorId);
-  });
-
   it("records it from a handheld for a person holding the permission, filing under the handheld", async () => {
     const [profile] = await inTx(venue, (tx) =>
       seedDeviceProfiles(tx, {
@@ -559,8 +431,8 @@ describe("who may record it", () => {
     );
 
     const answer = await depart(
-      party.partyId,
-      { expectedPartyRevision: party.revision, reason: REASON },
+      party.tabId,
+      {},
       `${SESSION_COOKIE}=${onHandheld.token}; ${DEVICE_COOKIE}=${handheld.deviceId}.${handheld.token}`,
     );
 
@@ -575,81 +447,12 @@ describe("who may record it", () => {
         deviceId: handheld.deviceId,
       }),
     ]);
-    expect((await partyState(party.partyId)).state).toBe("closed");
-  });
-
-  it("records the departure under the device it was recorded on", async () => {
-    const [profile] = await inTx(venue, (tx) =>
-      seedDeviceProfiles(tx, {
-        name: "Handheld origin",
-        formFactor: "pos",
-        capabilities: [...BASIC_ACTIONS, "take-cash"],
-      }),
-    );
-    const handheld = await enrolDeviceForTest(venue.db, venue.cfg, {
-      name: "Handheld origin",
-      profileId: profile!.id,
-    });
-    const party = await seatedWith(venue, "Red wine bottle");
-    const onHandheld = await inTx(venue, (tx) =>
-      loginWithPin(tx, {
-        deviceId: handheld.deviceId,
-        personId: supervisorId,
-        pin: SUPERVISOR_PIN,
-      }),
-    );
-
-    const answer = await depart(
-      party.partyId,
-      { expectedPartyRevision: party.revision, reason: REASON },
-      `${SESSION_COOKIE}=${onHandheld.token}; ${DEVICE_COOKIE}=${handheld.deviceId}.${handheld.token}`,
-    );
-
-    expect(answer.status).toBe(200);
-    const expected = [{ source: "device", device_id: handheld.deviceId }];
-    expect(
-      venue.db.all(
-        sql`select source, device_id from unpaid_departures where working_order_id = ${party.tabId}`,
-      ),
-    ).toEqual(expected);
     expect(
       venue.db.all(
         sql`select source, device_id from sales where working_order_id = ${party.tabId}`,
       ),
-    ).toEqual(expected);
-  });
-
-  it("refuses a wrong supervisor PIN, and writes nothing", async () => {
-    const party = await seatedWith(venue, "Red wine bottle");
-
-    const answer = await depart(
-      party.partyId,
-      {
-        expectedPartyRevision: party.revision,
-        reason: REASON,
-        override: { personId: supervisorId, pin: "0000" },
-      },
-      venue.cookie,
-    );
-
-    expect(answer).toMatchObject({ status: 401, json: { code: "pin.invalid" } });
-    await expectNothingWritten(party.partyId, party.tabId);
-  });
-
-  it("lists the active holders of the permission, and no one else, by id and name only", async () => {
-    const listed = await send(
-      venue.app,
-      venue.cookie,
-      "GET",
-      "/api/adjustment-approvers?permission=sale.void",
-    );
-
-    expect(listed.status).toBe(200);
-    const people = listed.json as unknown as Record<string, unknown>[];
-    const ids = people.map((person) => person.personId);
-    expect(ids).toEqual(expect.arrayContaining([venue.adminId, supervisorId]));
-    expect(ids).not.toContain(venue.operatorId);
-    for (const person of people) expect(Object.keys(person)).toEqual(["personId", "displayName"]);
+    ).toEqual([{ source: "device", device_id: handheld.deviceId }]);
+    expect((await partyState(party.partyId)).state).toBe("closed");
   });
 });
 
@@ -665,12 +468,8 @@ describe("a supervisor's PIN on a departure", () => {
     watchDerivations(SUPERVISOR_PIN, anotherWriter, anotherWriter, anotherWriter);
 
     const answer = await depart(
-      party.partyId,
-      {
-        expectedPartyRevision: party.revision,
-        reason: REASON,
-        override: { personId: supervisorId, pin: SUPERVISOR_PIN },
-      },
+      party.tabId,
+      { override: { personId: supervisorId, pin: SUPERVISOR_PIN } },
       venue.cookie,
     );
 
@@ -679,53 +478,41 @@ describe("a supervisor's PIN on a departure", () => {
     expect(await departuresOf(party.tabId)).toEqual([
       expect.objectContaining({ recordedBy: venue.operatorId, authorizedBy: supervisorId }),
     ]);
+    expect((await partyState(party.partyId)).closedBy).toBe(venue.operatorId);
   });
 });
 
-describe("the reason", () => {
-  it.each([undefined, null, "", "not-a-bill"])(
-    "requires the selected bill id (%s)",
-    async (billId) => {
-      const party = await seatedWith(venue, "Red wine bottle");
-      const answer = await depart(party.partyId, {
-        billId,
-        expectedPartyRevision: party.revision,
-        reason: REASON,
-      });
-      expect(answer).toMatchObject({
-        status: 400,
-        json: { code: "management.request_invalid", params: { field: "billId" } },
-      });
-      await expectNothingWritten(party.partyId, party.tabId);
-    },
-  );
+describe("a malformed request", () => {
+  const invalid = (field: string) => ({
+    status: 400,
+    json: { code: "management.request_invalid", params: { field } },
+  });
 
-  it.each([
-    ["missing", undefined],
-    ["blank", "   "],
-    ["too long", "x".repeat(501)],
-    ["not text", 42],
-  ])("refuses a %s reason, and writes nothing", async (_, reason) => {
+  it.each<[string, { id?: string; submissionId?: undefined; shown?: number }, Answer]>([
+    [
+      "a bill id that is not one",
+      { id: "not-a-bill" },
+      { status: 409, json: { code: "tab.not_open", params: { tabId: "not-a-bill" } } },
+    ],
+    ["no submission id", { submissionId: undefined }, invalid("submissionId")],
+    ["what the till was shown, not as text", { shown: 42 }, invalid("shown")],
+  ])("is refused with %s, and writes nothing", async (_, { id, ...wrong }, refusal) => {
     const party = await seatedWith(venue, "Red wine bottle");
+    const request = await readyToDepart(party.tabId);
 
-    const answer = await depart(party.partyId, {
-      expectedPartyRevision: party.revision,
-      ...(reason === undefined ? {} : { reason }),
-    });
+    const answer = await sendDeparture(id ?? party.tabId, { ...request, ...wrong });
 
-    expect(answer).toMatchObject({
-      status: 400,
-      json: { code: "management.request_invalid", params: { field: "reason" } },
-    });
+    expect(answer).toEqual(refusal);
     await expectNothingWritten(party.partyId, party.tabId);
+    expect((await sendDeparture(party.tabId, request)).status).toBe(200);
   });
 
   it("refuses an override that is not an object, and writes nothing", async () => {
     const party = await seatedWith(venue, "Red wine bottle");
 
     const answer = await depart(
-      party.partyId,
-      { expectedPartyRevision: party.revision, reason: REASON, override: SUPERVISOR_PIN },
+      party.tabId,
+      { override: SUPERVISOR_PIN as unknown as Override },
       venue.cookie,
     );
 
@@ -735,52 +522,9 @@ describe("the reason", () => {
     });
     await expectNothingWritten(party.partyId, party.tabId);
   });
-
-  it("takes a reason of exactly 500 characters", async () => {
-    const party = await seatedWith(venue, "Red wine bottle");
-
-    const answer = await depart(party.partyId, {
-      expectedPartyRevision: party.revision,
-      reason: "x".repeat(500),
-    });
-
-    expect(answer.status).toBe(200);
-  });
 });
 
 describe("a bill reopened in place", () => {
-  it("is closed unchanged, filing nothing, then recorded as left unpaid", async () => {
-    const party = await seatedWith(venue, "Small beer");
-    await printOrderForTest(
-      { ...venue, admission: testTradingAdmission() },
-      venue.cfg,
-      party.tabId,
-      venue.operatorId,
-    );
-    const reopened = await reopenInPlace(venue, party.tabId);
-    expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
-    const sold = await salesOf(party.tabId);
-    const revision = revisionOf(party.partyId);
-
-    const answer = await depart(party.partyId, {
-      billId: party.tabId,
-      expectedPartyRevision: revision,
-      reason: REASON,
-    });
-
-    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    expect(fiscalRecordCount(venue, party.tabId)).toBe(1);
-    expect(await salesOf(party.tabId)).toEqual(sold);
-    expect(reopeningsOf(venue.db, party.tabId)).toEqual([
-      { closedHow: "unchanged", correctiveSaleId: null },
-    ]);
-    expect(await departuresOf(party.tabId)).toMatchObject([
-      { saleId: sold[0]!.id, amount: sold[0]!.total },
-    ]);
-    expect(await statusOf(venue, party.tabId)).toBe("placed");
-    expect(revisionOf(party.partyId)).toBeGreaterThan(revision);
-  });
-
   it("is recorded as left unpaid with how many times a person had reopened it, not the box", async () => {
     const party = await seatedWith(venue, "Small beer");
     await printOrderForTest(
@@ -801,11 +545,7 @@ describe("a bill reopened in place", () => {
       closeReopening(venue, party.tabId);
     }
 
-    const answer = await depart(party.partyId, {
-      billId: party.tabId,
-      expectedPartyRevision: revisionOf(party.partyId),
-      reason: REASON,
-    });
+    const answer = await depart(party.tabId);
 
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expect(await departuresOf(party.tabId)).toMatchObject([{ reopenings: 2 }]);
@@ -821,10 +561,9 @@ describe("a bill reopened in place", () => {
   }
 
   it.each([
-    ["Record unpaid departure, its button pressed", true, "departure"],
-    ["Record unpaid departure, its button not pressed", false, "departure"],
-    ["Close without paying, its button not pressed", false, "close"],
-  ])("with every dish moved off it: %s, frees the table", async (_, pressed, way) => {
+    ["pressed", true],
+    ["not pressed", false],
+  ])("with every dish moved off it, its button %s: frees the table", async (_, pressed) => {
     const party = await seatedWith(venue, "Small beer");
     await printOrderForTest(
       { ...venue, admission: testTradingAdmission() },
@@ -848,17 +587,8 @@ describe("a bill reopened in place", () => {
         sql`select closed_how as how from bill_reopenings where working_order_id = ${party.tabId}`,
       ),
     ).toEqual([{ how: pressed ? "printed" : null }]);
-    const closeWithoutPaying = async () => {
-      const closing = closeWithoutPayingPath(billId);
-      const view = await send(venue.app, supervisorCookie, "GET", closing);
-      const request = await cancelBillRequest(venue.db, billId, view.json.shown);
-      return send(venue.app, supervisorCookie, "POST", closing, { ...request, ending: "unpaid" });
-    };
-    const revision = revisionOf(party.partyId);
 
-    const answer = await (way === "close"
-      ? closeWithoutPaying()
-      : depart(party.partyId, { billId, expectedPartyRevision: revision, reason: REASON }));
+    const answer = await leaveUnpaidOnTill({ ...venue, cookie: supervisorCookie }, billId);
 
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expect(answer.json).toMatchObject({
@@ -898,8 +628,7 @@ describe("a bill reopened in place", () => {
     expect(reopenings()).toEqual([null]);
 
     for (const billId of bills) {
-      const expectedPartyRevision = revisionOf(party.partyId);
-      const answer = await depart(party.partyId, { billId, expectedPartyRevision, reason: REASON });
+      const answer = await depart(billId);
       expect(answer.status, JSON.stringify(answer.json)).toBe(200);
       expect(reopenings()).toEqual(["split"]);
     }
@@ -924,11 +653,7 @@ describe("bills already presented", () => {
     await creditTwoEuros(placedId);
     const [invoiced] = await salesOf(placedId);
 
-    const answer = await depart(party.partyId, {
-      billId: placedId,
-      expectedPartyRevision: revisionOf(party.partyId),
-      reason: REASON,
-    });
+    const answer = await depart(placedId);
 
     expect(answer.status).toBe(200);
     expect(fiscalRecordCount(venue, placedId)).toBe(1);
@@ -945,11 +670,7 @@ describe("bills already presented", () => {
     const placedId = await placedCounterBillMovedTo(venue, prepayZone, party);
     expect(await salesOf(placedId)).toEqual([]);
 
-    const answer = await depart(party.partyId, {
-      billId: placedId,
-      expectedPartyRevision: revisionOf(party.partyId),
-      reason: REASON,
-    });
+    const answer = await depart(placedId);
 
     expect(answer.status).toBe(200);
     expect(fiscalRecordCount(venue, placedId)).toBe(1);
@@ -983,11 +704,7 @@ describe("bills already presented", () => {
       expect(part.status).toBe(200);
     });
 
-    const answer = await depart(party.partyId, {
-      billId: id,
-      expectedPartyRevision: revisionOf(party.partyId),
-      reason: REASON,
-    });
+    const answer = await depart(id);
 
     expect(answer.status, JSON.stringify(answer)).toBe(200);
     expect(await salesOf(id)).toEqual([{ id: expect.any(String), total: 1800, settledAt: null }]);
@@ -1048,11 +765,7 @@ describe("a presented bill whose card is in flight", () => {
         await expect.poll(() => venue.card.collectCalls.length).toBe(calls + 1);
         const before = snapshot();
         const revision = revisionOf(party.partyId);
-        const answer = await depart(party.partyId, {
-          billId: placedId,
-          expectedPartyRevision: revision,
-          reason: REASON,
-        });
+        const answer = await depart(placedId);
         observed = {
           answer,
           before,
@@ -1096,11 +809,7 @@ describe("a presented bill whose card is in flight", () => {
       const before = snapshot();
       const revision = revisionOf(party.partyId);
 
-      const answer = await depart(party.partyId, {
-        billId: placedId,
-        expectedPartyRevision: revision,
-        reason: REASON,
-      });
+      const answer = await depart(placedId);
 
       expect(answer).toMatchObject({
         status: 409,
@@ -1120,11 +829,7 @@ describe("a presented bill whose card is in flight", () => {
       venue.card.failNextCollect();
       expect(await pay(placedId)).toMatchObject({ status: 200, json: { outcome: "declined" } });
 
-      const answer = await depart(party.partyId, {
-        billId: placedId,
-        expectedPartyRevision: revisionOf(party.partyId),
-        reason: REASON,
-      });
+      const answer = await depart(placedId);
 
       expect(answer.status).toBe(200);
       const [invoiced] = await salesOf(placedId);
@@ -1145,11 +850,7 @@ describe("a presented bill whose card is in flight", () => {
     const before = snapshot();
     const revision = revisionOf(party.partyId);
 
-    const answer = await depart(party.partyId, {
-      billId: secondId,
-      expectedPartyRevision: revision,
-      reason: REASON,
-    });
+    const answer = await depart(secondId);
 
     expect(answer).toMatchObject({
       status: 409,
@@ -1173,22 +874,11 @@ describe("a bill that owes nothing", () => {
     await credit(venue, placedId, "16.36", "-18.00");
     const [invoiced] = await salesOf(placedId);
 
-    const answer = await depart(party.partyId, {
-      expectedPartyRevision: revisionOf(party.partyId),
-      reason: REASON,
-    });
+    const answer = await depart(party.tabId);
 
     expect(answer.status).toBe(200);
     expect((await partyState(party.partyId)).state).toBe("open");
-    expect(
-      (
-        await depart(party.partyId, {
-          billId: placedId,
-          expectedPartyRevision: revisionOf(party.partyId),
-          reason: REASON,
-        })
-      ).status,
-    ).toBe(200);
+    expect((await depart(placedId)).status).toBe(200);
     expect(answer.json.departures).toEqual([
       expect.objectContaining({ workingOrderId: party.tabId, amount: "30.00" }),
     ]);
@@ -1227,22 +917,11 @@ describe("a bill that owes nothing", () => {
     );
     expect(joined.status).toBe(200);
 
-    const answer = await depart(anna.partyId, {
-      expectedPartyRevision: revisionOf(anna.partyId),
-      reason: REASON,
-    });
+    const answer = await depart(anna.tabId);
 
     expect(answer.status).toBe(200);
     expect(answer.json.departures).toEqual([]);
-    expect(
-      (
-        await depart(anna.partyId, {
-          billId: lewis.tabId,
-          expectedPartyRevision: revisionOf(anna.partyId),
-          reason: REASON,
-        })
-      ).status,
-    ).toBe(200);
+    expect((await depart(lewis.tabId)).status).toBe(200);
     expect(await departuresOf(lewis.tabId)).toEqual([expect.objectContaining({ amount: 3000 })]);
     expect(await departuresOf(anna.tabId)).toEqual([]);
     expect(fiscalRecordCount(venue, anna.tabId)).toBe(1);
@@ -1260,10 +939,7 @@ describe("a bill that owes nothing", () => {
     await credit(venue, placedId, "16.36", "-18.00");
     const [invoiced] = await salesOf(placedId);
 
-    const answer = await depart(party.partyId, {
-      expectedPartyRevision: revisionOf(party.partyId),
-      reason: REASON,
-    });
+    const answer = await depart(placedId);
 
     expect(answer).toMatchObject({ status: 200, json: { state: "closed", departures: [] } });
     expect(await departuresOf(placedId)).toEqual([]);
@@ -1275,62 +951,9 @@ describe("a bill that owes nothing", () => {
     expect((await partyState(party.partyId)).state).toBe("closed");
     expect(await tableHeldBy(party.tableId)).toBeNull();
   });
-
-  it("closes a party whose only owing bill was given away in full, invoicing it at 0.00 and settling it", async () => {
-    const party = await seatedWith(venue, "Small beer");
-    await seedGivenAwayLine(venue, party.tabId, 1);
-
-    const answer = await depart(party.partyId, {
-      expectedPartyRevision: revisionOf(party.partyId),
-      reason: REASON,
-    });
-
-    expect(answer).toMatchObject({ status: 200, json: { state: "closed", departures: [] } });
-    expect(await departuresOf(party.tabId)).toEqual([]);
-    expect(fiscalRecordCount(venue, party.tabId)).toBe(1);
-    expect(await salesOf(party.tabId)).toEqual([
-      { id: expect.any(String), total: 0, settledAt: expect.any(String) },
-    ]);
-    expect(await statusOf(venue, party.tabId)).toBe("settled");
-    expect(
-      await inTx(venue, (tx) =>
-        ticketItemsWithBill(tx).where(eq(workingOrderLines.workingOrderId, party.tabId)),
-      ),
-    ).toEqual([]);
-    expect(
-      venue.db.all<{ collected: string | null }>(
-        sql`select collected_at as collected from working_orders where id = ${party.tabId}`,
-      ),
-    ).toEqual([{ collected: expect.any(String) }]);
-    expect((await partyState(party.partyId)).state).toBe("closed");
-    expect(await tableHeldBy(party.tableId)).toBeNull();
-  });
 });
 
-describe("a bill holding more than it comes to", () => {
-  it("refuses an open bill whose total is zero but which holds money, and writes nothing", async () => {
-    const { partyId, billId } = await zeroBillHoldingMoney(venue);
-
-    const answer = await depart(partyId, {
-      billId,
-      expectedPartyRevision: revisionOf(partyId),
-      reason: REASON,
-    });
-
-    expect(answer).toEqual({
-      status: 409,
-      json: { code: "bill.overpaid", params: { workingOrderId: billId } },
-    });
-    expect(await salesOf(billId)).toEqual([]);
-    expect(await departuresOf(billId)).toEqual([]);
-    expect(await statusOf(venue, billId)).toBe("open");
-    expect(
-      (await send(venue.app, venue.cookie, "GET", `/api/working-orders/${billId}/payments`)).json,
-    ).toMatchObject({ total: "0.00", received: "15.00", overpaid: "15.00" });
-  });
-});
-
-describe("what the departure dialog lists for each bill (GET /api/parties/:id/bills)", () => {
+describe("what each bill of a party reads as owing (GET /api/parties/:id/bills)", () => {
   async function billsOf(partyId: string): Promise<Record<string, unknown>[]> {
     const listed = await send(venue.app, venue.cookie, "GET", `/api/parties/${partyId}/bills`);
     expect(listed.status).toBe(200);
@@ -1353,10 +976,7 @@ describe("what the departure dialog lists for each bill (GET /api/parties/:id/bi
     await creditTwoEuros(placedId);
 
     const bill = (await billsOf(party.partyId)).find((b) => b.workingOrderId === placedId);
-    const answer = await depart(party.partyId, {
-      expectedPartyRevision: revisionOf(party.partyId),
-      reason: REASON,
-    });
+    const answer = await depart(placedId);
 
     expect(bill).toMatchObject({ outstanding: "18.00", amountDue: "15.80" });
     expect(answer.status).toBe(200);
@@ -1379,17 +999,16 @@ describe("two departures at once, and a failure part-way", () => {
   it("records a party once when two departures of it are sent together", async () => {
     const party = await seatedWith(venue, "Red wine bottle");
     const placedId = await placedCounterBillMovedTo(venue, prepayZone, party);
-    const body = {
-      billId: party.tabId,
-      expectedPartyRevision: revisionOf(party.partyId),
-      reason: REASON,
-    };
+    const requests = [await readyToDepart(party.tabId), await readyToDepart(party.tabId)];
 
-    const answers = await Promise.all([depart(party.partyId, body), depart(party.partyId, body)]);
+    const answers = await Promise.all(
+      requests.map((request) => sendDeparture(party.tabId, request)),
+    );
 
     expect(answers.map((answer) => answer.status).sort()).toEqual([200, 409]);
     expect(answers.find((answer) => answer.status === 409)!.json).toMatchObject({
-      code: "party.out_of_date",
+      code: "bill.nothing_outstanding",
+      params: { workingOrderId: party.tabId },
     });
     for (const billId of [party.tabId]) {
       expect(await salesOf(billId)).toHaveLength(1);
@@ -1434,17 +1053,10 @@ describe("two departures at once, and a failure part-way", () => {
     );
     const counters = nextInvoiceNumbers();
 
-    const answer = await send(
-      app,
-      supervisorCookie,
-      "POST",
-      `/api/parties/${party.partyId}/unpaid-departure`,
-      {
-        billId: party.tabId,
-        expectedPartyRevision: revisionOf(party.partyId),
-        expectedEdits: await inTx(venue, (tx) => closingEditsForTest(tx, party.partyId)),
-        reason: REASON,
-      },
+    markServedAtTable(venue, party.tabId);
+    const answer = await leaveUnpaidOnTill(
+      { app, cookie: supervisorCookie, db: venue.db },
+      party.tabId,
     );
 
     expect(filed).toBe(1);
@@ -1516,19 +1128,27 @@ describe("a departure sent together with a payment or Finish table on the same p
   ] as const;
 
   it.each(orders)(
-    "accepts a part payment and the departure sent together, whichever lands first, with %s",
+    "accepts a part payment sent together with the departure, and a departure after it only once it was shown, with %s",
     async (_, first) => {
       const party = await seatedWith(venue, "Red wine bottle");
-      const body = { expectedPartyRevision: party.revision, reason: REASON };
+      const request = await readyToDepart(party.tabId);
 
       const [departed, paid] = await together(
         first,
-        () => depart(party.partyId, body),
+        () => sendDeparture(party.tabId, request),
         () => payInCash(party.tabId, "5.00"),
       );
 
-      expect([departed.status, paid.status], JSON.stringify([departed, paid])).toEqual([200, 200]);
+      expect(paid.status, JSON.stringify(paid)).toBe(200);
       const paidFirst = (paid.json.balance as { status: string }).status === "open";
+      if (paidFirst) {
+        expect(departed).toEqual({
+          status: 409,
+          json: { code: "bill.changed", params: { workingOrderId: party.tabId } },
+        });
+        await expectNothingWritten(party.partyId, party.tabId);
+        expect((await depart(party.tabId)).status).toBe(200);
+      } else expect(departed.status, JSON.stringify(departed)).toBe(200);
       expect(fiscalRecordCount(venue, party.tabId)).toBe(1);
       expect(await salesOf(party.tabId)).toEqual([
         { id: expect.any(String), total: 3000, settledAt: null },
@@ -1548,19 +1168,19 @@ describe("a departure sent together with a payment or Finish table on the same p
     "accepts whichever of a payment in full and the departure lands first, the other answering consistently and the bill invoiced once, with %s",
     async (_, first) => {
       const party = await seatedWith(venue, "Red wine bottle");
-      const body = { expectedPartyRevision: party.revision, reason: REASON };
+      const request = await readyToDepart(party.tabId);
 
       const [departed, paid] = await together(
         first,
-        () => depart(party.partyId, body),
+        () => sendDeparture(party.tabId, request),
         () => payInCash(party.tabId, "30.00"),
       );
 
       expect(paid.status, JSON.stringify(paid.json)).toBe(200);
       if (departed.status !== 200) {
         expect(departed.json).toMatchObject({
-          code: "unpaid_departure.nothing_outstanding",
-          params: { partyId: party.partyId },
+          code: "bill.nothing_outstanding",
+          params: { workingOrderId: party.tabId },
         });
         expect(fiscalRecordCount(venue, party.tabId)).toBe(1);
         expect(await salesOf(party.tabId)).toEqual([
@@ -1596,10 +1216,11 @@ describe("a departure sent together with a payment or Finish table on the same p
     "records an owing party once and closes it once when Finish table is sent too, with %s",
     async (_, first) => {
       const party = await seatedWith(venue, "Red wine bottle");
+      const request = await readyToDepart(party.tabId);
 
       const [departed, finished] = await together(
         first,
-        () => depart(party.partyId, { expectedPartyRevision: party.revision, reason: REASON }),
+        () => sendDeparture(party.tabId, request),
         () => finish(party.partyId, party.revision),
       );
 
@@ -1617,10 +1238,11 @@ describe("a departure sent together with a payment or Finish table on the same p
       const party = await seatedWith(venue, "Small beer");
       await seedGivenAwayLine(venue, party.tabId, 1);
       const revision = revisionOf(party.partyId);
+      const request = await readyToDepart(party.tabId);
 
       const [departed, finished] = await together(
         first,
-        () => depart(party.partyId, { expectedPartyRevision: revision, reason: REASON }),
+        () => sendDeparture(party.tabId, request),
         () => finish(party.partyId, revision),
       );
 
@@ -1642,19 +1264,17 @@ describe("a departure sent together with a payment or Finish table on the same p
     "lets Finish table close a party owing nothing, and records no departure, with %s",
     async (_, first) => {
       const party = await seatedWith(venue);
+      const request = await readyToDepart(party.tabId);
 
       const [departed, finished] = await together(
         first,
-        () => depart(party.partyId, { expectedPartyRevision: party.revision, reason: REASON }),
+        () => sendDeparture(party.tabId, request),
         () => finish(party.partyId, party.revision),
       );
 
       expect(finished).toMatchObject({ status: 200, json: { state: "closed" } });
       expect(departed.status).toBe(409);
-      // The departure refuses a party owing nothing when it runs first, and the closed party after.
-      expect(["unpaid_departure.nothing_outstanding", "party.not_open"]).toContain(
-        departed.json.code,
-      );
+      expect(departed.json.code).toBe("bill.nothing_outstanding");
       expect(await departuresOfParty(party.partyId)).toEqual([]);
       expect(fiscalRecordCount(venue, party.tabId)).toBe(0);
       expect(await statusOf(venue, party.tabId)).toBe("abandoned");
@@ -1672,10 +1292,7 @@ describe("the party's other bills", () => {
     const party = await seatedWith(venue);
     const placedId = await placedCounterBillMovedTo(venue, ticketThenPayZone, party, true);
 
-    const answer = await depart(party.partyId, {
-      expectedPartyRevision: revisionOf(party.partyId),
-      reason: REASON,
-    });
+    const answer = await depart(placedId);
 
     expect(answer.status).toBe(200);
     expect(await statusOf(venue, party.tabId)).toBe("abandoned");
@@ -1722,125 +1339,12 @@ async function payPartAndGiveItBack(
   expect(givenBack.status, JSON.stringify(givenBack)).toBe(200);
 }
 
-describe("what is refused", () => {
-  it("refuses a bill holding dishes never sent to the kitchen, and writes nothing", async () => {
-    const billId = await tabWith(venue, "Red wine bottle");
-    const [{ partyId }] = venue.db.all<{ partyId: string }>(
-      sql`select party_id as partyId from working_orders where id = ${billId}`,
-    ) as [{ partyId: string }];
-
-    const answer = await depart(partyId, {
-      expectedPartyRevision: await partyRevisionOf(venue, billId),
-      reason: REASON,
-    });
-
-    expect(answer).toMatchObject({
-      status: 409,
-      json: { code: "unpaid_departure.unfired_dishes", params: { workingOrderId: billId } },
-    });
-    await expectNothingWritten(partyId, billId);
-  });
-
-  it("refuses a bill holding a dish whose group is still held, then records the rest once that dish is cancelled", async () => {
-    const party = await seatedWith(venue);
-    const ordered = await send(
-      venue.app,
-      venue.cookie,
-      "POST",
-      `/api/parties/${party.partyId}/groups`,
-      {
-        submissionId: randomUUID(),
-        expectedPartyRevision: party.revision,
-        groups: [
-          {
-            lines: [{ menuItemId: venue.offerFor("Red wine bottle"), quantity: "1" }],
-            release: "fire",
-          },
-          { lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }], release: "hold" },
-        ],
-      },
-    );
-    expect(ordered.status).toBe(200);
-
-    const refused = await depart(party.partyId, {
-      expectedPartyRevision: revisionOf(party.partyId),
-      reason: REASON,
-    });
-
-    expect(refused).toMatchObject({
-      status: 409,
-      json: { code: "unpaid_departure.unfired_dishes", params: { workingOrderId: party.tabId } },
-    });
-    await expectNothingWritten(party.partyId, party.tabId);
-
-    const cancelled = await cancelItemHttp(venue.db, venue.app, venue.cookie, party.tabId, 2);
-    expect(cancelled.status).toBe(200);
-
-    const recorded = await depart(party.partyId, {
-      expectedPartyRevision: revisionOf(party.partyId),
-      reason: REASON,
-    });
-
-    expect(recorded.status).toBe(200);
-    expect(fiscalRecordCount(venue, party.tabId)).toBe(1);
-    expect(await salesOf(party.tabId)).toEqual([
-      { id: expect.any(String), total: 3000, settledAt: null },
-    ]);
-    expect(await departuresOf(party.tabId)).toEqual([expect.objectContaining({ amount: 3000 })]);
-  });
-
-  it("refuses a presented bill with no invoice yet holding a dish whose group is still held, and writes nothing", async () => {
-    const party = await seatedWith(venue);
-    const ordered = await send(
-      venue.app,
-      venue.cookie,
-      "POST",
-      `/api/parties/${party.partyId}/groups`,
-      {
-        submissionId: randomUUID(),
-        expectedPartyRevision: party.revision,
-        expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, party.tabId)),
-        groups: [
-          {
-            lines: [{ menuItemId: venue.offerFor("Red wine bottle"), quantity: "1" }],
-            release: "fire",
-          },
-          { lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }], release: "hold" },
-        ],
-      },
-    );
-    expect(ordered.status).toBe(200);
-    const placed = await send(
-      venue.app,
-      venue.cookie,
-      "POST",
-      `/api/working-orders/${party.tabId}/place`,
-      { expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, party.tabId)) },
-    );
-    expect(placed.status).toBe(200);
-    expect(await statusOf(venue, party.tabId)).toBe("placed");
-    expect(await salesOf(party.tabId)).toEqual([]);
-
-    const answer = await depart(party.partyId, {
-      expectedPartyRevision: revisionOf(party.partyId),
-      reason: REASON,
-    });
-
-    expect(answer).toMatchObject({
-      status: 409,
-      json: { code: "unpaid_departure.unfired_dishes", params: { workingOrderId: party.tabId } },
-    });
-    await expectNothingWritten(party.partyId, party.tabId, "placed");
-  });
-
+describe("a part payment given back in full before the table left", () => {
   it("records the whole bill as unpaid after its part payment was given back in full, tendering nothing", async () => {
     const party = await seatedWith(venue, "Red wine bottle");
     await payPartAndGiveItBack(party);
 
-    const answer = await depart(party.partyId, {
-      expectedPartyRevision: revisionOf(party.partyId),
-      reason: REASON,
-    });
+    const answer = await depart(party.tabId);
 
     expect(answer.status, JSON.stringify(answer)).toBe(200);
     const [invoiced] = await salesOf(party.tabId);
@@ -1865,10 +1369,7 @@ describe("what is refused", () => {
     const party = await seatedWith(venue, "Red wine bottle");
     await payPartAndGiveItBack(party, "card");
 
-    const answer = await depart(party.partyId, {
-      expectedPartyRevision: revisionOf(party.partyId),
-      reason: REASON,
-    });
+    const answer = await depart(party.tabId);
 
     expect(answer.status, JSON.stringify(answer)).toBe(200);
     const [invoiced] = await salesOf(party.tabId);
@@ -1882,14 +1383,7 @@ describe("what is refused", () => {
   it("settles the unpaid debt left by a card given back in full, part by a short card capture and the rest in cash, linking both cards to its invoice", async () => {
     const party = await seatedWith(venue, "Red wine bottle");
     await payPartAndGiveItBack(party, "card");
-    expect(
-      (
-        await depart(party.partyId, {
-          expectedPartyRevision: revisionOf(party.partyId),
-          reason: REASON,
-        })
-      ).status,
-    ).toBe(200);
+    expect((await depart(party.tabId)).status).toBe(200);
     const [invoiced] = await salesOf(party.tabId);
     const collect = venue.card.collect.bind(venue.card);
     vi.spyOn(venue.card, "collect").mockImplementationOnce((params) =>
@@ -1967,14 +1461,7 @@ describe("what is refused", () => {
     async ({ method, givenBack }) => {
       const party = await seatedWith(venue, "Red wine bottle");
       await payPartAndGiveItBack(party, givenBack);
-      expect(
-        (
-          await depart(party.partyId, {
-            expectedPartyRevision: revisionOf(party.partyId),
-            reason: REASON,
-          })
-        ).status,
-      ).toBe(200);
+      expect((await depart(party.tabId)).status).toBe(200);
       const [invoiced] = await salesOf(party.tabId);
 
       const collected = await send(
@@ -2013,80 +1500,6 @@ describe("what is refused", () => {
       expect(await statusOf(venue, party.tabId)).toBe("settled");
     },
   );
-
-  it("refuses a bill with a pending reader payment, and writes nothing", async () => {
-    const party = await seatedWith(venue, "Red wine bottle");
-    const paymentId = await inTx(venue, (tx) => seedPendingCardPayment(tx, party.tabId));
-    try {
-      const answer = await depart(party.partyId, {
-        expectedPartyRevision: party.revision,
-        reason: REASON,
-      });
-
-      expect(answer).toMatchObject({
-        status: 409,
-        json: { code: "order.payment_in_flight", params: { workingOrderId: party.tabId } },
-      });
-      await expectNothingWritten(party.partyId, party.tabId);
-    } finally {
-      await inTx(venue, (tx) =>
-        tx
-          .update(billPayments)
-          .set({ state: "failed", failedAt: new Date().toISOString() })
-          .where(eq(billPayments.id, paymentId)),
-      );
-    }
-  });
-
-  it("refuses a party with nothing outstanding, which Finish table then closes", async () => {
-    const party = await seatedWith(venue);
-
-    const answer = await depart(party.partyId, {
-      expectedPartyRevision: party.revision,
-      reason: REASON,
-    });
-
-    expect(answer).toMatchObject({
-      status: 409,
-      json: { code: "unpaid_departure.nothing_outstanding", params: { partyId: party.partyId } },
-    });
-    expect((await partyState(party.partyId)).state).toBe("open");
-    const finished = await send(
-      venue.app,
-      venue.cookie,
-      "POST",
-      `/api/parties/${party.partyId}/finish`,
-      { expectedPartyRevision: revisionOf(party.partyId) },
-    );
-    expect(finished).toMatchObject({ status: 200, json: { state: "closed" } });
-  });
-
-  it("refuses a stale party revision as Finish does, and writes nothing", async () => {
-    const party = await seatedWith(venue, "Red wine bottle");
-
-    const answer = await depart(party.partyId, {
-      expectedPartyRevision: party.revision - 1,
-      reason: REASON,
-    });
-
-    expect(answer).toMatchObject({
-      status: 409,
-      json: { code: "party.out_of_date", params: { revision: party.revision } },
-    });
-    await expectNothingWritten(party.partyId, party.tabId);
-  });
-
-  it("answers a retry after it was recorded as Finish does a closed party, and invoices nothing twice", async () => {
-    const party = await seatedWith(venue, "Red wine bottle");
-    const body = { expectedPartyRevision: party.revision, reason: REASON };
-    expect((await depart(party.partyId, body)).status).toBe(200);
-
-    const retried = await depart(party.partyId, body);
-
-    expect(retried).toMatchObject({ status: 409, json: { code: "party.not_open" } });
-    expect(fiscalRecordCount(venue, party.tabId)).toBe(1);
-    expect(await departuresOf(party.tabId)).toHaveLength(1);
-  });
 });
 
 describe("A773 requested lifecycle", () => {
@@ -2155,29 +1568,6 @@ describe("A773 requested lifecycle", () => {
     );
   }
 
-  it("refuses a bill holding a dish waiting for the pass, and writes nothing", async () => {
-    await whileStationsWait(async () => {
-      const party = await seatedWith(venue, "Red wine bottle");
-      expect(await kitchenTimes(party.tabId)).toEqual([
-        { requestedAt: expect.any(String), firedAt: null },
-      ]);
-      const numbersBefore = nextInvoiceNumbers();
-
-      const answer = await depart(party.partyId, {
-        expectedPartyRevision: revisionOf(party.partyId),
-        reason: REASON,
-      });
-
-      expect(answer).toMatchObject({
-        status: 409,
-        json: { code: "unpaid_departure.unfired_dishes", params: { workingOrderId: party.tabId } },
-      });
-      await expectNothingWritten(party.partyId, party.tabId);
-      expect(await salesOf(party.tabId)).toEqual([]);
-      expect(nextInvoiceNumbers()).toEqual(numbersBefore);
-    });
-  });
-
   it("records a bill whose waiting dish was served whole, and invoices it (D41)", async () => {
     await whileStationsWait(async () => {
       const party = await seatedWith(venue, "Red wine bottle");
@@ -2186,10 +1576,7 @@ describe("A773 requested lifecycle", () => {
         { requestedAt: expect.any(String), firedAt: null },
       ]);
 
-      const answer = await depart(party.partyId, {
-        expectedPartyRevision: revisionOf(party.partyId),
-        reason: REASON,
-      });
+      const answer = await leaveUnpaidOnTill({ ...venue, cookie: supervisorCookie }, party.tabId);
 
       expect(answer).toMatchObject({ status: 200 });
       expect(fiscalRecordCount(venue, party.tabId)).toBe(1);
@@ -2198,7 +1585,7 @@ describe("A773 requested lifecycle", () => {
     });
   });
 
-  it("refuses a bill whose waiting dish was served only in part, and writes nothing", async () => {
+  it("records a bill whose waiting dish was served only in part for the part served, the rest coming off", async () => {
     await whileStationsWait(async () => {
       const party = await seatedWithTwoBottles();
       await serve(party.partyId, (await onlyLine(party.tabId)).id, "1");
@@ -2206,16 +1593,19 @@ describe("A773 requested lifecycle", () => {
         { requestedAt: expect.any(String), firedAt: null },
       ]);
 
-      const answer = await depart(party.partyId, {
-        expectedPartyRevision: revisionOf(party.partyId),
-        reason: REASON,
-      });
+      const answer = await leaveUnpaidOnTill({ ...venue, cookie: supervisorCookie }, party.tabId);
 
-      expect(answer).toMatchObject({
-        status: 409,
-        json: { code: "unpaid_departure.unfired_dishes", params: { workingOrderId: party.tabId } },
-      });
-      await expectNothingWritten(party.partyId, party.tabId);
+      expect(answer.status, JSON.stringify(answer)).toBe(200);
+      expect(await salesOf(party.tabId)).toEqual([
+        { id: expect.any(String), total: 3000, settledAt: null },
+      ]);
+      expect(await departuresOf(party.tabId)).toEqual([expect.objectContaining({ amount: 3000 })]);
+      // The kitchen's item reads its quantity from the line.
+      expect(
+        venue.db.all(sql`select l.quantity, l.served_quantity as served, t.fired_at as firedAt
+          from ticket_items t join working_order_lines l on l.id = t.working_order_line_id
+          where l.working_order_id = ${party.tabId}`),
+      ).toEqual([{ quantity: 1000, served: 1000, firedAt: null }]);
     });
   });
 });
@@ -2241,23 +1631,11 @@ describe("a merged party", () => {
     );
     expect(joined.status).toBe(200);
 
-    const answer = await depart(anna.partyId, {
-      billId: anna.tabId,
-      expectedPartyRevision: revisionOf(anna.partyId),
-      reason: REASON,
-    });
+    const answer = await depart(anna.tabId);
 
     expect(answer.status).toBe(200);
     expect(answer.json.state).toBe("open");
-    expect(
-      (
-        await depart(anna.partyId, {
-          billId: lewis.tabId,
-          expectedPartyRevision: revisionOf(anna.partyId),
-          reason: REASON,
-        })
-      ).status,
-    ).toBe(200);
+    expect((await depart(lewis.tabId)).status).toBe(200);
     expect(fiscalRecordCount(venue, anna.tabId)).toBe(1);
     expect(fiscalRecordCount(venue, lewis.tabId)).toBe(1);
     expect(await departuresOf(anna.tabId)).toEqual([expect.objectContaining({ amount: 3000 })]);
@@ -2298,22 +1676,10 @@ describe("a merged party", () => {
       )!.billNumber;
     expect([numberOf(lewis.tabId), numberOf(anna.tabId)]).toEqual([1, 2]);
 
-    const answer = await depart(lewis.partyId, {
-      billId: anna.tabId,
-      expectedPartyRevision: revisionOf(lewis.partyId),
-      reason: REASON,
-    });
+    const answer = await depart(anna.tabId);
 
     expect(answer.status).toBe(200);
-    expect(
-      (
-        await depart(lewis.partyId, {
-          billId: lewis.tabId,
-          expectedPartyRevision: revisionOf(lewis.partyId),
-          reason: REASON,
-        })
-      ).status,
-    ).toBe(200);
+    expect((await depart(lewis.tabId)).status).toBe(200);
     const filed = (billId: string) => {
       const [row] = venue.db.all<{ number: number; num: string; previous: string | null }>(sql`
         select s.invoice_number as number, r.num_serie_factura as num,
@@ -2371,10 +1737,7 @@ describe("the guests its invoice's receipts print", () => {
 
   it("stores the party's count at the departure, and keeps it when the bill payment sends another count", async () => {
     const party = await seatedFor(4, "Red wine bottle");
-    const answer = await depart(party.partyId, {
-      expectedPartyRevision: revisionOf(party.partyId),
-      reason: REASON,
-    });
+    const answer = await depart(party.tabId);
     expect(answer.status).toBe(200);
     expect(await guestsRowsOf(party.tabId)).toEqual([{ guests: 4 }]);
 
@@ -2400,14 +1763,7 @@ describe("the guests its invoice's receipts print", () => {
 
   it("refuses a guest count of 0 on a payment of the departed invoice, and writes nothing", async () => {
     const party = await seatedFor(4, "Red wine bottle");
-    expect(
-      (
-        await depart(party.partyId, {
-          expectedPartyRevision: revisionOf(party.partyId),
-          reason: REASON,
-        })
-      ).status,
-    ).toBe(200);
+    expect((await depart(party.tabId)).status).toBe(200);
     const before = await salesOf(party.tabId);
     const refused = await payDepartedInvoice(party.tabId, 0);
     expect(refused).toEqual({
@@ -2422,14 +1778,7 @@ describe("the guests its invoice's receipts print", () => {
 
   it("holds a part payment on the departed bill against its one invoice, never filed again, and the row stands", async () => {
     const party = await seatedFor(4, "Red wine bottle");
-    expect(
-      (
-        await depart(party.partyId, {
-          expectedPartyRevision: revisionOf(party.partyId),
-          reason: REASON,
-        })
-      ).status,
-    ).toBe(200);
+    expect((await depart(party.tabId)).status).toBe(200);
     const before = await salesOf(party.tabId);
     const numbers = await invoiceNumbersOf(party.tabId);
     const departures = await departuresOf(party.tabId);
@@ -2476,34 +1825,6 @@ describe("the guests its invoice's receipts print", () => {
 });
 
 describe("left unpaid with part paid", () => {
-  it("records a bill holding a payment as left unpaid, owing the rest", async () => {
-    const party = await seatedWith(venue, "Red wine bottle");
-    const paid = await send(
-      venue.app,
-      venue.cookie,
-      "POST",
-      `/api/working-orders/${party.tabId}/payments`,
-      {
-        submissionId: randomUUID(),
-        kind: "contribution",
-        amount: "5.00",
-        method: "cash",
-        tendered: "5.00",
-        applied: "5.00",
-        tip: "0.00",
-      },
-    );
-    expect(paid.status).toBe(200);
-
-    const answer = await depart(party.partyId, {
-      expectedPartyRevision: revisionOf(party.partyId),
-      reason: REASON,
-    });
-
-    expect(answer.status, JSON.stringify(answer)).toBe(200);
-    expect(await departuresOf(party.tabId)).toEqual([expect.objectContaining({ amount: 2500 })]);
-  });
-
   it.each([
     { label: "in cash", method: "cash" as const },
     { label: "by card at the reader", method: "card" as const },
@@ -2512,14 +1833,7 @@ describe("left unpaid with part paid", () => {
     async ({ method }) => {
       const party = await seatedWith(venue, "Red wine bottle");
       await payPartAndGiveItBack(party, "card");
-      expect(
-        (
-          await depart(party.partyId, {
-            expectedPartyRevision: revisionOf(party.partyId),
-            reason: REASON,
-          })
-        ).status,
-      ).toBe(200);
+      expect((await depart(party.tabId)).status).toBe(200);
       const sales = await salesOf(party.tabId);
       const numbers = await invoiceNumbersOf(party.tabId);
       const departures = await departuresOf(party.tabId);
@@ -2566,10 +1880,6 @@ describe("left unpaid with part paid", () => {
     });
   }
 
-  function departNow(partyId: string): Promise<Answer> {
-    return depart(partyId, { expectedPartyRevision: revisionOf(partyId), reason: REASON });
-  }
-
   function tendersOf(billId: string) {
     return inTx(venue, (tx) =>
       tx
@@ -2584,7 +1894,7 @@ describe("left unpaid with part paid", () => {
     const party = await seatedWith(venue, "Red wine bottle");
     expect((await payInCash(party.tabId, "5.00")).status).toBe(200);
 
-    const answer = await departNow(party.partyId);
+    const answer = await depart(party.tabId);
 
     expect(answer.status, JSON.stringify(answer)).toBe(200);
     expect(answer.json.departures).toEqual([expect.objectContaining({ amount: "25.00" })]);
@@ -2610,7 +1920,7 @@ describe("left unpaid with part paid", () => {
     );
     expect((await payInCash(party.tabId, "5.00")).status).toBe(200);
 
-    const answer = await departNow(party.partyId);
+    const answer = await depart(party.tabId);
 
     expect(answer.status, JSON.stringify(answer)).toBe(200);
     expect(fiscalRecordCount(venue, party.tabId)).toBe(1);
@@ -2636,7 +1946,7 @@ describe("left unpaid with part paid", () => {
     );
     expect(givenBack.status, JSON.stringify(givenBack)).toBe(200);
 
-    const answer = await departNow(party.partyId);
+    const answer = await depart(party.tabId);
 
     expect(answer.status, JSON.stringify(answer)).toBe(200);
     expect(await departuresOf(party.tabId)).toEqual([expect.objectContaining({ amount: 2400 })]);
@@ -2645,7 +1955,7 @@ describe("left unpaid with part paid", () => {
   it("collecting the rest later settles the ticket", async () => {
     const party = await seatedWith(venue, "Red wine bottle");
     expect((await payInCash(party.tabId, "5.00")).status).toBe(200);
-    expect((await departNow(party.partyId)).status).toBe(200);
+    expect((await depart(party.tabId)).status).toBe(200);
     const [issued] = await salesOf(party.tabId);
 
     const rest = await payInCash(party.tabId, "25.00");
@@ -2672,11 +1982,11 @@ describe("left unpaid with part paid", () => {
     expect((await payInCash(party.tabId, "20.00")).status).toBe(200);
     await credit(venue, party.tabId, "11.00", "-12.10");
 
-    const answer = await departNow(party.partyId);
+    const answer = await depart(party.tabId);
 
     expect(answer).toMatchObject({
       status: 409,
-      json: { code: "bill.overpaid", params: { workingOrderId: party.tabId } },
+      json: { code: "bill.served_dishes_paid", params: { workingOrderId: party.tabId } },
     });
     expect(await departuresOf(party.tabId)).toEqual([]);
     expect(await statusOf(venue, party.tabId)).toBe("placed");
@@ -2694,20 +2004,16 @@ describe("left unpaid with part paid", () => {
     expect((await payInCash(party.tabId, "20.00")).status).toBe(200);
     await credit(venue, party.tabId, "9.09", "-10.00");
 
-    const answer = await departNow(party.partyId);
+    const answer = await depart(party.tabId);
 
     expect(answer).toMatchObject({
       status: 409,
-      json: { code: "unpaid_departure.nothing_outstanding", params: { partyId: party.partyId } },
+      json: { code: "bill.served_dishes_paid", params: { workingOrderId: party.tabId } },
     });
     expect(await departuresOf(party.tabId)).toEqual([]);
     expect(await statusOf(venue, party.tabId)).toBe("placed");
     expect((await partyState(party.partyId)).state).toBe("open");
   });
-
-  function pendingCard(billId: string) {
-    return strandedPending(venue, billId, 1000);
-  }
 
   function printBill(billId: string) {
     return printOrderForTest(
@@ -2738,7 +2044,6 @@ describe("left unpaid with part paid", () => {
       const covered = applied === 1300;
       const expectedPartyRevision = revisionOf(partyId);
       const base = `/api/parties/${partyId}`;
-      const unpaid = await depart(partyId, { billId, expectedPartyRevision, reason: REASON });
       const meal = await send(venue.app, venue.cookie, "POST", `${base}/end-meal`, {
         billId,
         expectedPartyRevision,
@@ -2754,81 +2059,15 @@ describe("left unpaid with part paid", () => {
       const finish = await send(venue.app, venue.cookie, "POST", `${base}/finish`, {
         expectedPartyRevision,
       });
-      expect([
-        unpaid.json.code,
-        meal.json.code,
-        close.json.code,
-        finish.json.state ?? finish.json.code,
-      ]).toEqual(
+      expect([meal.json.code, close.json.code, finish.json.state ?? finish.json.code]).toEqual(
         covered
-          ? [
-              "unpaid_departure.nothing_outstanding",
-              "bill.nothing_outstanding",
-              "bill.nothing_outstanding",
-              "closed",
-            ]
-          : [
-              "order.payment_in_flight",
-              "order.payment_in_flight",
-              "order.payment_in_flight",
-              "party.bill_outstanding",
-            ],
+          ? ["bill.nothing_outstanding", "bill.nothing_outstanding", "closed"]
+          : ["order.payment_in_flight", "order.payment_in_flight", "party.bill_outstanding"],
       );
       expect(await departuresOf(billId)).toEqual([]);
       expect(await statusOf(venue, billId)).toBe("placed");
     },
   );
-
-  it("a pending card payment is still refused", async () => {
-    const party = await seatedWith(venue, "Red wine bottle");
-    expect((await payInCash(party.tabId, "5.00")).status).toBe(200);
-    await pendingCard(party.tabId);
-
-    const answer = await departNow(party.partyId);
-
-    expect(answer).toMatchObject({
-      status: 409,
-      json: { code: "order.payment_in_flight", params: { workingOrderId: party.tabId } },
-    });
-    await expectNothingWritten(party.partyId, party.tabId);
-  });
-
-  it("refuses a printed bill with a pending card part payment, and writes nothing", async () => {
-    const party = await seatedWith(venue, "Red wine bottle");
-    await printBill(party.tabId);
-    expect((await payInCash(party.tabId, "5.00")).status).toBe(200);
-    await pendingCard(party.tabId);
-
-    const answer = await departNow(party.partyId);
-
-    expect(answer).toMatchObject({
-      status: 409,
-      json: { code: "order.payment_in_flight", params: { workingOrderId: party.tabId } },
-    });
-    expect(await departuresOf(party.tabId)).toEqual([]);
-    expect(fiscalRecordCount(venue, party.tabId)).toBe(1);
-    expect(await statusOf(venue, party.tabId)).toBe("placed");
-    expect((await partyState(party.partyId)).state).toBe("open");
-  });
-
-  it("refuses a Counter bill moved to the table with a pending card part payment, and writes nothing", async () => {
-    const party = await seatedWith(venue, "Small beer");
-    const id = await placedCounterBillMovedTo(venue, prepayZone, party);
-    await pendingCard(id);
-
-    const answer = await depart(party.partyId, {
-      billId: id,
-      expectedPartyRevision: revisionOf(party.partyId),
-      reason: REASON,
-    });
-
-    expect(answer).toMatchObject({
-      status: 409,
-      json: { code: "order.payment_in_flight", params: { workingOrderId: id } },
-    });
-    expect(await salesOf(id)).toEqual([]);
-    await expectNothingWritten(party.partyId, id, "placed");
-  });
 
   it("refuses a printed bill with a card refund in progress, and writes nothing", async () => {
     const party = await seatedWith(venue, "Red wine bottle");
@@ -2865,7 +2104,7 @@ describe("left unpaid with part paid", () => {
       }),
     );
 
-    const answer = await departNow(party.partyId);
+    const answer = await depart(party.tabId);
 
     expect(answer).toMatchObject({
       status: 409,

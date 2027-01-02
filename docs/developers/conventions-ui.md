@@ -716,7 +716,7 @@ signed-in operator; cancelling a bill (**Close without paying**) needs `sale.voi
 receipt or the cancel files a cancellation of the receipt (no payment, no
 customer named, no corrective or replacement; CANCEL-UNSERVED, 2026-11-26) and `sale.rectify` (C126) when it files
 a corrective, neither of which staff hold, from the operator or from someone
-holding it who enters their PIN, as unpaid departures and bill refunds accept (B33);
+holding it who enters their PIN, as a bill refund accepts (B33);
 collecting, like every route that takes
 a payment, and Reopen bill need `payment.take` (C128; Reopen bill, A1887, owner 2026-12-06), which
 every built-in role holds by default. Closing a bill with nothing left to pay takes no
@@ -1194,7 +1194,7 @@ for the authenticator code, after a right password), `google.second_factor_requi
 Google sign-in) and `authorization.not_permitted` (403 from handover preparation and activation, emergency switch, the waiting
 box's carry-on (`apps/server/src/carry-on.ts`) and `GET /management-api/membership` when the password and code are right but the person lacks the
 permission, from the box-join Check and approve routes
-(`apps/server/src/box-join-api.ts`) when a signed-in person lacks `node.manage`, and from the refund, unpaid-departure, close-without-paying, cancel and late-send overrides (`authorize`,
+(`apps/server/src/box-join-api.ts`) when a signed-in person lacks `node.manage`, and from the refund, close-without-paying, cancel and late-send overrides (`authorize`,
 `packages/identity/src/authorize.ts`) when the PIN is right but the
 person lacks the permission). The adjustment approver answers `adjustment.approval_required` for a
 right PIN that the approval does not admit (`apps/server/src/adjustments-apply.ts`). Guards: the one-answer cases in `packages/identity/src/manager-login.test.ts` and
@@ -1207,10 +1207,9 @@ override and manual-refund confirmer (`bill-payments-api.test.ts`) also compare 
 status, full JSON body and asynchronous scrypt count for unknown, suspended and wrong-secret credentials.
 Those four route cases do not cover pending people or missing stored credentials. The waiting
 box's carry-on (`waiting-start.test.ts`) tries a wrong password and an unknown email, so it rests
-on identity's cases for a suspended or pending person. The unpaid-departure override
-(`apps/server/src/unpaid-departure.ts`) and Close without paying's
-(`apps/server/src/close-without-paying.ts`) have wrong-PIN cases (`unpaid-departure.test.ts`,
-`close-without-paying-api.test.ts`), and a cancel also tries a malformed PIN
+on identity's cases for a suspended or pending person. Close without paying's override
+(`apps/server/src/close-without-paying.ts`) has a wrong-PIN case
+(`close-without-paying-api.test.ts`), and a cancel also tries a malformed PIN
 (`cancel-invoiced-order.test.ts`); they rest on identity's cases for unknown, suspended or pending
 people. No listed suite inventories new sign-in routes.
 

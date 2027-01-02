@@ -1,9 +1,9 @@
 import { testTradingAdmission } from "./testing/trading-admission.js";
-import { closingEditsForTest } from "./testing/party-close-fixture.js";
+import { leaveUnpaidOnTill } from "./testing/cancel-bill.js";
+import { markServedAtTable } from "./testing/serve-line.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Hono } from "hono";
-import { eq } from "drizzle-orm";
 import {
   orderAmendments,
   parties,
@@ -19,7 +19,7 @@ import { AppError } from "@waitron/shared";
 import { attendanceDays, staffActivity } from "@waitron/workforce";
 import { recordAttendanceFact, type AttendanceRecorder } from "./attendance-capture.js";
 import { mountTillApi } from "./till-api.js";
-import { provisionBillVenue, seatedWith, send, type BillVenue } from "./testing/bill-venue.js";
+import { provisionBillVenue, seatedWith, type BillVenue } from "./testing/bill-venue.js";
 
 const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
@@ -73,7 +73,7 @@ async function state() {
 }
 describe("remaining accepted order attendance", () => {
   it.each([false, true])(
-    "unpaid departure from a previously placed bill captures the reporting worker (refused: %s)",
+    "leaving a previously placed bill unpaid captures the reporting worker (refused: %s)",
     async (refused) => {
       const p = await seatedWith(v, "House salad");
       await placeOrder(
@@ -82,27 +82,17 @@ describe("remaining accepted order attendance", () => {
         p.tabId,
         v.adminId,
       );
-      const [party] = await suite.db.select().from(parties).where(eq(parties.id, p.partyId));
+      markServedAtTable(v, p.tabId);
       const before = await state();
       const recorder: AttendanceRecorder = async (tx, fact) => {
         await recordAttendanceFact(tx, fact);
         if (refused) throw new AppError("attendance.invalid", { reason: "capture refused" });
       };
-      const response = await send(
-        api(recorder),
-        v.cookie,
-        "POST",
-        `/api/parties/${p.partyId}/unpaid-departure`,
-        {
-          billId: p.tabId,
-          expectedEdits: await closingEditsForTest(suite.db, p.partyId),
-          expectedPartyRevision: party!.revision,
-          reason: "Guests left",
-          operatorId: v.adminId,
-          override: { personId: v.adminId, pin: "1234" },
-          at: "2026-01-06T22:00:00Z",
-        },
-      );
+      const response = await leaveUnpaidOnTill({ ...v, app: api(recorder) }, p.tabId, {
+        override: { personId: v.adminId, pin: "1234" },
+        operatorId: v.adminId,
+        at: "2026-01-06T22:00:00Z",
+      });
       if (refused) {
         expect(response).toMatchObject({ status: 400, json: { code: "attendance.invalid" } });
         expect(await state()).toEqual(before);

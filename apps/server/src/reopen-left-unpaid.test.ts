@@ -18,7 +18,7 @@ import { cancelItemHttp, reasonIdOf } from "./testing/cancel-line.js";
 import { newDayCloseJob } from "./testing/day-close-job.js";
 import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
 import { sentCounterOrder } from "./testing/exactly-paid-fixture.js";
-import { markServedAtTable } from "./testing/serve-line.js";
+import { markServedAtTable, serveLine, unserveLine } from "./testing/serve-line.js";
 import { dishesOf, payInCash, printBill } from "./testing/split-after-print-fixture.js";
 import {
   answerNotPaid,
@@ -260,8 +260,10 @@ it.each([
     const { venue } = box;
     const { tabId: billId } = await seatedWith(venue, "Octopus", "Croquettes", "Small beer");
     await on(box).moveToNewBill(billId, 3);
+    await inTx(venue, (tx) => serveLine(tx, venue.cfg, billId, 1));
     await KINDS["a table with another bill open"]!.leave(box, billId);
     await reopening(box, billId);
+    await inTx(venue, (tx) => unserveLine(tx, venue.cfg, billId, 1));
     await add("Small plate")(box, billId);
     await keepCharge("Small plate")(box, billId);
     expect(
@@ -352,7 +354,7 @@ const KINDS: Record<string, Kind> = {
     },
     async leave(box, billId) {
       await printed(box, billId);
-      on(box).ok(await on(box).settled.leaveUnpaid(on(box).partyOf(billId), billId));
+      on(box).ok(await on(box).settled.leaveUnpaid(billId));
     },
   },
   "a finished table": { open: atTable, leave: atNight },

@@ -223,7 +223,7 @@ under payments on account, not under the dishes (D2 (a),
 So that a correction opened before the table's
 invoice cannot file a credit note after it, the table's invoice is held back while a correction of
 one of its advances is open: the payment that pays the bill off (refused before any card reader is
-asked, and before staff charge a card on a separate terminal), Print the bill, the unpaid departure, Close without paying, deferred close and an edit of the bill that would leave
+asked, and before staff charge a card on a separate terminal), Print the bill, Close without paying, deferred close and an edit of the bill that would leave
 it paid are refused with `advance.correction_open`; a reader payment started before the correction
 was opened keeps its money and issues no invoice; when the correction is closed or discarded, the
 table's invoice is issued if the bill is then paid off, under the device and person of the bill's
@@ -1003,8 +1003,7 @@ stands at._
     is right straight away; your bills rule for the number stays." The answer that said it went with
     the route (2026-12-16)._
     _2027-01-01 (A2759): a closed bill that a refund left owing is never recorded as left unpaid by
-    staff. Close without paying refuses it, and so does `POST /api/parties/:id/unpaid-departure`, which
-    the till no longer calls._
+    staff. Close without paying refuses it._
   - **Done by B34 (#1077, 2026-10-03; owner, 2026-10-02): a counter order invoiced when it was placed and still
     unpaid can be cancelled with a credit note at the till.**
     _2026-12-16: the box cancels a Counter order through Close without paying
@@ -2542,7 +2541,7 @@ check against a second clock, and dropped the installation code from the sheet; 
   person and stage. Receipt: [plan §1](../superpowers/plans/2026-10-18-a795-aeat-certificate-after-setup.md).
 
 - **A845 (#1895), owner decision 2026-10-17: cancelling an invoiced bill checks the permission first**, as
-  the refund and unpaid-departure routes do: "not permitted" (with the PIN checked and
+  the refund route does: "not permitted" (with the PIN checked and
   counted) comes before any payment refusal.
   Close without paying checks this when a card is at the reader, a payment on account is held
   or a card refund is in progress (`apps/server/src/cancel-invoiced-order.test.ts`,

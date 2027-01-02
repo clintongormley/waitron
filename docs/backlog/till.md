@@ -889,11 +889,15 @@ and check its exact type. The existing client payload fixtures now include that 
 `bill-editing.group-submit.test.ts` checks the server's refusal for a missing observation and its
 use of the observed bill when the redundant `billId` is omitted. The client type and server checks cover that interface.
 
-Closing compares every bill's editing state, including bills retained by a merged party. A
+Closing a table compares every bill's editing state, including bills retained by a merged party. A
 colleague's outbox refuses `draft.taken_over`; stale editing state refuses `draft.out_of_date`;
 the editor's remaining saved dishes refuse `bill.unsent_dishes` rather than being discarded.
-`apps/server/src/bill-editing.finish.test.ts` checks these refusals and unchanged database rows
-through direct Finish/close and authenticated Finish/unpaid-departure requests. It also checks
+Close without paying makes the first two refusals for the bill it closes only, and discards that
+bill's saved dishes. When it leaves a bill unpaid, another bill's saved dishes or stale editing
+state does not refuse it: the table stays open.
+`apps/server/src/bill-editing.finish.test.ts` checks the three refusals and unchanged database rows
+through direct Finish/close and authenticated Finish requests, and the first two, on the bill being
+closed, through Close without paying. It also checks
 closing with current empty observations while another party keeps its outbox. The separate paid-food confirmation and cancellation checks are in
 `apps/server/src/finish-party-service.test.ts`; the app cases are in
 `apps/till/src/till-app-parties-closing.test.ts`.
@@ -1926,9 +1930,7 @@ waiting dish. A table's first food the pass is asked to cook is its «Nuevo pedi
 an all-held first send does not use it up (B3's D57). The release ticket shows the allergy answer
 as it was when the dish was asked for, followed by an ALLERGY CHANGED slip if the answer has
 changed since. A side at a closed
-station is still sent there by the pass's Fire, as a waiter's fire does. A dish that waits for
-the pass and was served in full no longer blocks recording an unpaid departure (B2's D41: keep as
-built); its refusal's words are on the copy sheet.
+station is still sent there by the pass's Fire, as a waiter's fire does.
 
 **An edit that adds an extra at a waiting station.** If the dish's own station fires at once
 (Grill) while the extra's waits for the pass (Fryer), an edit adding onion rings to a burger

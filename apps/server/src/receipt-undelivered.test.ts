@@ -58,6 +58,7 @@ import {
   torteByReaderBody,
   type Answer,
 } from "./testing/bill-venue.js";
+import { closeRequestOnTill, closeWithoutPayingPath } from "./testing/cancel-bill.js";
 import { cancelItemHttp, seedGivenAwayLine } from "./testing/cancel-line.js";
 import { decodeTicket } from "./testing/decode-ticket.js";
 import { clockAt, deferredCloseKit } from "./testing/deferred-close-fixture.js";
@@ -1715,16 +1716,13 @@ async function paper(press: Press, billId: string, saleId: string) {
 describe("a table gone without paying", () => {
   async function depart(between: (billId: string) => Promise<unknown>, ...dishes: string[]) {
     const party = await seatedWith(venue, ...(dishes.length === 0 ? ["House salad"] : dishes));
+    serveSent(venue, party.tabId);
     await between(party.tabId);
-    const body = {
-      billId: party.tabId,
-      expectedPartyRevision: await partyRevisionOf(venue, party.tabId),
-      reason: "Left without paying",
-      override: { personId: venue.adminId, pin: "1234" },
-    };
-    const path = `/api/parties/${party.partyId}/unpaid-departure`;
-    ok(await post(path, body));
-    return { sale: (await saleOf(party.tabId))!, path, body };
+    const path = closeWithoutPayingPath(party.tabId);
+    const override = { personId: venue.adminId, pin: "1234" };
+    const body = await closeRequestOnTill(venue, party.tabId, { ending: "unpaid", override });
+    const answer = ok(await post(path, body));
+    return { sale: (await saleOf(party.tabId))!, path, body, answer };
   }
 
   it("prints its receipt once on the till that recorded it, opening no drawer", async () => {
@@ -1733,7 +1731,7 @@ describe("a table gone without paying", () => {
       jobs: (await venue.db.select().from(printJobs).where(eq(printJobs.kind, "drawer"))).length,
     });
     const drawers = await drawersUsed();
-    const { sale, path, body } = await depart(() => Promise.resolve());
+    const { sale, path, body, answer } = await depart(() => Promise.resolve());
 
     const printed = await receiptsOf(sale.id);
     expect(printed).toMatchObject([{ printerId, copy: false }]);
@@ -1741,7 +1739,7 @@ describe("a table gone without paying", () => {
     expect(await deliveriesOf(sale.id)).toEqual([]);
     expect(await alertsOf(venue, sale.id)).toEqual([]);
 
-    expect(await post(path, body)).toMatchObject({ status: 409 });
+    expect(await post(path, body)).toEqual(answer);
     expect((await owedPass()).queued).not.toContain(sale.id);
     expect(await receiptsOf(sale.id)).toHaveLength(1);
     expect(await drawersUsed()).toEqual(drawers);

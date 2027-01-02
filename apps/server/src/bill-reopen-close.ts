@@ -431,7 +431,7 @@ async function deliverSplitCorrection(
 }
 
 /**
- * Refuses what would stop {@link closeReopenedBillFirst} closing whichever of `billIds` is still
+ * Refuses what would stop {@link closeSettledReopenedBill} closing whichever of `billIds` is still
  * reopened, writing nothing: `draft.taken_over` while someone other than `personId` edits it and
  * `bill.unsent_dishes` while a dish waits to be sent, which the close would strand; then
  * `bill.refund_in_progress` or `order.payment_in_flight` while its money is moving, which the close
@@ -454,21 +454,6 @@ export async function refuseClosing(
   await refuseOtherEditor(tx, billId, personId);
   await assertBillHasNoUnsent(tx, billId);
   await refusePaymentInFlight(tx, [billId]);
-}
-
-/**
- * Closes the reopened bill `billId` as {@link closeSettledReopenedBill} does, after refusing as
- * {@link refuseClosingFirst} does.
- */
-export async function closeReopenedBillFirst(
-  tx: Transaction,
-  deps: TillSaleDeps,
-  cfg: DeviceRequestConfig,
-  billId: string,
-  personId: string,
-): Promise<void> {
-  await refuseClosing(tx, billId, personId);
-  await closeSettledReopenedBill(tx, deps, cfg, billId, personId, { asked: true });
 }
 
 /** The correction closing a reopened bill now would file, whether or not it was paid before. */

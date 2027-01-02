@@ -69,6 +69,7 @@ import {
   type CloseBill,
   type CloseVenue,
 } from "./testing/close-without-paying-fixture.js";
+import { newDayCloseJob } from "./testing/day-close-job.js";
 import { printedLines } from "./testing/decode-ticket.js";
 import { saveDraftForTest } from "./testing/draft-command-fixture.js";
 import { deviceCookieForTest } from "./testing/enrol.js";
@@ -978,6 +979,13 @@ describe("closing it", () => {
     });
     expect((await closed(bill)).slips).toEqual([]);
     expect(await stoppedOn(bill)).toEqual([stopped("Burger", true), stopped("Water")]);
+    // No station had work on it, so it is not stamped collected.
+    expect(
+      await venue.db
+        .select({ collectedAt: workingOrders.collectedAt })
+        .from(workingOrders)
+        .where(eq(workingOrders.id, bill.tabId)),
+    ).toEqual([{ collectedAt: null }]);
   });
 
   it("dishes come off: one R5 by substitution, printed once", async () => {
@@ -1491,21 +1499,13 @@ describe("closing it", () => {
       const bill = await seated();
       await sendDishes(bill, [{ name: "Soup" }]);
       await serve(bill, "Soup");
-      await sendDishes(bill, [{ name: "Burger" }], "hold");
+      await sendDishes(bill, [{ name: "Burger" }]);
       await payCash(bill, "6.00");
       await print(bill);
-      const left = await sendAsTill(
-        { app, cookie: await signedInHolding("sale.void") },
-        "POST",
-        `/api/parties/${bill.partyId}/unpaid-departure`,
-        {
-          billId: bill.tabId,
-          expectedPartyRevision: await revisionOf(venue, bill.partyId),
-          expectedEdits: await inTx(venue, (tx) => closingEditsForTest(tx, bill.partyId)),
-          reason: "Left",
-        },
-      );
-      expect(left.status, JSON.stringify(left.body)).toBe(200);
+      const nextDay = new Date(Date.now() + 86_400_000);
+      // The pass also closes the other tests' bills here, and may answer with a failure of theirs.
+      await newDayCloseJob({ ...specDeps(spec), cfg: venue.cfg }, { at: nextDay }).pass();
+      expect(await departureOf(bill)).toMatchObject([{ amount: 1200 }]);
 
       const again = await reopened(bill, true, await elsewhere());
       expect(again.rows).toEqual([["Soup", 1000, 600, 1000]]);

@@ -28,7 +28,9 @@ import { readInvoiceDocument } from "./invoice-document.js";
 import { endMeal } from "./meal-end.js";
 import { readReceiptPayments } from "./receipt-payments.js";
 import { formatReceipt } from "./receipt-ticket.js";
+import { leaveUnpaidOnTill } from "./testing/cancel-bill.js";
 import { printedLines } from "./testing/decode-ticket.js";
+import { serveSent } from "./testing/serve-line.js";
 import { printOrderForTest } from "./testing/issue-order.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -194,17 +196,8 @@ it("an unpaid departure owes the whole amount due", async () => {
   const session = await inTx(venue, adminSessionId);
   const [, ...device] = venue.cookie.split("; ");
   const cookie = [`${SESSION_COOKIE}=${session.token}`, ...device].join("; ");
-  const answer = await send(
-    venue.app,
-    cookie,
-    "POST",
-    `/api/parties/${party.partyId}/unpaid-departure`,
-    {
-      billId: party.tabId,
-      expectedPartyRevision: revisionOf(party.partyId),
-      reason: "Se marcharon sin pagar",
-    },
-  );
+  serveSent(venue, party.tabId);
+  const answer = await leaveUnpaidOnTill({ ...venue, cookie }, party.tabId);
   expect(answer.status, JSON.stringify(answer)).toBe(200);
 
   expect(await read(await saleOf(party.tabId), party.tabId)).toEqual({ owed: "60.00" });

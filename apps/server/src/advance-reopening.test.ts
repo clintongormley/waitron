@@ -18,8 +18,8 @@ import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testin
 import { inTx, send, statusOf, strandedPending, type Answer } from "./testing/bill-venue.js";
 import {
   cancelBillOnTill,
-  cancelBillRequest,
   closeWithoutPayingPath,
+  leaveUnpaidOnTill,
 } from "./testing/cancel-bill.js";
 import { clockAt, deferredCloseKit, RECIPIENT } from "./testing/deferred-close-fixture.js";
 import { openedCorrection, previewedSplit } from "./testing/invoice-correction.js";
@@ -27,12 +27,8 @@ import { issueOrderInvoice } from "./testing/issue-order.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { clockDayAfter } from "./testing/later-sale-date-fixture.js";
 import { placeOrder, setOrderInvoiceChoice } from "./testing/order-writer-fixture.js";
-import {
-  billRevisionOf,
-  printed,
-  reopenInPlace,
-  revisionOf,
-} from "./testing/split-after-print-fixture.js";
+import { billRevisionOf, printed, reopenInPlace } from "./testing/split-after-print-fixture.js";
+import { markServedAtTable } from "./testing/serve-line.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { parkOrder } from "./working-order-open.js";
 import "./errors.js";
@@ -309,27 +305,13 @@ async function otherWaiter() {
 }
 
 /** Closes the bill over Close without paying, every dish served, as the till does. */
-async function closeUnpaid(billId: string) {
-  const { app, cookie, db } = venue();
-  db.run(
-    sql`update working_order_lines set served_quantity = quantity where working_order_id = ${billId}`,
-  );
-  const path = closeWithoutPayingPath(billId);
-  const read = await send(app, cookie, "GET", path);
-  const request = await cancelBillRequest(db, billId, read.json.shown ?? "", HOLDER());
-  return { read, ...(await send(app, cookie, "POST", path, { ...request, ending: "unpaid" })) };
+function closeUnpaid(billId: string) {
+  markServedAtTable(venue(), billId);
+  return leaveUnpaidOnTill(venue(), billId, { override: HOLDER() });
 }
 
-/** Records that the bill's party left without paying. */
-function leftUnpaid(billId: string) {
-  const partyId = partyOf(billId)!;
-  return send(venue().app, venue().cookie, "POST", `/api/parties/${partyId}/unpaid-departure`, {
-    billId,
-    expectedPartyRevision: revisionOf(venue(), partyId),
-    reason: "Left without paying",
-    override: HOLDER(),
-  });
-}
+const readClose = (billId: string) =>
+  send(venue().app, venue().cookie, "GET", closeWithoutPayingPath(billId));
 
 async function payLater(billId: string) {
   const kit = deferredCloseKit(venue(), venue().zoneId);
@@ -795,7 +777,7 @@ describe("a refused filing of the ticket's correction", () => {
 
   it.each([
     ["Counter", "Close without paying", closeUnpaid],
-    ["table", "Left unpaid", leftUnpaid],
+    ["table", "Close without paying", closeUnpaid],
     ["Counter", "Pay later", payLater],
     ["table", "Pay later", payLater],
   ] as const)(
@@ -803,13 +785,13 @@ describe("a refused filing of the ticket's correction", () => {
     async (where, _, end) => {
       const { billId, advanceId } = await refundedUnfiled(where);
 
-      const { status, json, ...rest } = await end(billId);
+      const { status, json } = await end(billId);
 
       const invoiceNumber = await numberOf(advanceId);
       const params = { workingOrderId: billId, saleId: advanceId, invoiceNumber };
       const correcting = { status: 409, json: { code: "advance.correction_open", params } };
       expect({ status, json }).toEqual(correcting);
-      if (end === closeUnpaid) expect(rest).toMatchObject({ read: correcting });
+      if (end === closeUnpaid) expect(await readClose(billId)).toMatchObject(correcting);
       const { id } = (await correctionsOf(advanceId))[0]!;
       const now = (await readCorrection(id)).json.fileNow as { vatBreakdown: unknown };
       await ok(fileNow(id, now.vatBreakdown));
@@ -817,9 +799,9 @@ describe("a refused filing of the ticket's correction", () => {
       expect(await figures(billId)).toEqual({ asks: "54.50", kept: 1700, declared: 7150 });
       if (end !== closeUnpaid) return;
 
-      const closed = await closeUnpaid(billId);
       const shown = { paid: "17.00", unpaid: "54.50", served: { total: "71.50" } };
-      expect(closed.read.json).toMatchObject(shown);
+      expect((await readClose(billId)).json).toMatchObject(shown);
+      const closed = await closeUnpaid(billId);
       expect(closed.status, JSON.stringify(closed.json)).toBe(200);
       expect(closed.json.departures).toMatchObject([{ amount: "54.50" }]);
       expect(await filed(billId)).toEqual(BOTH);

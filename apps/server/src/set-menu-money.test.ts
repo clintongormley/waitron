@@ -27,7 +27,6 @@ import { applyAdjustment, previewAdjustment } from "./adjustments-apply.js";
 import { closeOfDayConfig, issueBillAtClose } from "./close-of-day.js";
 import { closeBillDeferredTx } from "./deferred-close.js";
 import { splitAfterPrint } from "./split-after-print.js";
-import { recordUnpaidDeparture } from "./unpaid-departure.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { type BillPaymentRequest } from "./bill-payment-types.js";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
@@ -72,6 +71,7 @@ import { testTradingAdmission } from "./testing/trading-admission.js";
 import { cancelItemForTest, cancelLine } from "./testing/cancel-line.js";
 import { REASONS } from "./testing/adjustment-venue.js";
 import { serveSent } from "./testing/serve-line.js";
+import { cancelBillDirectly } from "./testing/cancel-bill.js";
 
 let spec: SpecVenue;
 let venue: PartyVenue;
@@ -414,21 +414,14 @@ const paths: Record<string, Path> = {
     await payAtReader(tabId, total);
   },
   "unpaid departure": async ({ partyId, tabId }) => {
+    await serveSpecBill(spec, partyId, tabId);
     const expectedPartyRevision = await revisionOf(venue, partyId);
-    await inTx(venue, async (tx) =>
-      recordUnpaidDeparture(
-        tx,
-        deps(),
-        venue.cfg,
-        partyId,
-        {
-          billId: tabId,
-          expectedPartyRevision,
-          expectedEdits: [await readBillEditState(tx, tabId)],
-          reason: "Left before paying",
-        },
-        { ...venue.operator, attempts: { throttle: createPinThrottle(), slot: "departure" } },
-      ),
+    await cancelBillDirectly(
+      deps(),
+      venue.cfg,
+      tabId,
+      { ...venue.operator, attempts: { throttle: createPinThrottle(), slot: "departure" } },
+      "unpaid",
     );
     expect(await revisionOf(venue, partyId)).toBeGreaterThan(expectedPartyRevision);
   },

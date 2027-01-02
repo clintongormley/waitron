@@ -1,4 +1,3 @@
-import { seedUnserved } from "./testing/kept-cancelled-dish.js";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { eq, sql } from "drizzle-orm";
@@ -39,6 +38,7 @@ import { CANCEL_REASON, cancelItemHttp, reasonIdOf } from "./testing/cancel-line
 import { priceSetMenuDish, setMenuOnFullMenu } from "./testing/set-menu-bill-fixture.js";
 import { changeThenPress, pressClose } from "./testing/exactly-paid-fixture.js";
 import { CUSTOMER_TAX_ID, setReceiptContact } from "./testing/full-invoice-give-back.js";
+import { markServedAtTable, serveSent } from "./testing/serve-line.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import {
   billRevisionOf,
@@ -55,6 +55,7 @@ import { attestTenderRefund } from "./tender-refund-sends.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { systemClock } from "./till-backend.js";
 import { requestEmailDelivery } from "./invoice-delivery-actions.js";
+import { seedUnserved } from "./testing/kept-cancelled-dish.js";
 import { reopeningsOf } from "./testing/bill-reopenings.js";
 import { SESSION_COOKIE } from "./till-session.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -224,7 +225,8 @@ describe("GET /api/working-orders/:id/reopening on a closed bill", () => {
 
   it("offers a bill left unpaid", async () => {
     const party = await seatedWith(venue, TORTE);
-    ok(await steps.leaveUnpaid(party.partyId, party.tabId));
+    serveSent(venue, party.tabId);
+    ok(await steps.leaveUnpaid(party.tabId));
     expect(ok(await reopening(party.tabId))).toMatchObject({ mayReopen: true });
   });
 
@@ -863,7 +865,7 @@ describe("a finished table's reopened bill in the lists", () => {
   const statusIn = async (path: string, billId: string) =>
     (await listedBills(path)).find((row) => row.workingOrderId === billId)?.collectionStatus;
 
-  it("lists a bill left unpaid with nothing served, once reopened, changed and left open, but no bill without dishes", async () => {
+  it("lists a bill left unpaid, once reopened, changed and left open, also with its last dish taken off, but no bill that never had one", async () => {
     const empty = await seatedWith(venue);
     const bill = await departed(venue, TORTE);
     ok(await reopenInPlace(venue, bill.tabId));
@@ -885,6 +887,19 @@ describe("a finished table's reopened bill in the lists", () => {
       ).toContainEqual(expect.objectContaining(listed));
     expect(await statusOf(venue, empty.tabId)).toBe("open");
     expect(await openRowOf(empty.tabId)).toBeUndefined();
+
+    seedUnserved(venue, bill.tabId);
+    const reasonId = await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON));
+    ok(
+      await cancelItemHttp(venue.db, venue.app, venue.supervisorTill, bill.tabId, 1, "1", {
+        reasonId,
+      }),
+    );
+    expect((await openRowOf(bill.tabId))?.bill).toMatchObject({
+      ...listed,
+      itemCount: 0,
+      stillOwed: "0.00",
+    });
   });
 
   it("says each bill of a finished table was left without paying again, and keeps the table's own state while it is open", async () => {
@@ -892,7 +907,8 @@ describe("a finished table's reopened bill in the lists", () => {
     const beside = await seatedWith(venue, TORTE);
     venue.db.run(sql`update working_orders set party_id = ${bill.partyId}, bill_number = 2
       where id = ${beside.tabId}`);
-    const leave = async (billId: string) => ok(await steps.leaveUnpaid(bill.partyId, billId));
+    for (const { tabId } of [bill, beside]) markServedAtTable(venue, tabId);
+    const leave = async (billId: string) => ok(await steps.leaveUnpaid(billId));
     const reopenAndClose = async (billId: string) => {
       await reopen(billId);
       ok(await closeUnchanged(venue, billId));
@@ -910,8 +926,9 @@ describe("a finished table's reopened bill in the lists", () => {
 
   it("says a part-paid bill was left without paying again, in Open and To pay, until it is paid", async () => {
     const bill = await seatedWith(venue, TORTE);
+    markServedAtTable(venue, bill.tabId);
     await takeContribution(venue, bill.tabId, "5.00");
-    ok(await steps.leaveUnpaid(bill.partyId, bill.tabId));
+    ok(await steps.leaveUnpaid(bill.tabId));
     const lists = ["/api/transactions?type=open", "/api/transactions?type=open&status=to-pay"];
     const seen = () => Promise.all(lists.map((path) => statusIn(path, bill.tabId)));
     const before = await seen();

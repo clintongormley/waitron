@@ -27,7 +27,7 @@ import { testTradingAdmission } from "./testing/trading-admission.js";
 import { setOrderInvoiceChoice, setOrderReceiptLanguage } from "./working-order-invoice.js";
 import "./errors.js";
 
-// A payment, Print the bill or an unpaid departure names the invoice the till showed for the bill
+// A payment or Print the bill names the invoice the till showed for the bill
 // (`shownInvoice`); the box refuses it when the bill's invoice has since been changed elsewhere.
 let venue: BillVenue;
 /** A till allowed every action, printing on the venue's receipt printer: Print the bill's. */
@@ -221,17 +221,6 @@ const PATHS: Path[] = [
         ...withShown(shown),
       }),
   },
-  {
-    name: "an unpaid departure",
-    bill: () => seated("Red wine bottle"),
-    send: async ({ billId, partyId }, shown) =>
-      send(venue.app, venue.cookie, "POST", `/api/parties/${partyId}/unpaid-departure`, {
-        ...(await partyBody(billId)),
-        reason: "Guest left without paying",
-        override: { personId: venue.adminId, pin: "1234" },
-        ...withShown(shown),
-      }),
-  },
 ];
 
 describe("a request naming the invoice the till showed", () => {
@@ -256,7 +245,8 @@ describe("a request naming the invoice the till showed", () => {
     },
   );
 
-  it.each([PATHS[6]!, PATHS[7]!])("refuses $name before it writes to the party", async (path) => {
+  it("refuses Print the bill before it writes to the party", async () => {
+    const path = PATHS[6]!;
     const bill = await path.bill();
     await choose(bill.billId, CUSTOMER);
     venue.db.run(
@@ -342,7 +332,7 @@ describe("a request naming the invoice the till showed", () => {
     );
   });
 
-  it.each([PATHS[0]!, PATHS[4]!, PATHS[6]!, PATHS[7]!])(
+  it.each([PATHS[0]!, PATHS[4]!, PATHS[6]!])(
     "refuses a malformed shown invoice on $name as an invalid request",
     async (path) => {
       const bill = await path.bill();

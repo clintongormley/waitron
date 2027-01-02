@@ -44,7 +44,7 @@ import { startClockState } from "./start-clock-check.js";
 import { gateSeatOnStartClock, startClockGateHolds } from "./start-clock-gate.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { attestBillCardRefund, attestTenderRefund } from "./tender-refund-sends.js";
-import { cancelBillRequest, closeWithoutPayingPath } from "./testing/cancel-bill.js";
+import { closeRequestOnTill, closeWithoutPayingPath } from "./testing/cancel-bill.js";
 import { REASONS } from "./testing/adjustment-venue.js";
 import {
   openedCorrection as openedCorrectionOn,
@@ -77,7 +77,7 @@ import {
 import { heldRow } from "./testing/held-row.js";
 import { issueOrderInvoice, printOrderForTest } from "./testing/issue-order.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
-import { revisionOf as partyRevisionOf, serve } from "./testing/split-after-print-fixture.js";
+import { serve } from "./testing/split-after-print-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { offerProducts, type ZoneOffers } from "./testing/zone-offers.js";
 import {
@@ -690,22 +690,6 @@ const moneyRoutes: Record<string, () => Promise<MoneyRoute>> = {
       grows: ["lookups"],
     };
   },
-  "an unpaid departure": async () => {
-    const { partyId, tabId } = await seatedWith(venue, "Red wine bottle");
-    const [party] = venue.db.all<{ revision: number }>(
-      sql`select revision from parties where id = ${partyId}`,
-    );
-    const body = {
-      billId: tabId,
-      expectedPartyRevision: party!.revision,
-      reason: "Left without paying",
-      override: OVERRIDE(),
-    };
-    return {
-      send: (app) => as(app, "POST", `/api/parties/${partyId}/unpaid-departure`, body),
-      grows: ["departures", "records"],
-    };
-  },
   "a close without paying that takes a dish off a receipt": async () => {
     const party = await seatedWith(venue, "Red wine bottle", "Seafood rice");
     await serve(venue, party, party.tabId, "Seafood rice");
@@ -720,16 +704,9 @@ const moneyRoutes: Record<string, () => Promise<MoneyRoute>> = {
       party.tabId,
       venue.operatorId,
     );
-    const path = `/api/bills/${party.tabId}/close-without-paying`;
-    const { shown } = (await as(venue.app, "GET", path)).json;
-    const body = {
-      submissionId: randomUUID(),
-      ending: "unpaid",
-      shown,
-      expectedPartyRevision: partyRevisionOf(venue, party.partyId),
-      expectedEdits: [await readBillEditState(venue.db, party.tabId)],
-      override: OVERRIDE(),
-    };
+    const path = closeWithoutPayingPath(party.tabId);
+    const more = { ending: "unpaid", override: OVERRIDE() };
+    const body = await closeRequestOnTill(venue, party.tabId, more);
     return { send: (app) => as(app, "POST", path, body), grows: ["departures", "records"] };
   },
   "a Print the bill of a full invoice sent by email": async () => {
@@ -807,8 +784,7 @@ const moneyRoutes: Record<string, () => Promise<MoneyRoute>> = {
   "a cancel of an order whose invoice was filed": async () => {
     const id = await counterOrder(true);
     const path = closeWithoutPayingPath(id);
-    const { shown } = (await as(venue.app, "GET", path)).json;
-    const body = await cancelBillRequest(venue.db, id, shown, OVERRIDE());
+    const body = await closeRequestOnTill(venue, id, { override: OVERRIDE() });
     return {
       send: (app) => as(app, "POST", path, body),
       grows: ["records"],

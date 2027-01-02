@@ -14,13 +14,12 @@ import {
   partyTables,
   printJobs,
   printAgents,
-  saleSettlements,
   sales,
   ticketItems,
   workingOrderLines,
   workingOrders,
 } from "@waitron/db";
-import { adjustments, adjustmentReasons, deleteAdjustmentReason } from "@waitron/adjustments";
+import { LEFT_WITHOUT_PAYING_REASON, adjustments } from "@waitron/adjustments";
 import { createPrinter } from "@waitron/printing";
 import { NetworkTcpTransport } from "@waitron/print-agent";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -30,7 +29,7 @@ import { createStation } from "./kitchen.js";
 import { mountTillApi } from "./till-api.js";
 import { recordAttendanceFact } from "./attendance-capture.js";
 
-import { markOrderPlaced, handOverOrder } from "./working-order-counter.js";
+import { handOverOrder } from "./working-order-counter.js";
 import { listStationQueue } from "./working-order-station-queue.js";
 import { advanceTicketItem } from "./working-order-kitchen-service.js";
 import { markServed } from "./working-order-serving.js";
@@ -41,7 +40,9 @@ import { setStationPrinting } from "./testing/station-printing.js";
 import { cancelItem } from "./line-cancel.js";
 import { readCancellationContext } from "./line-cancel-context.js";
 import { readBillEditState } from "./bill-editing.js";
-import { issueOrderInvoice } from "./testing/issue-order.js";
+import { leaveUnpaidOnTill } from "./testing/cancel-bill.js";
+import { printOrderForTest } from "./testing/issue-order.js";
+import { serveLine } from "./testing/serve-line.js";
 import { readScopedPassBoard } from "./pass-board.js";
 import { boardOrderIds, EVERY } from "./testing/pass-board-probe.js";
 import { computeOverdueOrders } from "@waitron/reporting";
@@ -58,8 +59,10 @@ import { decodeTicket } from "./testing/decode-ticket.js";
 import {
   billWith,
   inTx,
+  placeGrouped,
   provisionAdjustmentVenue,
   type AdjustmentVenue,
+  type RoundLine,
 } from "./testing/adjustment-venue.js";
 
 let venue: AdjustmentVenue;
@@ -100,22 +103,25 @@ useVenueDb({
 });
 
 async function depart(partyId: string, billId?: string) {
-  const [party] = await venue.db.select().from(parties).where(eq(parties.id, partyId));
-  const response = await venue.app.request(`/api/parties/${partyId}/unpaid-departure`, {
-    method: "POST",
-    headers: { "content-type": "application/json", cookie: venue.cookie.manager },
-    body: JSON.stringify({
-      billId:
-        billId ??
-        (await readBillsOfParties(venue.db, [partyId])).get(partyId)!.find((bill) => billOwes(bill))
-          ?.workingOrderId,
-      expectedPartyRevision: party!.revision,
-      expectedEdits: await inTx(venue, (tx) => closingEditsForTest(tx, partyId)),
-      reason: "Guests left without paying",
-    }),
-  });
-  return { status: response.status, body: await response.json() };
+  const left =
+    billId ??
+    (await readBillsOfParties(venue.db, [partyId])).get(partyId)!.find((bill) => billOwes(bill))!
+      .workingOrderId;
+  const till = { app: venue.app, cookie: venue.cookie.manager, db: venue.db };
+  const { status, json } = await leaveUnpaidOnTill(till, left);
+  return { status, body: json };
 }
+
+const serveRow = (billId: string, lineNo: number) =>
+  inTx(venue, (tx) => serveLine(tx, venue.cfg, billId, lineNo));
+
+const print = (billId: string) =>
+  printOrderForTest(
+    { ...venue, admission: testTradingAdmission() },
+    venue.cfg,
+    billId,
+    venue.staffId,
+  );
 
 async function jobs() {
   return venue.db.select().from(printJobs);
@@ -126,8 +132,8 @@ async function pay(billId: string, amount: string) {
   expect(paid.status, JSON.stringify(paid.json)).toBe(200);
 }
 
-async function joinOwing(partyId: string) {
-  const owing = await billWith(venue, [{ name: "Burger" }]);
+async function joinOwing(partyId: string, lines: RoundLine[] = [{ name: "Burger" }]) {
+  const owing = await billWith(venue, lines);
   await inTx(venue, (tx) =>
     combineParties(tx, venue.cfg, {
       from: owing.partyId,
@@ -167,7 +173,9 @@ async function linesOf(billId: string) {
 
 describe("unpaid departure stops kitchen work", () => {
   it("keeps stopped work stopped when its debt moves to another open table and is collected", async () => {
-    const order = await billWith(venue, [{ name: "Burger" }]);
+    const order = await billWith(venue, [{ name: "Burger" }, { name: "Burger" }]);
+    await serveRow(order.billId, 2);
+    await print(order.billId);
     await joinOwing(order.partyId);
     const destination = await billWith(venue, [{ name: "Burger" }]);
     expect(await depart(order.partyId, order.billId)).toMatchObject({
@@ -214,8 +222,12 @@ describe("unpaid departure stops kitchen work", () => {
     });
     expect(response.status, await response.clone().text()).toBe(200);
     expect(
-      await ticketItemsWithBill(venue.db).where(eq(workingOrderLines.workingOrderId, order.billId)),
-    ).toEqual([]);
+      (
+        await ticketItemsWithBill(venue.db).where(
+          eq(workingOrderLines.workingOrderId, order.billId),
+        )
+      ).map((row) => row.workingOrderLineId),
+    ).toEqual([(await linesOf(order.billId))[1]!.id]);
     expect(await cancellations((await linesOf(order.billId))[0]!.id)).toEqual(beforeCancellations);
   });
 
@@ -224,15 +236,18 @@ describe("unpaid departure stops kitchen work", () => {
       shape: "grouped",
       release: "hold",
     });
-    await issueOrderInvoice(
-      { ...venue, admission: testTradingAdmission() },
-      venue.cfg,
-      order.billId,
-      venue.staffId,
-    );
     await inTx(venue, (tx) =>
-      markOrderPlaced(tx, venue.clock, venue.cfg, order.billId, venue.staffId),
+      placeGrouped(
+        tx,
+        venue.cfg,
+        { partyId: order.partyId, tabId: order.billId },
+        [{ menuItemId: venue.item("Burger"), quantity: "1" }],
+        "fire",
+        venue.staffId,
+      ),
     );
+    await serveRow(order.billId, 2);
+    await print(order.billId);
     await joinOwing(order.partyId);
     expect(await depart(order.partyId, order.billId)).toMatchObject({
       status: 200,
@@ -253,12 +268,8 @@ describe("unpaid departure stops kitchen work", () => {
     );
     expect(shown.party!.reminder).toBeNull();
     const beforeJobs = await jobs();
-    const [group] = await venue.db
-      .select()
-      .from(orderGroups)
-      .where(eq(orderGroups.partyId, order.partyId));
     const [party] = await venue.db.select().from(parties).where(eq(parties.id, order.partyId));
-    const lineId = (await linesOf(order.billId))[0]!.id;
+    const { id: lineId, groupId } = (await linesOf(order.billId))[0]!;
     await expect(
       inTx(venue, (tx) =>
         fireHeldLine(tx, venue.cfg, order.partyId, lineId, {
@@ -270,7 +281,7 @@ describe("unpaid departure stops kitchen work", () => {
     ).rejects.toMatchObject({ code: "tab.not_open" });
     await expect(
       inTx(venue, (tx) =>
-        fireGroup(tx, venue.cfg, order.partyId, group!.id, {
+        fireGroup(tx, venue.cfg, order.partyId, groupId!, {
           expectedPartyRevision: party!.revision,
           submissionId: randomUUID(),
           operatorId: venue.staffId,
@@ -280,43 +291,11 @@ describe("unpaid departure stops kitchen work", () => {
     expect(await jobs()).toEqual(beforeJobs);
   });
 
-  it("refuses foreign and repeated selections without changing invoices or kitchen work", async () => {
-    const own = await billWith(venue, [{ name: "Burger" }]);
-    const other = await billWith(venue, [{ name: "Burger" }]);
-    await joinOwing(own.partyId);
-    const beforeJobs = await jobs();
-    expect(await depart(own.partyId, other.billId)).toMatchObject({
-      status: 409,
-      body: { error: { code: "unpaid_departure.nothing_outstanding" } },
-    });
-    expect(await venue.db.select().from(sales).where(eq(sales.workingOrderId, own.billId))).toEqual(
-      [],
-    );
-    expect(await cancellations((await linesOf(own.billId))[0]!.id)).toEqual([]);
-    expect(await jobs()).toEqual(beforeJobs);
-    expect(await depart(own.partyId, own.billId)).toMatchObject({
-      status: 200,
-      body: { state: "open" },
-    });
-    const recordedJobs = await jobs();
-    const recordedSales = await venue.db
-      .select()
-      .from(sales)
-      .where(eq(sales.workingOrderId, own.billId));
-    expect(await depart(own.partyId, own.billId)).toMatchObject({
-      status: 409,
-      body: { error: { code: "unpaid_departure.nothing_outstanding" } },
-    });
-    expect(await jobs()).toEqual(recordedJobs);
-    expect(await venue.db.select().from(sales).where(eq(sales.workingOrderId, own.billId))).toEqual(
-      recordedSales,
-    );
-  });
-
   it("marks only the selected debt and keeps paid food and another debt on the table", async () => {
     const paid = await billWith(venue, [{ name: "Burger" }]);
     await pay(paid.billId, "12.00");
-    const first = await joinOwing(paid.partyId);
+    const first = await joinOwing(paid.partyId, [{ name: "Burger" }, { name: "Burger" }]);
+    await serveRow(first.billId, 2);
     const second = await joinOwing(paid.partyId);
     const [paidBefore] = await venue.db
       .select()
@@ -381,6 +360,7 @@ describe("unpaid departure stops kitchen work", () => {
         operatorId: venue.managerId,
       }),
     );
+    await serveRow(second.billId, 1);
     expect(await depart(paid.partyId, second.billId)).toMatchObject({
       status: 200,
       body: { state: "open" },
@@ -403,25 +383,9 @@ describe("unpaid departure stops kitchen work", () => {
     expect(await finished.json()).toEqual({ state: "closed" });
   });
 
-  it("needs no Not served adjustment reason and records no adjustment", async () => {
-    const reasons = await venue.db.select().from(adjustmentReasons);
-    for (const reason of reasons.filter((row) => row.name === "Not served"))
-      await inTx(venue, (tx) => deleteAdjustmentReason(tx, reason.id));
-    expect(
-      (await venue.db.select().from(adjustmentReasons)).filter((row) => row.name === "Not served"),
-    ).toEqual([]);
-    const order = await billWith(venue, [{ name: "Burger" }]);
-    expect(await depart(order.partyId)).toMatchObject({ status: 200 });
-    expect(await cancellations((await linesOf(order.billId))[0]!.id)).toEqual([
-      expect.objectContaining({ quantity: 1000 }),
-    ]);
-    expect(
-      await venue.db.select().from(adjustments).where(eq(adjustments.workingOrderId, order.billId)),
-    ).toEqual([]);
-  });
-
   it("delivers the actual departure cancellation slip through a TCP printer", async () => {
-    const order = await billWith(venue, [{ name: "Burger" }]);
+    const order = await billWith(venue, [{ name: "Burger" }, { name: "Burger" }]);
+    await serveRow(order.billId, 2);
     let receive!: (bytes: Buffer) => void;
     let receiveFailure!: (error: Error) => void;
     const received = new Promise<Buffer>((resolve, reject) => {
@@ -531,7 +495,8 @@ describe("unpaid departure stops kitchen work", () => {
           );
         }
       }
-      await joinOwing(order.partyId);
+      const owing = await joinOwing(order.partyId);
+      await serveRow(owing.billId, 1);
       const lines = await linesOf(order.billId);
       const tickets = await ticketItemsWithBill(venue.db).where(
         eq(workingOrderLines.workingOrderId, order.billId),
@@ -618,6 +583,7 @@ describe("unpaid departure stops kitchen work", () => {
       );
     });
     await serve(order.partyId, lines[0]!.id, "1");
+    await print(order.billId);
     const before = await venue.db
       .select()
       .from(adjustments)
@@ -635,13 +601,25 @@ describe("unpaid departure stops kitchen work", () => {
     ]);
     expect(
       await venue.db.select().from(adjustments).where(eq(adjustments.workingOrderId, order.billId)),
-    ).toEqual(before);
+    ).toEqual([
+      ...before,
+      expect.objectContaining({
+        lineId: lines[0]!.id,
+        action: "cancel",
+        reasonId: LEFT_WITHOUT_PAYING_REASON.id,
+        quantity: 1000,
+        reduction: 1200,
+        chargeKept: false,
+        preparationStarted: true,
+      }),
+    ]);
   });
 
   it("cancels the fractional unserved remainder without rounding the bill", async () => {
     const order = await billWith(venue, [{ name: "Ham", quantity: "1.250" }], { shape: "grouped" });
     const [line] = await linesOf(order.billId);
     await serve(order.partyId, line!.id, "0.500");
+    await print(order.billId);
     expect(await depart(order.partyId)).toMatchObject({ status: 200 });
     expect(await cancellations(line!.id)).toEqual([expect.objectContaining({ quantity: 750 })]);
     expect((await linesOf(order.billId))[0]).toMatchObject({
@@ -652,7 +630,9 @@ describe("unpaid departure stops kitchen work", () => {
   });
 
   it("clears station, pass and overdue lists, preserves another party and stays cleared after payment", async () => {
-    const order = await billWith(venue, [{ name: "Burger" }]);
+    const order = await billWith(venue, [{ name: "Burger" }, { name: "Burger" }]);
+    await serveRow(order.billId, 2);
+    await print(order.billId);
     const other = await billWith(venue, [{ name: "Burger" }]);
     const ids = [order.billId, other.billId];
     await venue.db
@@ -706,7 +686,10 @@ describe("unpaid departure stops kitchen work", () => {
     const beforeRetry = await jobs();
     expect(await depart(order.partyId, order.billId)).toMatchObject({
       status: 409,
-      body: { error: { code: "party.not_open" } },
+      body: {
+        code: "bill.nothing_outstanding",
+        params: { workingOrderId: order.billId },
+      },
     });
     expect(await jobs()).toEqual(beforeRetry);
   });
@@ -734,6 +717,7 @@ describe("unpaid departure stops kitchen work", () => {
       }),
     );
     const owing = await joinOwing(order.partyId);
+    await serveRow(owing.billId, 1);
     expect(await depart(order.partyId)).toMatchObject({ status: 200, body: { state: "closed" } });
     expect(
       (await venue.db.select().from(workingOrders).where(eq(workingOrders.id, paid.billId)))[0]!
@@ -757,38 +741,16 @@ describe("unpaid departure stops kitchen work", () => {
     expect(placements).toHaveLength(1);
   });
 
-  it("refuses unfired uninvoiced work before changing any kitchen state or print job", async () => {
-    const order = await billWith(venue, [{ name: "Burger" }], { release: "hold" });
-    const tickets = await ticketItemsWithBill(venue.db).where(
-      eq(workingOrderLines.workingOrderId, order.billId),
-    );
-    const before = await jobs();
-    expect(await depart(order.partyId, order.billId)).toMatchObject({
-      status: 409,
-      body: { error: { code: "unpaid_departure.unfired_dishes" } },
-    });
-    expect(
-      await ticketItemsWithBill(venue.db).where(eq(workingOrderLines.workingOrderId, order.billId)),
-    ).toEqual(tickets);
-    expect(await cancellations((await linesOf(order.billId))[0]!.id)).toEqual([]);
-    expect(await jobs()).toEqual(before);
-  });
-
-  it.each([
-    [false, false],
-    [true, false],
-    [true, true],
-  ])(
-    "keeps made-here work outside station selection, remote extra %s, waiting %s",
-    async (remoteExtra, waitingExtra) => {
-      const stops = remoteExtra && !waitingExtra;
+  it.each([false, true])(
+    "stops made-here work with its remote extra, printing only an extra that was sent, waiting %s",
+    async (waitingExtra) => {
       if (waitingExtra) await inTx(venue, (tx) => setStationsWaitForPass(tx, true, [extraStation]));
       await setMadeHere(venue.db, venue.deviceId, [venue.stationId]);
       let order;
       try {
         order = await billWith(
           { ...venue, cfg: { ...venue.cfg, sendingDeviceId: venue.deviceId } },
-          remoteExtra ? [{ name: "Pizza", olives: 2 }] : [{ name: "Burger" }],
+          [{ name: "Pizza", olives: 2 }, { name: "Burger" }],
           { shape: "grouped" },
         );
       } finally {
@@ -796,6 +758,8 @@ describe("unpaid departure stops kitchen work", () => {
           await inTx(venue, (tx) => setStationsWaitForPass(tx, false, [extraStation]));
         await setMadeHere(venue.db, venue.deviceId, []);
       }
+      await serveRow(order.billId, 3);
+      await print(order.billId);
       const lines = await linesOf(order.billId);
       const tickets = await ticketItemsWithBill(venue.db).where(
         eq(workingOrderLines.workingOrderId, order.billId),
@@ -805,46 +769,42 @@ describe("unpaid departure stops kitchen work", () => {
         firedAt: expect.any(String),
         state: "ready",
       });
-      if (remoteExtra)
-        expect(tickets.find((row) => row.workingOrderLineId === lines[1]!.id)).toMatchObject({
-          madeHere: false,
-          firedAt: waitingExtra ? null : expect.any(String),
-          requestedAt: expect.any(String),
-          state: "queued",
-        });
+      expect(tickets.find((row) => row.workingOrderLineId === lines[1]!.id)).toMatchObject({
+        madeHere: false,
+        firedAt: waitingExtra ? null : expect.any(String),
+        requestedAt: expect.any(String),
+        state: "queued",
+      });
       const before = new Set((await jobs()).map((job) => job.id));
 
       expect(await depart(order.partyId)).toMatchObject({ status: 200 });
 
-      expect(await cancellations(lines[0]!.id)).toEqual(
-        stops
-          ? [
-              {
-                lineId: lines[0]!.id,
-                quantity: 1000,
-                actorId: venue.managerId,
-                byClose: false,
-                wasStarted: false,
-                cancelledAt: expect.any(String),
-              },
-            ]
-          : [],
-      );
+      expect(await cancellations(lines[0]!.id)).toEqual([
+        {
+          lineId: lines[0]!.id,
+          quantity: 1000,
+          actorId: venue.managerId,
+          byClose: false,
+          wasStarted: true,
+          cancelledAt: expect.any(String),
+        },
+      ]);
       const after = await ticketItemsWithBill(venue.db).where(
         eq(workingOrderLines.workingOrderId, order.billId),
       );
-      expect(after).toEqual(stops ? [] : tickets);
+      expect(after).toEqual(tickets.filter((row) => row.workingOrderLineId === lines[2]!.id));
       expect(
         (await venue.db.select().from(workingOrders).where(eq(workingOrders.id, order.billId)))[0]!
           .collectedAt,
-      ).toEqual(remoteExtra ? expect.any(String) : null);
+      ).toEqual(expect.any(String));
       const slips = (await jobs())
         .filter((job) => !before.has(job.id))
         .map((job) => decodeTicket(job.payload));
-      expect(slips).toHaveLength(stops ? 1 : 0);
-      if (stops) {
+      expect(slips).toHaveLength(waitingExtra ? 0 : 1);
+      if (!waitingExtra) {
         expect(slips[0]).toContain("OLIV");
         expect(slips[0]).not.toContain("PIZZA × 1");
+        expect(slips[0]).not.toContain("BURG");
       }
     },
   );
@@ -853,10 +813,14 @@ describe("unpaid departure stops kitchen work", () => {
     await inTx(venue, (tx) => setStationsWaitForPass(tx, true, [extraStation]));
     let order;
     try {
-      order = await billWith(venue, [{ name: "Pizza", olives: 2 }], { shape: "grouped" });
+      order = await billWith(venue, [{ name: "Pizza", olives: 2 }, { name: "Burger" }], {
+        shape: "grouped",
+      });
     } finally {
       await inTx(venue, (tx) => setStationsWaitForPass(tx, false, [extraStation]));
     }
+    await serveRow(order.billId, 3);
+    await print(order.billId);
     const lines = await linesOf(order.billId);
     const tickets = await ticketItemsWithBill(venue.db).where(
       eq(workingOrderLines.workingOrderId, order.billId),
@@ -874,8 +838,12 @@ describe("unpaid departure stops kitchen work", () => {
       expect.objectContaining({ quantity: 1000 }),
     ]);
     expect(
-      await ticketItemsWithBill(venue.db).where(eq(workingOrderLines.workingOrderId, order.billId)),
-    ).toEqual([]);
+      (
+        await ticketItemsWithBill(venue.db).where(
+          eq(workingOrderLines.workingOrderId, order.billId),
+        )
+      ).map((row) => row.workingOrderLineId),
+    ).toEqual([lines[2]!.id]);
     const slips = (await jobs())
       .filter((job) => !before.has(job.id))
       .map((job) => decodeTicket(job.payload));
@@ -895,17 +863,10 @@ describe("unpaid departure stops kitchen work", () => {
       });
       if (status === "settled") {
         await pay(order.billId, "36.00");
-        await joinOwing(order.partyId);
+        const owing = await joinOwing(order.partyId);
+        await serveRow(owing.billId, 1);
       } else {
-        await issueOrderInvoice(
-          { ...venue, admission: testTradingAdmission() },
-          venue.cfg,
-          order.billId,
-          venue.staffId,
-        );
-        await inTx(venue, (tx) =>
-          markOrderPlaced(tx, venue.clock, venue.cfg, order.billId, venue.staffId),
-        );
+        await print(order.billId);
       }
       const lines = await linesOf(order.billId);
       await serve(order.partyId, lines[0]!.id, "1");
@@ -940,76 +901,6 @@ describe("unpaid departure stops kitchen work", () => {
     },
   );
 
-  it.each([false, true])(
-    "cancels fired food while preserving the invoice and full debt, started %s",
-    async (started) => {
-      const order = await billWith(venue, [{ name: "Burger" }]);
-      const [line] = await venue.db
-        .select()
-        .from(workingOrderLines)
-        .where(eq(workingOrderLines.workingOrderId, order.billId));
-      if (started) {
-        const [ticket] = await venue.db
-          .select()
-          .from(ticketItems)
-          .where(eq(ticketItems.workingOrderLineId, line!.id));
-        await inTx(venue, (tx) => advanceTicketItem(tx, ticket!.id, "preparing"));
-      }
-      const before = new Set((await jobs()).map((job) => job.id));
-
-      expect(await depart(order.partyId)).toMatchObject({ status: 200, body: { state: "closed" } });
-
-      expect(
-        await venue.db
-          .select()
-          .from(lineServiceCancellations)
-          .where(eq(lineServiceCancellations.lineId, line!.id)),
-      ).toEqual([
-        {
-          lineId: line!.id,
-          quantity: 1000,
-          actorId: venue.managerId,
-          byClose: false,
-          wasStarted: started,
-          cancelledAt: expect.any(String),
-        },
-      ]);
-      expect(
-        await ticketItemsWithBill(venue.db).where(
-          eq(workingOrderLines.workingOrderId, order.billId),
-        ),
-      ).toEqual([]);
-      expect(
-        await venue.db
-          .select()
-          .from(adjustments)
-          .where(eq(adjustments.workingOrderId, order.billId)),
-      ).toEqual([]);
-      const [sale] = await venue.db
-        .select({ total: sales.total, settledAt: saleSettlements.settledAt })
-        .from(sales)
-        .leftJoin(saleSettlements, eq(saleSettlements.saleId, sales.id))
-        .where(eq(sales.workingOrderId, order.billId));
-      expect(sale).toMatchObject({ total: 1200, settledAt: null });
-      expect(
-        await venue.db.select().from(workingOrderLines).where(eq(workingOrderLines.id, line!.id)),
-      ).toEqual([line]);
-      const [bill] = await venue.db
-        .select()
-        .from(workingOrders)
-        .where(eq(workingOrders.id, order.billId));
-      expect(bill).toMatchObject({ status: "placed", collectedAt: expect.any(String) });
-      const slips = (await jobs())
-        .filter((job) => !before.has(job.id))
-        .map((job) => decodeTicket(job.payload));
-      expect(slips).toHaveLength(1);
-      expect(slips[0]).toContain("BURG × 1");
-      await expect(serve(order.partyId, line!.id, "1")).rejects.toMatchObject({
-        code: "party.not_open",
-      });
-    },
-  );
-
   it("preserves a paid sibling’s waiting parent and fired extra", async () => {
     await inTx(venue, (tx) => setStationsWaitForPass(tx, true, [venue.stationId]));
     let mixed;
@@ -1038,6 +929,7 @@ describe("unpaid departure stops kitchen work", () => {
     });
     await pay(mixed.billId, "36.00");
     const owing = await billWith(venue, [{ name: "Burger" }]);
+    await serveRow(owing.billId, 1);
     await inTx(venue, (tx) =>
       combineParties(tx, venue.cfg, {
         from: owing.partyId,

@@ -470,7 +470,7 @@ remain open.
   of the order, a payment of it in the bill's payment window or its preview (added 2026-11-12;
   there a card taken for a part payment is not counted, though its reservation is, as on an open
   bill),
-  a second card payment of it and an unpaid departure of the party it belongs to are refused `order.payment_in_flight`, writing
+  a second card payment of it and Close without paying on it are refused `order.payment_in_flight`, writing
   nothing. Pressing Pay again to file a card that was already charged is never refused, even from
   another till and even while that card's own payment has not yet filed it: it files that charge and
   asks no reader. A till on another payment provider is refused until the charge is filed, by the

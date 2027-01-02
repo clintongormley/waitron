@@ -61,6 +61,17 @@ export async function cancelBillOnTill(
   return { view, ...(await send(app, cookie, "POST", path, request)) };
 }
 
+/** Close without paying's request as the till holds it after its read, not sent yet: a cancel, unless
+ * `more` says otherwise. Built even when that read is refused, so that a refusal is the request's own. */
+export async function closeRequestOnTill(
+  { app, cookie, db }: { app: Hono; cookie: string; db: Database },
+  billId: string,
+  { override, ...more }: { override?: Override } & Record<string, unknown> = {},
+) {
+  const { shown = "" } = (await send(app, cookie, "GET", closeWithoutPayingPath(billId))).json;
+  return { ...(await cancelBillRequest(db, billId, shown, override)), ...more };
+}
+
 /** {@link cancelBillOnTill}, except that a refused read does not stop it: the request goes all the
  * same, as from a till that read the bill earlier, so the answer is the cancel's own. */
 export async function pressCancelOnTill(
@@ -68,18 +79,30 @@ export async function pressCancelOnTill(
   billId: string,
   { override }: { override?: Override } = {},
 ): Promise<Answer> {
-  const { view, ...answer } = await cancelBillOnTill({ app, cookie, db }, billId, { override });
-  if (view !== undefined) return answer;
-  const request = await cancelBillRequest(db, billId, "", override);
+  const request = await closeRequestOnTill({ app, cookie, db }, billId, { override });
   return send(app, cookie, "POST", closeWithoutPayingPath(billId), request);
 }
 
-/** For suites without a till app. Skips the route's zone check and PIN precheck. */
+/** Records over Close without paying that the bill's guests left without paying. Sent even when the
+ * read before it is refused, so that a refusal is the request's own. */
+export async function leaveUnpaidOnTill(
+  { app, cookie, db }: { app: Hono; cookie: string; db: Database },
+  billId: string,
+  more: { override?: Override } & Record<string, unknown> = {},
+): Promise<Answer> {
+  const till = { app, cookie, db };
+  const request = await closeRequestOnTill(till, billId, { ending: "unpaid", ...more });
+  return send(app, cookie, "POST", closeWithoutPayingPath(billId), request);
+}
+
+/** Closes the bill without payment by `ending`, for suites without a till app. Skips the route's zone
+ * check and PIN precheck. */
 export async function cancelBillDirectly(
   deps: CloseDeps,
   cfg: DeviceRequestConfig,
   billId: string,
   operator: { personId: string; sessionId: string; attempts: PinAttempts },
+  ending: "cancel" | "unpaid" = "cancel",
 ) {
   const { db } = deps;
   const { view } = await withTransactionUndone(db, (tx) =>
@@ -87,6 +110,14 @@ export async function cancelBillDirectly(
   );
   const request = await cancelBillRequest(db, billId, view.shown);
   return withIssuanceTransaction(db, (tx) =>
-    closeWithoutPaying(tx, deps, cfg, billId, { ...request, shown: view.shown }, operator, "en-GB"),
+    closeWithoutPaying(
+      tx,
+      deps,
+      cfg,
+      billId,
+      { ...request, ending, shown: view.shown },
+      operator,
+      "en-GB",
+    ),
   );
 }

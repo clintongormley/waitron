@@ -66,7 +66,8 @@ import {
   send,
   tabWith,
 } from "./testing/bill-venue.js";
-import { closingEditsForTest } from "./testing/party-close-fixture.js";
+import { leaveUnpaidOnTill } from "./testing/cancel-bill.js";
+import { serveSent } from "./testing/serve-line.js";
 import { ACME } from "./testing/bill-invoice-fixture.js";
 import { billRow } from "./testing/party-venue.js";
 import { deletePrinter } from "./printer-delete.js";
@@ -984,21 +985,10 @@ describe("printOwedTickets", () => {
   it("leaves a bill whose party left without paying", async () => {
     const { venue, cfg, ring, newPrinter } = await till({ printer: false });
     const party = await seatedWith(venue, "Croquettes");
-    const left = await send(
-      venue.app,
-      venue.cookie,
-      "POST",
-      `/api/parties/${party.partyId}/unpaid-departure`,
-      {
-        billId: party.tabId,
-        expectedEdits: await withTransaction(suite.db, (tx) =>
-          closingEditsForTest(tx, party.partyId),
-        ),
-        expectedPartyRevision: party.revision,
-        reason: "Guests left",
-        override: { personId: venue.adminId, pin: "1234" },
-      },
-    );
+    serveSent(venue, party.tabId);
+    const left = await leaveUnpaidOnTill(venue, party.tabId, {
+      override: { personId: venue.adminId, pin: "1234" },
+    });
     expect(left.status).toBe(200);
     await newPrinter();
     const [walkout] = await suite.db

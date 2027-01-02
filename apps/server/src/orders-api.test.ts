@@ -3,6 +3,7 @@ import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
+import { LEFT_WITHOUT_PAYING_REASON } from "@waitron/adjustments";
 import { hashPin, deactivatePerson, loginWithPin } from "@waitron/identity";
 import {
   invoiceSeries,
@@ -499,7 +500,11 @@ describe("Orders routes", () => {
       ],
       tenders: [{ method: "cash", amount: due }],
       party: { tables: [expect.stringMatching(/^Table /)] },
-      departure: { reason: "Se marcharon sin pagar", recordedBy: "Sophia", authorizedBy: "Sophia" },
+      departure: {
+        reason: LEFT_WITHOUT_PAYING_REASON.names.es,
+        recordedBy: "Sophia",
+        authorizedBy: "Sophia",
+      },
     });
   });
 

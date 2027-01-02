@@ -250,25 +250,6 @@ describe("every other path that would issue the invoice is asked", () => {
     expect(await salesOf(venue, party.tabId)).toEqual([]);
   });
 
-  it("unpaid departure", async () => {
-    const party = await seatedWith(venue, TORTE, "Steak");
-    await cutDownOn(venue, giver, party.tabId);
-    const departed = await send(
-      venue.app,
-      venue.cookie,
-      "POST",
-      `/api/parties/${party.partyId}/unpaid-departure`,
-      {
-        billId: party.tabId,
-        expectedPartyRevision: revisionOf(party.partyId),
-        reason: "Left without paying",
-        override: { personId: venue.adminId, pin: "1234" },
-      },
-    );
-    expectRefused(departed);
-    expect(await salesOf(venue, party.tabId)).toEqual([]);
-  });
-
   it("the deferred close", async () => {
     const party = await seatedWith(venue, TORTE, "Steak");
     await cutDownOn(venue, giver, party.tabId);
