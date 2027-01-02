@@ -58,6 +58,7 @@ import { showView } from "./screens/till-table-order-screen.test-helpers.js";
 import { FOOT_PRESS_GUARD_MS } from "@waitron/ui/src/busy-press.js";
 import { pageEntry, pushedPaths, settledAt } from "../test/window-back.js";
 
+usePressClock();
 const locale = currentLocale();
 afterEach(() => {
   cleanupWidgets();
@@ -1212,7 +1213,7 @@ async function sendNewOrder(screen: TillCounterScreen) {
   const foot = screen.shadowRoot!.querySelector("[data-menu-foot]");
   if (foot?.checkVisibility()) await userEvent.click(foot);
   await pageEntry(/pane\/basket$/);
-  await new Promise((resolve) => setTimeout(resolve, FOOT_PRESS_GUARD_MS));
+  pastEarlyPress(FOOT_PRESS_GUARD_MS);
   await page.getByRole("button", { name: /^Send/ }).click({ timeout: 2000 });
 }
 
@@ -2921,7 +2922,6 @@ it("disconnecting the application retires its editor before reconnecting and reo
 });
 
 describe("a handheld's zones", () => {
-  usePressClock();
   const handhelds = ["phone-portrait"] as const;
   const orderedFloorZones: FloorZone[] = floorZones.map((zone, index) => ({
     ...zone,
@@ -3304,7 +3304,7 @@ describe("a handheld's zones", () => {
           expect(page.getByText("Placed at T1. Check before sending.").query()).toBeTruthy(),
         );
         expect(drafts.submitDraft).not.toHaveBeenCalled();
-        await new Promise((resolve) => setTimeout(resolve, FOOT_PRESS_GUARD_MS));
+        pastEarlyPress(FOOT_PRESS_GUARD_MS);
         await page.getByRole("button", { name: "Send 1", exact: true }).click({ timeout: 1500 });
       }
       await vi.waitFor(() => expect(drafts.submitDraft).toHaveBeenCalledOnce());
@@ -4364,7 +4364,7 @@ describe("a handheld's zones", () => {
           expect(page.getByText("Placed at T1. Check before sending.").query()).toBeTruthy(),
         );
         expect(drafts.submitDraft).not.toHaveBeenCalled();
-        await new Promise((resolve) => setTimeout(resolve, FOOT_PRESS_GUARD_MS));
+        pastEarlyPress(FOOT_PRESS_GUARD_MS);
         const send = page.getByRole("button", { name: /^Send/ });
         if (visit !== "stay") {
           const order = () => el.shadowRoot!.querySelector("till-table-order-screen");
@@ -4389,7 +4389,7 @@ describe("a handheld's zones", () => {
             pending.resolve({ lines: [], revision: 1 });
           } else {
             await vi.waitFor(() => expect(order()?.draftStore?.lines).toHaveLength(1));
-            await new Promise((resolve) => setTimeout(resolve, FOOT_PRESS_GUARD_MS));
+            pastEarlyPress(FOOT_PRESS_GUARD_MS);
             await send.click({ timeout: 2000 });
           }
           await sent();
@@ -4406,7 +4406,7 @@ describe("a handheld's zones", () => {
           });
           await send.click({ timeout: 2000 });
           await vi.waitFor(() => expect(drafts.submitDraft).toHaveBeenCalledOnce());
-          await new Promise((resolve) => setTimeout(resolve, FOOT_PRESS_GUARD_MS));
+          pastEarlyPress(FOOT_PRESS_GUARD_MS);
           const order = el.shadowRoot!.querySelector("till-table-order-screen");
           expect(order?.draftStore?.lines).toHaveLength(1);
           expect(order?.orderId).toBe(id);
@@ -4923,7 +4923,7 @@ describe("a handheld's zones", () => {
             ?.getAttribute("aria-disabled"),
         ).toBe("true");
         expect(drafts.submitDraft).not.toHaveBeenCalled();
-        await new Promise((resolve) => setTimeout(resolve, FOOT_PRESS_GUARD_MS));
+        pastEarlyPress(FOOT_PRESS_GUARD_MS);
         await moved.updateComplete;
         moved.shadowRoot!.querySelector<HTMLElement>("[data-draft-action=send-all]")!.click();
       }
