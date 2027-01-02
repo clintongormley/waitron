@@ -2047,6 +2047,9 @@ amount. The bill switcher shows that amount only for the selected bill. The refu
 appears in the next window or payments list. After the last refund it stays on screen until
 dismissed. A printed cancelled bill offers neither Reopen bill nor Close without paying._
 
+_2027-01-01 (A2795): the button still counts the tip, but the bill's money and the tip now go back
+as two refunds._
+
 ### W41s-11: the guide is the recovery procedure, and the old box is kept off by hand after a restore (watcher, 2026-11-14)
 
 The recovery guide's **After a recovery** section (`apps/server/src/guide/en/backup-recovery.md`,

@@ -662,10 +662,16 @@ Cuando tengas que devolver un pago de una cuenta, empieza por ese pago para comp
 disponible para devolver.
 
 En la ventana de pagos de la cuenta, elige **Devolver** junto al pago. La ventana **Devolver un
-pago** te pide cuánto se devuelve y por qué. El campo **Importe a devolver** ya muestra el importe completo.
+pago** te pide cuánto se devuelve y por qué. Si del pago quedan por devolver tanto dinero de la cuenta
+como propina, elige primero **Cuenta** o **Propina**. Cada opción muestra cuánto queda por devolver. Si solo
+queda una de las dos, no tienes que elegir. El campo **Importe a devolver** se rellena solo. Para devolver
+menos, escribe el importe en el teclado numérico.
 Si ya se ha devuelto parte del pago, la ventana muestra cada devolución con su fecha y hora.
-Para devolver menos, escribe el importe en el teclado numérico. Si devuelves menos, la propina es lo último que se devuelve.
 Elige el **Motivo** de la lista. Un motivo que necesita una nota te pide que la escribas, y la nota queda registrada como motivo.
+
+Puedes devolver solo la propina, entera o en parte. Si un cliente deja por error 30,00 € de propina en
+lugar de 3,00 €, elige **Propina** y devuelve 27,00 €. La cuenta sigue pagada y no se envía nada a la
+Agencia Tributaria por la propina. Para devolver el pago entero, haz dos devoluciones: una de **Cuenta** y otra de **Propina**.
 
 Si está disponible, **Efectivo** ya está seleccionado. Para devolver el dinero a la tarjeta, elígela.
 Elige **Fuera de Waitron** si envías tú el dinero, por ejemplo por transferencia bancaria. El botón
@@ -1521,9 +1527,9 @@ en tres grupos, con sus totales: lo **Servido** queda en la cuenta; lo **Enviado
 **En espera** se retiran. Si se sirvió algún
 plato, el botón registra sin pagar lo que aún deben los platos servidos; lo ya pagado se conserva. Si no se sirvió
 nada, el botón cancela la cuenta, o dice **Cancelar y devolver** si ya se cobraron pagos.
-**Cancelar y devolver** la cancela y después abre la ventana de devolución, que
-devuelve juntos el dinero del pago y su propina con tarjeta; con más de un pago, abre la lista de
-pagos para devolver. Si un pago tiene su propio ticket o factura, **Cancelar y devolver** no está disponible
+**Cancelar y devolver** la cancela y después abre la ventana de devolución. Si el pago incluye
+propina, devuelve **Cuenta** y **Propina** por separado. La ventana se abre otra vez para la segunda
+devolución. Con más de un pago, se abre en su lugar la lista de pagos para devolver. Si un pago tiene su propio ticket o factura, **Cancelar y devolver** no está disponible
 mientras la cuenta tenga pagos, y la caja indica **Esta cuenta tiene pagos.** Sin
 **Anular ventas**, o sin **Emitir tickets y facturas rectificativos** cuando hay que corregir un
 ticket o una factura, elige a alguien que lo tenga y pídele que introduzca su PIN. Si aún no
