@@ -424,7 +424,6 @@ export function mountDeviceApi(root: Hono, deps: DeviceApiDeps, log: Logger): vo
     }),
   );
 
-  // Any signed-in staff member may choose; a held item is taken by a scan or a confirmed list choice.
   app.put("/api/device/equipment", (c) =>
     run(c, log, async () => {
       const session = await requireSession(deps, c);

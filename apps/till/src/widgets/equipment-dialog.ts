@@ -222,7 +222,10 @@ export class TillEquipmentDialog extends LitElement {
     },
     (listening) => {
       this.nfcListening = listening;
-      if (listening) this.nfcPermission = "granted";
+      if (listening) {
+        this.nfcPermission = "granted";
+        this.nfcMessage = null;
+      }
     },
   );
   #opening = 0;
@@ -380,7 +383,7 @@ export class TillEquipmentDialog extends LitElement {
   readonly #beforeClose = async (): Promise<boolean> => {
     if (this.saving) return false;
     if (this.scanning === null) {
-      this.#nfc.pause();
+      this.#nfc.stop();
       return true;
     }
     this.#backToList();
@@ -407,7 +410,7 @@ export class TillEquipmentDialog extends LitElement {
     this.qrScanning = false;
     this.qrRefusal = "";
     this.nfcMessage = null;
-    if (this.nfcPermission === "granted") void this.#nfc.requestScan();
+    void this.#nfc.start();
   }
 
   #renderNfc(): TemplateResult | typeof nothing {
@@ -638,7 +641,7 @@ export class TillEquipmentDialog extends LitElement {
                 const { id } = event.detail;
                 if (!this.#role(row.role)?.choices.some((item) => item.id === id)) {
                   this.qrScanning = false;
-                  if (this.nfcPermission === "granted") void this.#nfc.requestScan();
+                  void this.#nfc.start();
                   this.qrRefusal = t("equipment.scan_not_available");
                   return;
                 }
@@ -659,7 +662,7 @@ export class TillEquipmentDialog extends LitElement {
                         variant="primary"
                         @click=${() => {
                           this.qrScanning = true;
-                          this.#nfc.pause();
+                          this.#nfc.stop();
                         }}
                         >${t("equipment.scan_qr")}</wt-button
                       >${this.nfcListening ? html`<p class="alternative-divider">${t("equipment.scan_or")}</p>` : nothing}`

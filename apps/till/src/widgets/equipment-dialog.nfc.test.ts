@@ -393,6 +393,19 @@ describe("equipment dialog NFC", () => {
     await el.updateComplete;
     expect(FakeNdefReader.instances).toEqual([]);
   });
+  it("replaces the unavailable message when listening resumes", async () => {
+    const permission = installNfc();
+    FakeNdefReader.scanResult = () => Promise.reject(new Error("unavailable"));
+    const el = await mount();
+    const line = () => el.shadowRoot!.querySelector("[data-equipment-nfc-message]")?.textContent;
+    await vi.waitFor(() => expect(line()).toContain(t("equipment.nfc_unavailable")));
+    FakeNdefReader.scanResult = () => Promise.resolve();
+    Object.assign(permission, { state: "denied" });
+    permission.dispatchEvent(new Event("change"));
+    Object.assign(permission, { state: "granted" });
+    permission.dispatchEvent(new Event("change"));
+    await vi.waitFor(() => expect(line()).toContain(t("equipment.nfc_hint")));
+  });
   it("revoking permission aborts and a later grant resumes", async () => {
     const permission = installNfc();
     const el = await mount();
@@ -695,7 +708,7 @@ describe("equipment dialog NFC", () => {
     expect(seen).toHaveLength(1);
   });
   it("QR camera pauses NFC and Cancel starts a new scan", async () => {
-    installNfc();
+    const permission = installNfc();
     vi.spyOn(navigator.mediaDevices, "getUserMedia").mockRejectedValue(
       new DOMException("refused", "NotAllowedError"),
     );
@@ -708,6 +721,8 @@ describe("equipment dialog NFC", () => {
     el.shadowRoot!.querySelector<HTMLElement>("[data-equipment-qr]")!.click();
     await el.updateComplete;
     expect(old.signal!.aborted).toBe(true);
+    permission.dispatchEvent(new Event("change"));
+    expect(FakeNdefReader.instances).toHaveLength(1);
     old.read(code("printer", PRINTER_ID));
     expect(seen).toEqual([]);
     el.shadowRoot!.querySelector<HTMLElement>("[data-equipment-dismiss]")!.click();

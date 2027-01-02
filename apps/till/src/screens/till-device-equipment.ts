@@ -256,7 +256,7 @@ export class TillDeviceEquipment {
   #pendingNfc?: EquipmentCode;
   readonly #equipmentNfc = new EquipmentNfc(
     (code) => {
-      if (!this.callbacks.operatorName()) return;
+      if (!this.callbacks.operatorName() && !this.callbacks.loginPending()) return;
       if (code === null)
         this.callbacks.setNfcNotice({ message: t("equipment.nfc_not_ours"), tone: "refusal" });
       else {
@@ -266,7 +266,7 @@ export class TillDeviceEquipment {
       }
     },
     () => {
-      if (!this.callbacks.operatorName()) return;
+      if (!this.callbacks.operatorName() && !this.callbacks.loginPending()) return;
       this.callbacks.setNfcNotice({ message: t("equipment.nfc_read_error"), tone: "refusal" });
     },
     () => {

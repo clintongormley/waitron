@@ -110,10 +110,11 @@ const equipmentSent = (api: TillApi) =>
 
 /** Pay's device sheet open over a printed full invoice, with a portable printer whose NFC
  * sticker can be tapped listed both as a receipt printer and on the Invoice printer row. */
-async function openPayWithPortable() {
+async function openPayWithPortable(overrides: Record<string, unknown> = {}) {
   installNfc();
   const PORTABLE = equipmentItem(PRINTER_ID, "Portable printer", { kind: "receipt" });
   const opened = await openPay({
+    ...overrides,
     getDeviceEquipment: vi.fn().mockResolvedValue({
       ...EQUIPMENT,
       roles: [roleOf("receipt", BAR, [BAR, PORTABLE]), EQUIPMENT.roles[1]!],
@@ -297,6 +298,23 @@ describe("till-app: Pay's Invoice printer row", () => {
     expect(equipmentSent(api)).toEqual([{ kind: "printer", selection: { id: "p2" }, via: "scan" }]);
   });
 
+  it("accepts a sticker for this invoice alone when the profile cannot set a receipt printer", async () => {
+    const { el, api } = await openPayWithPortable({
+      getTill: vi
+        .fn()
+        .mockResolvedValue({
+          ...orderTakingTill,
+          fullInvoices: true,
+          capabilities: ["take-orders", "take-cash"],
+        }),
+    });
+    await tapPortable(el);
+    expect(deliveriesSent(api)).toEqual([{ medium: "receipt", printerId: PRINTER_ID }]);
+    expect(equipmentSent(api)).toEqual([]);
+    expect(text(deviceSheet(el)!.shadowRoot!.querySelector(".content"))).not.toContain(
+      t("equipment.scan_not_available"),
+    );
+  });
   it("moves this invoice to a printer whose NFC sticker is tapped, then picks the sticker up", async () => {
     const { el, api } = await openPayWithPortable();
     await tapPortable(el);

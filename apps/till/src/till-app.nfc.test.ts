@@ -154,6 +154,24 @@ describe("NFC throughout the till", () => {
       });
     },
   );
+  it("keeps a tap once the signed-in name is visible while the menu loads", async () => {
+    const { el, api, requests } = await mountEquipmentApp();
+    const offers = await api.listDefaultZoneOffers();
+    let release!: () => void;
+    vi.mocked(api.listDefaultZoneOffers).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve(offers);
+        }),
+    );
+    await signIn(el);
+    await vi.waitFor(() => expect(release).toBeDefined());
+    expect(el.shadowRoot!.querySelector("till-shell")!.operatorName).toBe("Ana");
+    (await reader()).read(`waitron-equipment:reader:${READER_ID}`);
+    expect(requests).toEqual([]);
+    release();
+    await vi.waitFor(() => expect(requests).toHaveLength(1));
+  });
   it.each(["continue", "cancel"])(
     "holds a tap while a named operator's profile loads, and respects %s",
     async (action) => {
@@ -930,6 +948,9 @@ describe("NFC throughout the till", () => {
   });
   it("ignores a lock screen sticker until tapped again after sign-in", async () => {
     const { el, requests } = await mountEquipmentApp();
+    (await reader()).dispatchEvent(new Event("readingerror"));
+    await flush(el);
+    expect(appRefusal(el)).toBeNull();
     (await reader()).read(`waitron-equipment:reader:${READER_ID}`);
     await el.updateComplete;
     expect(requests).toEqual([]);

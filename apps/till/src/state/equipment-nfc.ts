@@ -43,7 +43,7 @@ export class EquipmentNfc {
     const update = () => {
       this.onPermission(permission.state);
       if (permission.state !== "granted") {
-        this.pause();
+        this.#pause();
       } else if (this.#scan === undefined) {
         const scan = new AbortController();
         this.#scan = scan;
@@ -102,10 +102,10 @@ export class EquipmentNfc {
   stop(): void {
     this.#lifetime?.abort();
     this.#lifetime = undefined;
-    this.pause();
+    this.#pause();
   }
 
-  pause(): void {
+  #pause(): void {
     this.#scan?.abort();
     this.#scan = undefined;
     this.onListening?.(false);
