@@ -23,7 +23,7 @@ declare module "@waitron/shared" {
     "device.not_found": { deviceId: string };
     "device.unauthorized": Record<string, never>;
     "device_zones.invalid": {
-      field: "profileId" | "snapshot" | "selectedZoneIds" | "startingZoneId";
+      field: "profileId" | "selectedZoneIds" | "startingZoneId";
     };
     "device_zones.changed": Record<string, never>;
     "allergy.unanswered": { partyId: string };

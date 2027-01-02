@@ -82,7 +82,6 @@ async function save(f: Fixture, selectedZoneIds: string[], startingZoneId: strin
   return run((tx) =>
     VENUE_SERVICE.setDeviceZoneSelection(tx, f.deviceId, {
       profileId: current.profileId,
-      snapshot: current.snapshot,
       selectedZoneIds,
       startingZoneId,
     }),
@@ -265,7 +264,7 @@ describe("device zone selection", () => {
     expect(await read(f)).toMatchObject({ startingZoneId: f.terrace, startingZoneFrom: null });
   });
 
-  it.each(["profileId", "snapshot", "selectedZoneIds", "startingZoneId"] as const)(
+  it.each(["profileId", "selectedZoneIds", "startingZoneId"] as const)(
     "refuses malformed %s without writing",
     async (field) => {
       const f = await fixture();
@@ -273,7 +272,6 @@ describe("device zone selection", () => {
       for (const value of [null, 42, {}, []]) {
         const input = {
           profileId: current.profileId,
-          snapshot: current.snapshot,
           selectedZoneIds: [f.dining],
           startingZoneId: f.dining,
           [field]: value,
@@ -326,19 +324,19 @@ describe("device zone selection", () => {
     ).toBe(0);
   });
 
-  it("rejects a superseded snapshot and profile while allowing a fresh save", async () => {
+  it("accepts a later choice but rejects it after a profile switch", async () => {
     const f = await fixture();
     const current = await read(f);
     const input = {
       profileId: current.profileId,
-      snapshot: current.snapshot,
       selectedZoneIds: [f.dining],
       startingZoneId: f.dining,
     };
     await save(f, [f.terrace], f.terrace);
     await expect(
       run((tx) => VENUE_SERVICE.setDeviceZoneSelection(tx, f.deviceId, input)),
-    ).rejects.toMatchObject({ code: "device_zones.changed" });
+    ).resolves.toMatchObject(input);
+    expect(await read(f)).toMatchObject(input);
     await run((tx) =>
       tx
         .update(devices)
@@ -354,14 +352,12 @@ describe("device zone selection", () => {
     });
   });
 
-  it("refuses a forged profile with the current snapshot without storing its selection", async () => {
+  it("refuses a forged profile without storing its selection", async () => {
     const f = await fixture();
-    const current = await read(f);
     await expect(
       run((tx) =>
         VENUE_SERVICE.setDeviceZoneSelection(tx, f.deviceId, {
           profileId: f.secondProfileId,
-          snapshot: current.snapshot,
           selectedZoneIds: [f.dining],
           startingZoneId: f.dining,
         }),
@@ -387,27 +383,21 @@ describe("device zone selection", () => {
     });
   });
 
-  it("accepts only one concurrent save from a shared snapshot and refuses the other as changed", async () => {
+  it("accepts both concurrent choices and keeps the last write", async () => {
     const f = await fixture();
-    const current = await read(f);
-    const results = await Promise.allSettled(
+    const results = await Promise.all(
       [f.dining, f.terrace].map((zoneId) =>
         run((tx) =>
           VENUE_SERVICE.setDeviceZoneSelection(tx, f.deviceId, {
             profileId: f.profileId,
-            snapshot: current.snapshot,
             selectedZoneIds: [zoneId],
             startingZoneId: zoneId,
           }),
         ),
       ),
     );
-    expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
-    expect(results.filter((result) => result.status === "rejected")).toEqual([
-      { status: "rejected", reason: expect.objectContaining({ code: "device_zones.changed" }) },
-    ]);
-    const accepted = results.find((result) => result.status === "fulfilled")!;
-    expect(await read(f)).toEqual(accepted.value);
+    expect(results.map((r) => r.startingZoneId)).toEqual([f.dining, f.terrace]);
+    expect(await read(f)).toEqual(results[1]);
   });
 
   it("refuses a deleted or unknown device", async () => {
@@ -461,7 +451,6 @@ it("canonicalises UUID spelling and set order without changing the snapshot", as
   const after = await run((tx) =>
     VENUE_SERVICE.setDeviceZoneSelection(tx, f.deviceId, {
       profileId: f.profileId.toUpperCase(),
-      snapshot: before.snapshot,
       selectedZoneIds: [f.dining.toUpperCase(), f.terrace.toUpperCase()],
       startingZoneId: f.dining.toUpperCase(),
     }),
@@ -472,7 +461,11 @@ it("canonicalises UUID spelling and set order without changing the snapshot", as
 it("invalidates a snapshot after profile capability, zone wording or department changes", async () => {
   const f = await fixture();
   const current = await read(f);
-  const input = { ...current, selectedZoneIds: [f.dining], startingZoneId: f.dining };
+  const input = {
+    profileId: current.profileId,
+    selectedZoneIds: [f.dining],
+    startingZoneId: f.dining,
+  };
   await run((tx) =>
     tx
       .update(deviceProfiles)
@@ -482,12 +475,16 @@ it("invalidates a snapshot after profile capability, zone wording or department 
   expect((await read(f)).snapshot).not.toBe(current.snapshot);
   await expect(
     run((tx) => VENUE_SERVICE.setDeviceZoneSelection(tx, f.deviceId, input)),
-  ).rejects.toMatchObject({ code: "device_zones.changed" });
+  ).resolves.toMatchObject(input);
   const capability = await read(f);
   await run((tx) =>
     tx.update(floorZones).set({ name: "Dining upstairs" }).where(eq(floorZones.id, f.dining)),
   );
   expect((await read(f)).snapshot).not.toBe(capability.snapshot);
+  const renamed = await run((tx) => VENUE_SERVICE.setDeviceZoneSelection(tx, f.deviceId, input));
+  expect(renamed.zones).toContainEqual(
+    expect.objectContaining({ id: f.dining, name: "Dining upstairs" }),
+  );
   await run((tx) =>
     setProfileServiceAccess(tx, f.profileId, {
       departmentId: null,

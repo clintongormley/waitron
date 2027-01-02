@@ -133,7 +133,6 @@ it("a saved snapshot retires its warning before a refresh can fail", async () =>
   expect(app.leave.coordinator.isDirty()).toBe(true);
   form.acceptSaved({
     profileId: "profile",
-    snapshot: "scope",
     selectedZoneIds: ["bar", "room"],
     startingZoneId: "room",
   });

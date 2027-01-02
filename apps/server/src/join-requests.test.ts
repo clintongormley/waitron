@@ -913,10 +913,8 @@ describe("a returning disabled device", () => {
       await withTransaction(suite.db, async (tx) => {
         await tx.update(devices).set({ active: true }).where(eq(devices.id, deviceId));
         await approveDeviceProfiles(tx, deviceId, [other]);
-        const current = await VENUE_SERVICE.readDeviceZoneSelection(tx, deviceId);
         await VENUE_SERVICE.setDeviceZoneSelection(tx, deviceId, {
           profileId: original,
-          snapshot: current.snapshot,
           selectedZoneIds: [terrace.id],
           startingZoneId: terrace.id,
         });

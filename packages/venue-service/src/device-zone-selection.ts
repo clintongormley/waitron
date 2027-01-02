@@ -13,7 +13,7 @@ import { listServiceZones } from "./operations.js";
 import { readProfileServiceScopes, readProfileZones } from "./profile-access.js";
 import "./errors.js";
 
-type Field = "profileId" | "snapshot" | "selectedZoneIds" | "startingZoneId";
+type Field = "profileId" | "selectedZoneIds" | "startingZoneId";
 function invalid(field: Field): never {
   throw new AppError("device_zones.invalid", { field });
 }
@@ -122,16 +122,13 @@ export async function setDeviceZoneSelection(
   input: DeviceZoneSelectionInput,
 ): Promise<DeviceZoneSelection> {
   const profileId = uuid(input.profileId, "profileId");
-  if (typeof input.snapshot !== "string" || !/^[a-f0-9]{64}$/.test(input.snapshot))
-    invalid("snapshot");
   if (!Array.isArray(input.selectedZoneIds) || input.selectedZoneIds.length === 0)
     invalid("selectedZoneIds");
   const ids = input.selectedZoneIds.map((value) => uuid(value, "selectedZoneIds"));
   if (new Set(ids).size !== ids.length) invalid("selectedZoneIds");
   const start = uuid(input.startingZoneId, "startingZoneId");
   const current = await readDeviceZoneSelection(tx, deviceId);
-  if (current.profileId !== profileId || current.snapshot !== input.snapshot)
-    throw new AppError("device_zones.changed", {});
+  if (current.profileId !== profileId) throw new AppError("device_zones.changed", {});
   if (ids.some((id) => !current.zones.some((zone) => zone.id === id))) invalid("selectedZoneIds");
   if (!ids.includes(start)) invalid("startingZoneId");
   await tx

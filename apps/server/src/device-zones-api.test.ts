@@ -97,7 +97,6 @@ async function fixture(formFactor: "pos" = "pos") {
   expect(current.startingZoneId).not.toBeNull();
   const input: DeviceZoneSelectionInput = {
     profileId: current.profileId,
-    snapshot: current.snapshot,
     selectedZoneIds: current.selectedZoneIds,
     startingZoneId: current.startingZoneId!,
   };
@@ -163,7 +162,6 @@ describe("the device's zone preferences", () => {
     expect(current.json.zones.length).toBeGreaterThan(1);
     const saved = await f.request("PUT", {
       ...f.input,
-      snapshot: current.json.snapshot,
       selectedZoneIds: [chosen],
       startingZoneId: chosen,
     });
@@ -197,12 +195,11 @@ describe("the device's zone preferences", () => {
     expect(await count(f)).toBe(0);
   });
 
-  it("refuses a foreign zone or profile and a stale selection without writing", async () => {
+  it("refuses a foreign zone or profile and accepts a repeat save", async () => {
     const f = await fixture();
     for (const [input, code, status] of [
       [{ ...f.input, selectedZoneIds: [randomUUID()] }, "device_zones.invalid", 400],
       [{ ...f.input, profileId: randomUUID() }, "device_zones.changed", 409],
-      [{ ...f.input, snapshot: "a".repeat(64) }, "device_zones.changed", 409],
       [{ ...f.input, selectedZoneIds: [] }, "device_zones.invalid", 400],
       [{ ...f.input, startingZoneId: randomUUID() }, "device_zones.invalid", 400],
     ] as const) {
@@ -212,7 +209,7 @@ describe("the device's zone preferences", () => {
       expect(await count(f)).toBe(0);
     }
     expect((await f.request("PUT", f.input)).status).toBe(200);
-    expect((await f.request("PUT", f.input)).status).toBe(409);
+    expect((await f.request("PUT", f.input)).status).toBe(200);
     expect(await count(f)).toBe(1);
   });
 
@@ -285,8 +282,16 @@ describe("the device's zone preferences", () => {
               admittedStaffRoleIds: [],
             }),
           );
-        if (change === "selection")
-          await run((tx) => VENUE_SERVICE.setDeviceZoneSelection(tx, f.deviceId, f.input));
+        if (change === "selection") {
+          const { id } = await run((tx) => createZone(tx, { name: "Patio" }));
+          await run((tx) =>
+            VENUE_SERVICE.setDeviceZoneSelection(tx, f.deviceId, {
+              profileId: f.profileId,
+              selectedZoneIds: [id],
+              startingZoneId: id,
+            }),
+          );
+        }
         if (change === "scope")
           await suite.db
             .update(floorZones)
@@ -314,27 +319,24 @@ describe("the device's zone preferences", () => {
         const ordersBefore = await suite.db.select().from(workingOrders);
         proceed.resolve();
         const response = await pending;
-        expect(response.status).toBe(
-          change === "session" || change === "device"
-            ? 401
-            : change === "admission" || change === "profile-admission"
-              ? 403
-              : 409,
-        );
-        expect(response.json).toMatchObject({
-          error: {
-            code:
-              change === "session"
-                ? "session.required"
-                : change === "device"
-                  ? "device.unauthorized"
-                  : change === "payment"
-                    ? "device.payment_in_progress"
-                    : change === "admission" || change === "profile-admission"
-                      ? "device_profile.not_admitted"
-                      : "device_zones.changed",
-          },
-        });
+        if (change === "selection") {
+          expect(response.status).toBe(200);
+          expect(response.json).toMatchObject(f.input);
+          expect(
+            await run((tx) => VENUE_SERVICE.readDeviceZoneSelection(tx, f.deviceId)),
+          ).toMatchObject(f.input);
+        } else {
+          const [status, code] = {
+            session: [401, "session.required"],
+            device: [401, "device.unauthorized"],
+            payment: [409, "device.payment_in_progress"],
+            admission: [403, "device_profile.not_admitted"],
+            "profile-admission": [403, "device_profile.not_admitted"],
+            scope: [400, "device_zones.invalid"],
+            profile: [409, "device_zones.changed"],
+          }[change];
+          expect(response).toMatchObject({ status, json: { error: { code } } });
+        }
         expect(await count(f)).toBe(change === "selection" ? 1 : 0);
         expect(await suite.db.select().from(payments)).toEqual(paymentsBefore);
         expect(await suite.db.select().from(workingOrders)).toEqual(ordersBefore);

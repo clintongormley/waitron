@@ -422,6 +422,37 @@ describe("live device zones", () => {
     expect(el.shadowRoot!.querySelector("till-floor-screen")).not.toBeNull();
   });
 
+  it.each([false, true])("saves while submitting, card refusal %s", async (refused) => {
+    const setDeviceZones = refused
+      ? refusedSave(409, "device.payment_in_progress", {})
+      : vi.fn().mockResolvedValue(selection(["bar"], "bar"));
+    const { el } = await mount(selection(["bar", "shop"], "bar"), { setDeviceZones });
+    const dialog = await openZones(el);
+    await userEvent.click(
+      dialog.shadowRoot!.querySelector<HTMLInputElement>('input[name="shown-zone"][value="shop"]')!,
+    );
+    Object.assign(el, { submitting: true });
+    await userEvent.click(dialog.shadowRoot!.querySelector<HTMLElement>("[data-zones-save]")!);
+    expect(setDeviceZones).toHaveBeenCalledOnce();
+    if (refused) {
+      await vi.waitFor(() =>
+        expect(dialog.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
+          "A card payment on this device is still in progress.",
+        ),
+      );
+    } else {
+      await vi.waitFor(() =>
+        expect(el.shadowRoot!.querySelector("till-device-zones-dialog")).toBeNull(),
+      );
+    }
+    const ids = () => shell(el).counterZones.map((zone) => zone.id);
+    expect(ids()).toEqual(["bar", "shop"]);
+    Object.assign(el, { submitting: false });
+    await el.updateComplete;
+    await vi.waitFor(() => expect(ids()).toEqual(refused ? ["bar", "shop"] : ["bar"]));
+    expect(setDeviceZones).toHaveBeenCalledOnce();
+  });
+
   it("drops the departed operator's pending scope before allowing the new operator's zone", async () => {
     const { el, api } = await mount(selection(["bar", "shop"], "bar"));
     const store = counter(el)!.store;
@@ -560,7 +591,6 @@ describe("live device zones", () => {
     const dialog = await openZones(el);
     emit(dialog, "save-device-zones", {
       profileId: "profile",
-      snapshot: "scope",
       selectedZoneIds: ["bar", "room"],
       startingZoneId: "room",
     });
@@ -2681,7 +2711,7 @@ it("a basket created while settings save is out retains its zone and prices", as
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("till-floor-screen")).not.toBeNull());
   expect(counter(el)).toBeNull();
 });
-it("saves an exact selection and closes before reporting a failed follow-up read", async () => {
+it("saves an exact selection and closes without another read", async () => {
   const chosen = selection(["bar", "room"], "bar");
   const saved = selection(["bar", "room"], "room");
   const { el, api } = await mount(chosen, { setDeviceZones: vi.fn().mockResolvedValue(saved) });
@@ -2691,21 +2721,19 @@ it("saves an exact selection and closes before reporting a failed follow-up read
       'input[name="starting-zone"][value="room"]',
     )!,
   );
-  api.getDeviceZones.mockRejectedValue({ code: "device.not_found" });
+  api.getDeviceZones.mockClear();
   await userEvent.click(dialog.shadowRoot!.querySelector<HTMLElement>("[data-zones-save]")!);
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("till-device-zones-dialog")).toBeNull(),
   );
   expect(api.setDeviceZones).toHaveBeenCalledExactlyOnceWith({
     profileId: "profile",
-    snapshot: "scope",
     selectedZoneIds: ["bar", "room"],
     startingZoneId: "room",
   });
   expect(counter(el)?.selectedServiceZoneId).toBe("bar");
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.textContent).toContain("The zones could not be loaded."),
-  );
+  expect(api.getDeviceZones).not.toHaveBeenCalled();
+  expect(el.shadowRoot!.textContent).not.toContain("The zones could not be loaded.");
 });
 it("refuses hiding a zone with basket lines, while allowing only the future start to change", async () => {
   const { el, api } = await mount(selection(["bar", "room"], "bar"), {
@@ -5208,11 +5236,11 @@ describe("a handheld's zones", () => {
     );
     const dialog = el.shadowRoot!.querySelector("till-device-zones-dialog")!;
     await vi.waitFor(() => expect(dialog.loading).toBe(false));
+    api.getDeviceZones.mockClear();
     dialog.dispatchEvent(
       new CustomEvent("save-device-zones", {
         detail: {
           profileId: "profile",
-          snapshot: "scope",
           selectedZoneIds: ["garden"],
           startingZoneId: "garden",
         },
@@ -5225,6 +5253,7 @@ describe("a handheld's zones", () => {
     );
     expect(api.setDeviceZones).toHaveBeenCalledOnce();
     await vi.waitFor(() => expect(floor(el).zones.map((zone) => zone.id)).toEqual(["garden"]));
+    expect(api.getDeviceZones).not.toHaveBeenCalled();
   });
 
   it("a profile switch leaves the old Counter for the new profile's Floor", async () => {
@@ -6670,7 +6699,6 @@ describe("a handheld's zones", () => {
           new CustomEvent("save-device-zones", {
             detail: {
               profileId: "profile",
-              snapshot: "off-profile",
               selectedZoneIds: ["garden"],
               startingZoneId: "garden",
             },
@@ -6725,7 +6753,6 @@ describe("a handheld's zones", () => {
           new CustomEvent("save-device-zones", {
             detail: {
               profileId: "profile",
-              snapshot: "scope",
               selectedZoneIds: ["garden", "bar"],
               startingZoneId: "garden",
             },
@@ -6787,7 +6814,6 @@ describe("a handheld's zones", () => {
         new CustomEvent("save-device-zones", {
           detail: {
             profileId: "profile",
-            snapshot: "scope",
             selectedZoneIds: ["garden"],
             startingZoneId: "garden",
           },
@@ -7468,7 +7494,6 @@ describe("a handheld's zones", () => {
       new CustomEvent("save-device-zones", {
         detail: {
           profileId: "profile",
-          snapshot: "scope",
           selectedZoneIds: ["garden"],
           startingZoneId: "garden",
         },
