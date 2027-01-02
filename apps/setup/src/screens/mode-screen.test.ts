@@ -279,6 +279,10 @@ describe("setup-mode-screen", () => {
     await el.updateComplete;
     expect(events).toEqual([]);
     expect(q(el, "[data-test=live-warning]")).not.toBeNull();
+    const confirm = q(el, "[data-test=confirm-live]")!;
+    expect(confirm.getBoundingClientRect().right).toBe(
+      confirm.parentElement!.getBoundingClientRect().right,
+    );
     expect(q(el, "[data-test=choose-demo]")).toBeNull();
   });
 

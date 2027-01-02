@@ -1,3 +1,4 @@
+import { buttonsOverflow } from "@waitron/ui-core/button-row-style";
 import type { LitElement } from "lit";
 import type { WtButton, WtFormActions } from "@waitron/ui";
 
@@ -7,14 +8,7 @@ export async function mustStack(row: WtFormActions): Promise<boolean> {
   const buttons = [...row.querySelectorAll<WtButton>("wt-button")];
   await Promise.all([row, ...buttons].map((drawn) => drawn.updateComplete));
   const line = row.renderRoot.querySelector("[data-actions]")!;
-  const gap = parseFloat(getComputedStyle(line).columnGap);
-  let needed = -gap;
-  for (const button of buttons) {
-    button.style.cssText = "flex: none; width: max-content";
-    needed += button.getBoundingClientRect().width + gap;
-    button.style.cssText = "";
-  }
-  return needed > line.getBoundingClientRect().width;
+  return buttonsOverflow(line, buttons);
 }
 
 /** Calls `back` once, when the person is next back in this tab. */

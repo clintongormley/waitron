@@ -7,6 +7,8 @@ import {
   focusFirstInvalid,
   submitOnEnter,
   baseStyles,
+  buttonRowStyles,
+  fitButtonRow,
   pageTitleStyles,
 } from "@waitron/ui";
 import { formatAbsoluteTime } from "@waitron/shared";
@@ -49,6 +51,7 @@ export class SetupDoneScreen extends LitElement {
   static override styles = [
     helpLinkStyles,
     baseStyles,
+    buttonRowStyles,
     packWarningStyles,
     pageTitleStyles,
     statusStyles,
@@ -558,25 +561,25 @@ export class SetupDoneScreen extends LitElement {
           ? html`<p class="intro" data-test="clock-note" role="alert">${t(this.clockNote)}</p>`
           : nothing
       }
-      <wt-form-actions .error=${refusal ? t(this.clockNote!) : ""}>
-        <wt-button
-          slot="start"
-          data-test="clock-confirm"
-          variant="primary"
-          ?disabled=${this.clockTimes === undefined}
-          ?loading=${this.clockPress === "confirm"}
-          @click=${() => void this.#press("confirm")}
-          >${t("done.clock.confirm")}</wt-button
-        >
-        <wt-button
-          slot="start"
-          data-test="clock-this-device"
-          variant="secondary"
-          ?disabled=${this.clockTimes === undefined}
-          ?loading=${this.clockPress === "set"}
-          @click=${() => void this.#press("set")}
-          >${t("done.clock.this_device")}</wt-button
-        >
+      <wt-form-actions stacked .error=${refusal ? t(this.clockNote!) : ""}>
+        <div class="button-row" ${fitButtonRow()}>
+          <wt-button
+            data-test="clock-this-device"
+            variant="secondary"
+            ?disabled=${this.clockTimes === undefined}
+            ?loading=${this.clockPress === "set"}
+            @click=${() => void this.#press("set")}
+            >${t("done.clock.this_device")}</wt-button
+          >
+          <wt-button
+            data-test="clock-confirm"
+            variant="primary"
+            ?disabled=${this.clockTimes === undefined}
+            ?loading=${this.clockPress === "confirm"}
+            @click=${() => void this.#press("confirm")}
+            >${t("done.clock.confirm")}</wt-button
+          >
+        </div>
       </wt-form-actions>
     </section>`;
   }

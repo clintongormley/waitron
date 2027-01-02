@@ -41,11 +41,6 @@ export const paymentsScreenStyles = css`
   .stuck-section h2 {
     margin-top: 0;
   }
-  .check-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--wt-space-2);
-  }
   .check-actions + .list-refusal {
     margin-block-start: var(--wt-space-2);
   }

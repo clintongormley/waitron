@@ -5,6 +5,8 @@ import { customElement, property, state } from "lit/decorators.js";
 import { formatVenueZone, isUnreachableReadError } from "@waitron/dashboard-kit";
 import {
   baseStyles,
+  buttonRowStyles,
+  fitButtonRow,
   formMessage,
   formMessageStyles,
   saveFile,
@@ -26,6 +28,7 @@ const money = (value: string) => formatMoney(value, currentLocale());
 export class CopiedBillsList extends LitElement {
   static override styles = [
     baseStyles,
+    buttonRowStyles,
     formMessageStyles,
     css`
       @media (max-width: 48rem) {
@@ -48,11 +51,7 @@ export class CopiedBillsList extends LitElement {
       p {
         margin: 0 0 var(--wt-space-3);
       }
-      .controls {
-        display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: var(--wt-space-3);
+      .button-row {
         margin-bottom: var(--wt-space-4);
       }
       wt-data-table::part(value),
@@ -293,7 +292,7 @@ export class CopiedBillsList extends LitElement {
         ${this.timeZone ? fill("handover_intervals.zone", { zone: formatVenueZone(this.timeZone) }) : ""}
       </p>
       ${this.downloadError === null ? nothing : formMessage(codeMessage(this.downloadError))}
-      <div class="controls">
+      <div class="button-row tools" ${fitButtonRow()}>
         <wt-button .disabled=${this.loading} @click=${() => void this.#load()}
           >${t("copied_bills.refresh")}</wt-button
         >${

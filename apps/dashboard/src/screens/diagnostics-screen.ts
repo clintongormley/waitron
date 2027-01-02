@@ -25,6 +25,8 @@ import {
   formMessage,
   formMessageStyles,
   baseStyles,
+  buttonRowStyles,
+  fitButtonRow,
   ChangeObserver,
   pageTitleStyles,
   TickingClock,
@@ -65,6 +67,7 @@ const LEVELS = ["error", "warn", "info", "all"] as const;
 export class DiagnosticsScreen extends LitElement {
   static override styles = [
     baseStyles,
+    buttonRowStyles,
     ListRefusalActions.styles,
     formMessageStyles,
     FirstListRead.styles,
@@ -79,16 +82,15 @@ export class DiagnosticsScreen extends LitElement {
         margin: 0 0 var(--wt-space-4);
         color: var(--wt-color-text);
       }
+      .controls > .button-row {
+        width: 100%;
+      }
       .controls {
         display: flex;
         gap: var(--wt-space-2);
         align-items: center;
         flex-wrap: wrap;
         margin-bottom: var(--wt-space-4);
-      }
-      .log-actions {
-        display: flex;
-        gap: var(--wt-space-2);
       }
       .verbosity {
         color: var(--wt-color-text-muted);
@@ -781,10 +783,14 @@ export class DiagnosticsScreen extends LitElement {
       <h1 class="title">${t("diagnostics.title")}</h1>
       ${this.errorKey ? formMessage(codeMessage(this.errorKey)) : nothing}
       <div class="controls">
-        <wt-button variant="primary" data-test="raise-verbosity" @click=${() => void this.#raise()}>
-          ${t("diagnostics.verbosity.raise")}
-        </wt-button>
-        <div class="log-actions">
+        <div class="button-row tools" ${fitButtonRow()}>
+          <wt-button
+            variant="primary"
+            data-test="raise-verbosity"
+            @click=${() => void this.#raise()}
+          >
+            ${t("diagnostics.verbosity.raise")}
+          </wt-button>
           <wt-button
             variant="secondary"
             data-test="toggle-pause"

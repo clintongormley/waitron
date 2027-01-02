@@ -1,7 +1,7 @@
 import { css, html, nothing } from "lit";
 import { makeT, type TableCodesAvailability } from "@waitron/dashboard-kit";
 import { stringToCents } from "@waitron/shared";
-import { typedMoney } from "@waitron/ui";
+import { fitButtonRow, typedMoney } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-number-stepper.js";
 import { fill, t } from "../i18n/t.js";
@@ -41,7 +41,7 @@ export function missingPayment(
 
   return html`<div class="group" role="group" aria-labelledby="payment">
     <span id="payment">${t("table_codes.phone_payment_needs")}</span>
-    <div class="buttons">
+    <div class="button-row tools" ${fitButtonRow()}>
       ${
         payment.card
           ? nothing

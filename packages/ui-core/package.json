@@ -54,6 +54,7 @@
     "./nutrition-icons": "./src/nutrition-icons.ts",
     "./danger-icon": "./src/danger-icon.ts",
     "./danger-icon-paths": "./src/danger-icon-paths.ts",
+    "./button-row-style": "./src/button-row-style.ts",
     "./form-message-style": "./src/form-message-style.ts",
     "./components/dashboard-status-dot": "./src/components/dashboard-status-dot.ts",
     "./components/wt-disclosure": "./src/components/wt-disclosure.ts",
@@ -185,6 +186,10 @@
       "./danger-icon-paths": {
         "types": "./dist/types/danger-icon-paths.d.ts",
         "import": "./dist/danger-icon-paths.js"
+      },
+      "./button-row-style": {
+        "types": "./dist/types/button-row-style.d.ts",
+        "import": "./dist/button-row-style.js"
       },
       "./form-message-style": {
         "types": "./dist/types/form-message-style.d.ts",

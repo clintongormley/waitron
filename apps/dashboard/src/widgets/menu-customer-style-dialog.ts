@@ -18,6 +18,8 @@ import {
 } from "@waitron/shared";
 import {
   baseStyles,
+  buttonRowStyles,
+  fitButtonRow,
   EMPTY_REQUIRED,
   draftScopeFor,
   FormFeedback,
@@ -82,18 +84,13 @@ export class MenuCustomerStyleDialog extends LitElement {
   static override styles = [
     dashboardReadNoticeStyles,
     baseStyles,
+    buttonRowStyles,
     colourValueStyles,
     fixLineStyles,
     customerStyleCardStyles,
     css`
       .style-choice {
         display: grid;
-        gap: var(--wt-space-2);
-      }
-      .style-controls {
-        display: inline-flex;
-        flex-wrap: wrap;
-        align-items: center;
         gap: var(--wt-space-2);
       }
       .layout {
@@ -713,7 +710,7 @@ export class MenuCustomerStyleDialog extends LitElement {
               void this.#choose(event.detail.value);
             }}
           ></wt-combobox>
-          <div class="style-controls">
+          <div class="button-row tools" ${fitButtonRow()}>
             <wt-button
               variant="secondary"
               href=${this.#href(selected.id, true)}

@@ -265,8 +265,10 @@ it("offers Download only with report.export", async () => {
   const without = await mount(stubApi());
   expect(without.shadowRoot!.querySelector("[data-test=download]")).toBeNull();
   const withExport = await mount(stubApi(), true);
-  expect(withExport.shadowRoot!.querySelector("[data-test=download]")!.textContent!.trim()).toBe(
-    "Download spreadsheet",
+  const download = withExport.shadowRoot!.querySelector("[data-test=download]")!;
+  expect(download.textContent!.trim()).toBe("Download spreadsheet");
+  expect(download.getBoundingClientRect().left).toBe(
+    download.previousElementSibling!.getBoundingClientRect().right + 8,
   );
 });
 

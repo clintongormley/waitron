@@ -93,11 +93,21 @@ describe("diagnostics-screen", () => {
         api: stubApi(),
       });
       const search = page.getByRole("searchbox", { name: t("diagnostics.filter.search") });
+      const logging = q(el, "[data-test=raise-verbosity]")!;
       await expect.element(search).toBeVisible();
       await document.fonts.ready;
-      expect(q(el, "[data-test=clear]")!.getBoundingClientRect().top).toBe(
-        q(el, "[data-test=toggle-pause]")!.getBoundingClientRect().top,
-      );
+      const pause = q(el, "[data-test=toggle-pause]")!;
+      const clear = q(el, "[data-test=clear]")!;
+      expect(logging.nextElementSibling).toBe(pause);
+      expect(pause.nextElementSibling).toBe(clear);
+      await vi.waitFor(() => {
+        const first = logging.getBoundingClientRect();
+        const last = clear.getBoundingClientRect();
+        if (last.top === first.top) expect(last.left).toBe(pause.getBoundingClientRect().right + 8);
+        else
+          for (const button of [logging, pause, clear])
+            expect(button.clientWidth).toBe(logging.parentElement!.clientWidth);
+      });
       const input = search.element() as HTMLInputElement;
       const style = getComputedStyle(input);
       const metrics = document.createElement("canvas").getContext("2d")!;

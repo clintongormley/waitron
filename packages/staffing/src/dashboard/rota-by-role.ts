@@ -6,7 +6,7 @@ import { todayStyles } from "./rota-today.js";
 import type { RosterBreach } from "@waitron/workforce/roster-validation";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { baseStyles } from "@waitron/ui";
+import { baseStyles, fitButtonRow } from "@waitron/ui";
 import { periodColourStyles } from "@waitron/venue-service/painter";
 
 import type { RotaWeek, StaffRole } from "../staffing-types.js";
@@ -335,7 +335,7 @@ export function unpainted(
           </p>`
         : nothing
     }
-    <div class="actions">
+    <div class="button-row tools" ${fitButtonRow()}>
       ${
         target && host.canOpenStaffing
           ? staffingLink(

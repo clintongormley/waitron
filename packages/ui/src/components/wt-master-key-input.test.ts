@@ -582,14 +582,18 @@ test("a field taken off the page leaves its scope and forgets its key", async ()
 
 test("paints the field, its button and its messages from tokens", async () => {
   const { el } = await field();
+  host.style.width = "720px";
   host.style.setProperty("--wt-space-2", "7px");
   host.style.setProperty("--wt-tap-min", "51px");
   host.style.setProperty("--wt-color-danger", "rgb(16, 17, 18)");
   await type(el, `${KEY}2`);
-  const choose = getComputedStyle(el.shadowRoot!.querySelector(".choose")!);
-  expect(choose.marginTop).toBe("7px");
-  expect(getComputedStyle(el.shadowRoot!.querySelector(".controls")!).columnGap).toBe("7px");
-  expect(getComputedStyle(el.shadowRoot!.querySelector(".scan")!).marginTop).toBe("7px");
+  expect(buttonNamed(el, EN.button)!.getBoundingClientRect().left).toBe(
+    buttonNamed(el, EN.scan)!.getBoundingClientRect().right + 7,
+  );
+  const row = getComputedStyle(el.shadowRoot!.querySelector(".button-row")!);
+  expect(row.marginTop).toBe("7px");
+  expect(row.columnGap).toBe("7px");
+  expect(row.rowGap).toBe("7px");
   expect(getComputedStyle(inner(el)).minWidth).toBe("51px");
   expect(getComputedStyle(inner(el).shadowRoot!.querySelector("[data-error]")!).color).toBe(
     "rgb(16, 17, 18)",

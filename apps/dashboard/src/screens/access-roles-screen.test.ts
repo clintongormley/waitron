@@ -158,9 +158,30 @@ it("keeps the role editor's buttons and title spaced apart", async () => {
   const toolbar = el.shadowRoot!.querySelector(".toolbar")!;
   const title = el.shadowRoot!.querySelector("h1")!;
   expect(q(el, "reload")).toBeNull();
+  const tools = ["back", "copy", "delete"].map((id) => q(el, id));
+  expect([...toolbar.children]).toEqual(tools);
+  let left = toolbar.getBoundingClientRect().left;
+  for (const tool of tools) {
+    const box = tool.getBoundingClientRect();
+    expect(box.left).toBeCloseTo(left, 0);
+    left = box.right + 8;
+  }
   expect(getComputedStyle(toolbar).marginBlockStart).toBe("16px");
   expect(toolbar.getBoundingClientRect().top - title.getBoundingClientRect().bottom).toBe(16);
   expect(getComputedStyle(title).marginBlockEnd).toBe("16px");
+});
+it("stacks every role tool at full width only while the whole row cannot fit", async () => {
+  const { el } = await mount();
+  await edit(el, "accounts");
+  const row = el.shadowRoot!.querySelector<HTMLElement>(".toolbar")!;
+  const boxes = () => [...row.children].map((tool) => tool.getBoundingClientRect());
+  row.style.width = "240px";
+  await vi.waitFor(() => expect(boxes().map((box) => box.width)).toEqual([240, 240, 240]));
+  const [back, copy, remove] = boxes();
+  expect(copy!.top).toBeGreaterThan(back!.bottom);
+  expect(remove!.top).toBeGreaterThan(copy!.bottom);
+  row.style.width = "500px";
+  await vi.waitFor(() => expect(new Set(boxes().map((box) => box.top)).size).toBe(1));
 });
 it("does not offer Staff roles when the viewer cannot open it", async () => {
   const { el } = await mount({}, ["person.admin"]);

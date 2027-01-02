@@ -1,3 +1,4 @@
+import { buttonRowStyles, fitButtonRow } from "@waitron/ui/src/button-row-styles.js";
 import { detailListStyles, detailRow } from "@waitron/ui/src/detail-list.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
 import { repeat } from "lit/directives/repeat.js";
@@ -48,7 +49,6 @@ import {
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-icon.js";
-
 import "@waitron/ui/src/components/wt-count-badge.js";
 
 export const approvalStyles = css`
@@ -67,15 +67,7 @@ export const approvalStyles = css`
   article time {
     font-size: var(--wt-font-size-md);
   }
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--wt-space-2);
-  }
-  .actions > * {
-    flex: 1;
-    min-inline-size: 0;
-  }
+  ${buttonRowStyles}
   @container approvals (min-width: 500px) {
     .actions > * {
       flex: 0 0 auto;
@@ -168,7 +160,6 @@ export function requestedTimes(item: CorrectionItem, locale?: string) {
     .join("\u00a0· ");
 }
 
-/** Everything a request's card shows, the worker's time included. */
 function shownFacts(item: CorrectionItem): string {
   const time = (change: AttendanceChange) => [change.target, change.at, change.offsetMinutes];
   return JSON.stringify([
@@ -324,7 +315,6 @@ export interface ApprovalHandlers {
   approveDays(days: FinishedAttendanceDay[]): void;
 }
 
-/** Answers the queue's and the correction dialog's events on the page that holds them. */
 export function onApprovalEvents(host: HTMLElement, handlers: ApprovalHandlers): void {
   const on = <T>(type: string, handler: (detail: T) => void) =>
     host.addEventListener(type, (event) => {
@@ -437,6 +427,7 @@ export class HoursApprovalQueue extends LitElement {
       }
       [data-disputed] .actions {
         display: grid;
+        gap: var(--wt-space-2);
         max-inline-size: 100%;
         grid-template-columns: minmax(0, 1fr);
       }
@@ -700,6 +691,18 @@ export class HoursApprovalQueue extends LitElement {
       this.dashboard ? action + ": " + name + ", " + this.#shortDate(date) : nothing;
     const decline = this.#t("hours.decline") + (this.dashboard ? "…" : "");
     const editHref = this.requestEditHref?.(item, date);
+    const approve =
+      take || (!disputed && settle("approve"))
+        ? html`<wt-button
+            .loading=${this.decision?.action === "approve" && this.decision.id === "hours-" + item.id}
+            aria-label=${buttonName(take ? this.#t("hours.take_worker_time", { name: worker, hours: takenHours }) : this.#t("hours.approve"))}
+            data-approve-request
+            variant=${blocked || disputed ? "secondary" : "primary"}
+            .disabled=${blocked}
+            @click=${(event: Event) => this.#emit(event, "hours-approval-settle", { item, action: "approve" })}
+            >${take ? approvalChoiceLabel(this.#t("hours.take_worker_time", { name: worker }), takenHours) : this.#t("hours.approve")}</wt-button
+          >`
+        : nothing;
     return html`<article data-approval=${"hours-" + item.id} ?data-disputed=${disputed}>
       <header>
         ${this.dashboard ? html`<h3 data-approval-name tabindex="-1">${name}</h3>` : html`<strong data-approval-name>${name}</strong>`}
@@ -715,9 +718,13 @@ export class HoursApprovalQueue extends LitElement {
       </dl>
       ${disputed ? nothing : quoted(item.reason)}
       ${!disputed && !item.readyToApply && this.incompatibleTimes ? html`<p>${this.incompatibleTimes}</p>` : nothing}
-      <div class="actions">
+      <div
+        class=${disputed ? "actions" : "actions button-row"}
+        ${disputed ? nothing : fitButtonRow()}
+      >
         ${keep ? html`<wt-button .loading=${this.decision?.action === "keep" && this.decision.id === "hours-" + item.id} aria-label=${buttonName(keptHours ? this.#t("hours.keep_clocked", { hours: keptHours }) : this.#t("hours.count_none"))} variant="secondary" .disabled=${blocked} @click=${(event: Event) => this.#emit(event, "hours-approval-settle", { item, action: "keep" })}>${keep.times.length ? approvalChoiceLabel(this.#t("hours.keep_clocked"), keptHours) : this.#t("hours.count_none")}</wt-button>` : nothing}
-        ${take || (!disputed && settle("approve")) ? html`<wt-button .loading=${this.decision?.action === "approve" && this.decision.id === "hours-" + item.id} aria-label=${buttonName(take ? this.#t("hours.take_worker_time", { name: worker, hours: takenHours }) : this.#t("hours.approve"))} data-approve-request variant=${blocked || disputed ? "secondary" : "primary"} .disabled=${blocked} @click=${(event: Event) => this.#emit(event, "hours-approval-settle", { item, action: "approve" })}>${take ? approvalChoiceLabel(this.#t("hours.take_worker_time", { name: worker }), takenHours) : this.#t("hours.approve")}</wt-button>` : nothing}
+        ${disputed ? approve : nothing}
+        ${settle("decline") ? html`<wt-button aria-label=${buttonName(this.#t("hours.decline"))} .loading=${this.decision?.action === "decline" && this.decision.id === "hours-" + item.id} variant="secondary" .disabled=${blocked} @click=${(event: Event) => this.#emit(event, "hours-approval-settle", { item, action: "decline" })}>${decline}</wt-button>` : nothing}
         ${
           canEdit(this.personId, item)
             ? html`<wt-button
@@ -739,7 +746,7 @@ export class HoursApprovalQueue extends LitElement {
               >`
             : nothing
         }
-        ${settle("decline") ? html`<wt-button aria-label=${buttonName(this.#t("hours.decline"))} .loading=${this.decision?.action === "decline" && this.decision.id === "hours-" + item.id} variant="secondary" .disabled=${blocked} @click=${(event: Event) => this.#emit(event, "hours-approval-settle", { item, action: "decline" })}>${decline}</wt-button>` : nothing}
+        ${disputed ? nothing : approve}
       </div>
     </article>`;
   }

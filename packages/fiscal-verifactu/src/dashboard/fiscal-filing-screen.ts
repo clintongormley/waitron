@@ -13,6 +13,8 @@ import {
   saveFile,
   EMPTY_REQUIRED,
   baseStyles,
+  buttonRowStyles,
+  fitButtonRow,
   formMessage,
   formMessageStyles,
   ChangeObserver,
@@ -471,6 +473,7 @@ function warnings(
 export class FiscalFilingScreen extends LitElement {
   static override styles = [
     baseStyles,
+    buttonRowStyles,
     formMessageStyles,
     pageTitleStyles,
     firstReadNoticeStyles,
@@ -500,12 +503,6 @@ export class FiscalFilingScreen extends LitElement {
       }
       [data-first-read-failed] + .actions {
         margin-top: var(--wt-space-3);
-      }
-      .actions {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--wt-space-2) var(--wt-space-3);
       }
       .changed {
         margin-top: var(--wt-space-2);
@@ -1370,32 +1367,34 @@ export class FiscalFilingScreen extends LitElement {
     return html`<h1>${t("fiscal_filing.title")}</h1>
       ${failure ? firstReadNotice(failure.unreachable ? "unreachable" : { failed: failure.message }, readStateCopy(currentLocale()), () => this.#read(), true, this.loading) : nothing}
       ${formMessage(this.exportError)}
-      <div class="actions" data-state=${state}>
+      <div class="actions with-button-row" data-state=${state}>
         ${
           overview === null
             ? nothing
-            : html`<span class="muted" data-test="read-at"
-                >${t("fiscal_filing.read_at", { time: minute(overview.readAt) })}</span
-              >`
+            : html`<span class="muted" data-test="read-at">
+                ${t("fiscal_filing.read_at", { time: minute(overview.readAt) })}
+              </span>`
         }
-        <wt-button
-          variant="secondary"
-          data-test="refresh"
-          ?loading=${this.loading}
-          @click=${() => {
-            this.#again.forgetSent();
-            void this.#read();
-          }}
-          >${t("fiscal_filing.refresh")}</wt-button
-        >
-        <wt-button
-          variant="secondary"
-          data-test="export"
-          ?disabled=${overview === null}
-          ?loading=${this.exporting}
-          @click=${() => void this.#export()}
-          >${t("fiscal_filing.export")}</wt-button
-        >
+        <div class="button-row tools" ${fitButtonRow()}>
+          <wt-button
+            variant="secondary"
+            data-test="refresh"
+            ?loading=${this.loading}
+            @click=${() => {
+              this.#again.forgetSent();
+              void this.#read();
+            }}
+            >${t("fiscal_filing.refresh")}</wt-button
+          >
+          <wt-button
+            variant="secondary"
+            data-test="export"
+            ?disabled=${overview === null}
+            ?loading=${this.exporting}
+            @click=${() => void this.#export()}
+            >${t("fiscal_filing.export")}</wt-button
+          >
+        </div>
       </div>
       ${
         this.caseChanged

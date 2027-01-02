@@ -1,6 +1,7 @@
 import { LitElement, type PropertyValues, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { formMessage, formMessageStyles } from "./wt-form-actions.js";
+import { buttonRowStyles, fitButtonRow } from "../button-row-styles.js";
 import { baseStyles } from "../base-styles.js";
 import { saveFileUrl } from "../save-file.js";
 import "./wt-button.js";
@@ -43,6 +44,7 @@ export interface MasterKeyUsedDetail {
 export class WtMasterKeyBox extends LitElement {
   static override styles = [
     baseStyles,
+    buttonRowStyles,
     formMessageStyles,
     css`
       :host {
@@ -69,11 +71,7 @@ export class WtMasterKeyBox extends LitElement {
         color: var(--wt-color-text);
         overflow-wrap: anywhere;
       }
-      .actions {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--wt-space-2);
+      .button-row {
         margin: var(--wt-space-3) 0;
       }
       .copied {
@@ -165,7 +163,7 @@ export class WtMasterKeyBox extends LitElement {
               </span>`,
             )
       }
-      <div class="actions">
+      <div class="button-row tools" ${fitButtonRow()}>
         ${
           url === undefined
             ? nothing
@@ -191,14 +189,14 @@ export class WtMasterKeyBox extends LitElement {
           @click=${(event: Event) => void this.#copyKey(event, key)}
           >${copy.copy}</wt-button
         >
-        ${
-          this.feedback && copy[this.feedback]
-            ? html`<p class="copied" data-test=${this.feedback} role="status">
-                ${copy[this.feedback]}
-              </p>`
-            : nothing
-        }
-      </div>`;
+      </div>
+      ${
+        this.feedback && copy[this.feedback]
+          ? html`<p class="copied" data-test=${this.feedback} role="status">
+              ${copy[this.feedback]}
+            </p>`
+          : nothing
+      }`;
   }
 }
 

@@ -264,6 +264,11 @@ describe("approvals-screen", () => {
     ]) {
       const buttons = find(el, '[data-test="' + id + '"]')!.querySelectorAll("wt-button");
       expect(buttons).toHaveLength(2);
+      expect(buttons[1]!.dataset.test).toBe("approve-" + id);
+      expect(buttons[1]!.getBoundingClientRect().right).toBeCloseTo(
+        buttons[1]!.parentElement!.getBoundingClientRect().right,
+        0,
+      );
       for (const button of buttons) {
         expect(button.shadowRoot!.querySelector("button")!.ariaLabel).toBe(
           `${button.textContent!.trim().replace("…", "")}: ${request}`,

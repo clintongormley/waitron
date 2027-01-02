@@ -642,7 +642,8 @@ Pass `incompatibleTimes` to explain why you cannot approve a request with `ready
 Pass `dashboardHours` the translated **Hours** heading. Disputes appear in that list with an
 amber label. Use `approvalHeading(id, title, count)` with `approvalStyles` for the same
 count badge on each schedule list. Wrap each request in an `article` with a `header` for the
-name and date and an `.actions` row for the decision buttons. Give each button an accessible
+name and date and an `actions button-row` row with `fitButtonRow()` for the decision buttons,
+Decline first and Approve last. Give each button an accessible
 name that includes its action, the person and the date.
 
 Set `busy` across the page while saving. Pass `decision` with the card’s `data-approval` id and
@@ -1299,7 +1300,7 @@ What each element sends, and what its code does not show at a glance:
   current page heading without passing Close to the enclosing window.
   A list read owns its own feedback.
 - `wt-master-key-box`: nothing is drawn until `copy` and `masterKey` are set; the screen owns the
-  button that carries on. Call `download()` to start the same download as the button when the PDF is ready. Set `copy.downloaded` for a status message in the same place as
+  button that carries on. Download, Print and Copy use the shared tools row. Call `download()` to start the same download as the button when the PDF is ready. Set `copy.downloaded` for a status message below the buttons in the same place as
   `copy.copied` when the download starts. `wt-master-key-used` — `{ action }`, for Download, a Print whose window
   opened and a Copy the browser accepted. A refused Copy or Print shows `copyFailed` or
   `printFailed` on the shared red line above the buttons.
@@ -1309,7 +1310,7 @@ What each element sends, and what its code does not show at a glance:
   key, PDF and a `signOut` function. Pass the key, its name and a URL for the PDF to the same box.
   The screen owns the URL. Call `signOut` after rendering the key, even if the screen closed before
   it could render. If sign-out fails, keep the key visible and retry only `signOut`.
-- `wt-master-key-input`: put a hint in `slot="hint"` to show it between the field and the buttons. Set `readPack` to `loadRecoveryPackReader` and `maxPdfBytes` to
+- `wt-master-key-input`: Scan and Choose PDF sit together on the left and stack at full width on a narrow phone when they do not fit. Put a hint in `slot="hint"` to show it between the field and the buttons. Set `readPack` to `loadRecoveryPackReader` and `maxPdfBytes` to
   `MAX_PACK_PDF`: until it is set every PDF is refused. Nothing is drawn until `copy` is set
   (`MASTER_KEY_FIELD_WORDS`). The field calls `wrongKey(null)` for a mistyped 28-symbol key. A server's refusal of the key goes in `error`, worded by the host and
   cleared on `wt-change`. A test awaits `pdfRead` rather than polling. It stops its scanner's
@@ -3715,6 +3716,36 @@ actions) is in [DESIGN.md](../../DESIGN.md) → Typography, Layout and Component
 - `packages/ui/src/settings-card.ts` (`settingsCard`, `settingsRows`) draws each fact and
   its label ([Hierarchy](../../DESIGN.md#hierarchy)); on wide screens the label column is
   `--wt-settings-label-width` wide.
+
+### Standalone button rows
+
+For window buttons, follow [Button row and pinned footer](../../DESIGN.md#button-row-and-pinned-footer). Stack equal answers in a window that asks one question.
+
+Add `buttonRowStyles` from `@waitron/ui` to your Lit styles. For plain HTML, include
+`BUTTON_ROW_STYLE` from `@waitron/ui-core/button-row-style` in the page styles.
+
+In Lit, put `${fitButtonRow()}` on the `button-row` wrapper. You can import both
+`buttonRowStyles` and `fitButtonRow` from `@waitron/ui-core/button-row-style` or `@waitron/ui`.
+Make each visible button a direct child. Use `wt-button`, `button` or the class `button`
+for a link that starts an action or looks like a button. Leave plain navigation links unmarked.
+A button with a help badge can sit inside a span alongside its badge.
+
+If you position a popover by its height, call `fitButtonRowNow(row)` from the same
+module after you show the popover and before you measure it. Otherwise the buttons
+can stack after you position the popover and push its bottom off the screen.
+
+- For tools you can use again, add the class `tools` to the wrapper. Put Back first
+  and Delete last. The tools stay together at the left.
+- For answers, put the main one last. Give the way out, such as Cancel, the attribute
+  `data-exit`. It stays at the left, with a secondary danger button beside it.
+  The other answers group at the right. Below 600 px a pair takes the two edges.
+
+The row measures its own width. Below 600 px, if two or more buttons cannot fit
+on one line, they stack at full width in the order you wrote them.
+
+To put actions beside a heading, give their parent the class `with-button-row`. Put the
+heading first and the `button-row` second. The buttons stay together at the right until
+the row wraps below the heading, where it fills the line.
 
 ### One action per row or card — matching what it actually opens
 

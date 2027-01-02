@@ -6,6 +6,8 @@ import {
   formMessage,
   formMessageStyles,
   baseStyles,
+  buttonRowStyles,
+  fitButtonRow,
   pageTitleStyles,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-card.js";
@@ -86,6 +88,7 @@ export class CloudServicesScreen extends LitElement {
     refusalActionStyles,
     cloudEndingMenusStyles,
     backupFrontStyles,
+    buttonRowStyles,
     copyRowStyles,
     serviceRowStyles,
     css`
@@ -132,18 +135,6 @@ export class CloudServicesScreen extends LitElement {
       .muted {
         color: var(--wt-color-text-muted);
       }
-      .actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--wt-space-3);
-      }
-      @media (width <= 480px) {
-        .reconnection-actions {
-          flex-direction: column;
-          align-items: flex-start;
-        }
-      }
-
       a {
         color: var(--wt-color-primary-text);
         display: inline-flex;
@@ -887,7 +878,7 @@ export class CloudServicesScreen extends LitElement {
                   >${t("cloud.emergency_sign_in")}</wt-button
                 >`
         }
-        <div class="actions">
+        <div class="button-row">
           <a href="/backup?recovery-pack=make">${t("cloud.emergency_print_pack")}</a>
         </div>
       `,
@@ -1166,10 +1157,12 @@ export class CloudServicesScreen extends LitElement {
         ${
           restored
             ? s.isPrimary
-              ? html`<div class="actions reconnection-actions">${action()}${connect}</div>`
+              ? html`<div class="button-row" ${fitButtonRow()}>${connect}${action()}</div>`
               : nothing
             : html`<div class="act">
-                <div class="buttons">${connect} ${open} ${pairing.cloudSignup(s)}</div>
+                <div class="button-row tools" ${fitButtonRow()}>
+                  ${connect} ${open} ${pairing.cloudSignup(s)}
+                </div>
               </div>`
         }
       `;

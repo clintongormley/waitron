@@ -1,7 +1,8 @@
 import { css } from "lit";
-import { visuallyHiddenStyles } from "@waitron/ui";
+import { buttonRowStyles, visuallyHiddenStyles } from "@waitron/ui";
 
 export const boxStatusStyles = css`
+  ${buttonRowStyles}
   :host {
     display: block;
     container-type: inline-size;
@@ -60,7 +61,9 @@ export const boxStatusStyles = css`
   .box-restart[data-stopping] {
     grid-column: 1 / -1;
     display: grid;
-    grid-template-columns: var(--wt-space-3) calc(var(--wt-space-4) * 13) minmax(0, 1fr) auto;
+    grid-template-columns:
+      var(--wt-space-3) calc(var(--wt-space-4) * 13) minmax(var(--wt-row-field-min-width), 1fr)
+      auto;
     grid-template-areas: "dot name words actions";
     gap: var(--wt-space-3);
     align-items: start;
@@ -117,29 +120,20 @@ export const boxStatusStyles = css`
   }
   .actions {
     grid-area: actions;
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--wt-space-2);
-    align-items: center;
-    justify-content: flex-end;
   }
   @container (min-width: 601px) and (max-width: 1100px) {
-    .rows > li:has(.clock-check-action) .actions,
-    :is(.box-restart, [data-test="row-upgrade"]) .actions:has(wt-button ~ wt-button) {
-      justify-content: flex-start;
-    }
     .rows > li:has(.clock-check-action),
     .rows > li:has([data-test="clock-confirm"]),
-    :is(.box-restart[data-stopping], [data-test="row-upgrade"]):has(
-      .actions wt-button ~ wt-button
-    ) {
+    [data-test="row-upgrade"]:has(.actions wt-button ~ wt-button) {
+      grid-template-areas: "dot name words words" ". . actions actions";
+    }
+  }
+  @container (min-width: 601px) and (max-width: 1290px) {
+    .box-restart[data-stopping]:has(.actions wt-button ~ wt-button) {
       grid-template-areas: "dot name words words" ". . actions actions";
     }
   }
   @container (min-width: 601px) and (max-width: 880px) {
-    .actions {
-      justify-content: flex-start;
-    }
     :is(.rows > li, .box-network, .box-restart[data-stopping]):has(.actions > *) {
       grid-template-areas: "dot name words words" ". . actions actions";
     }
@@ -156,7 +150,6 @@ export const boxStatusStyles = css`
       row-gap: var(--wt-space-1);
     }
     .actions {
-      justify-content: flex-start;
       margin-top: var(--wt-space-1);
     }
   }
@@ -173,8 +166,7 @@ export const boxStatusStyles = css`
   }
   /* Room for the half of its help badge that hangs past its end, help on or off, so the
        badge never covers a Go to after it and turning help on moves nothing. */
-  .clock-confirm-action,
-  .retry:not(:last-child) {
+  .button-row:not([data-stacked]) > :is(.clock-check-action, .retry):not(:last-child) {
     margin-inline-end: max(0px, calc(var(--wt-help-badge-target) / 2 - var(--wt-space-2)));
   }
   .other {
@@ -205,7 +197,6 @@ export const boxStatusStyles = css`
     opacity: var(--wt-opacity-disabled);
   }
   .box-network,
-  .box-upgrades,
   .box-restart {
     margin: 0 0 var(--wt-space-4);
   }
@@ -213,25 +204,14 @@ export const boxStatusStyles = css`
     margin-bottom: var(--wt-space-4);
   }
   .power {
-    align-items: center;
     margin-block-end: var(--wt-space-4);
-    display: flex;
-    flex-wrap: wrap;
+  }
+  .power:not(.button-row) {
+    display: grid;
     gap: var(--wt-space-2);
   }
   .power h2 {
     ${visuallyHiddenStyles}
-  }
-  .power :is(.box-restart, .actions, .box-upgrades) {
-    display: contents;
-  }
-  .power .actions > :first-child:not(wt-button) {
-    order: -1;
-    flex-basis: 100%;
-    margin: 0 0 var(--wt-space-1);
-  }
-  .power a {
-    white-space: nowrap;
   }
   .spinner {
     grid-area: dot;
@@ -243,17 +223,12 @@ export const boxStatusStyles = css`
   .box-restart [role="status"] {
     margin: 0;
   }
-  @container (min-width: 881px) {
-    .power a {
-      margin-inline-start: calc(-1 * var(--wt-space-1));
-    }
-  }
   :is(.wifi-action, .restart-action) wt-help-tooltip {
     inset-inline-end: var(--wt-space-1);
   }
 
   .box-restart[data-stopping] .actions > [role="alert"] {
-    margin: 0 0 var(--wt-space-1);
+    margin: 0 0 var(--wt-space-3);
   }
   .words a,
   .box-restart a {

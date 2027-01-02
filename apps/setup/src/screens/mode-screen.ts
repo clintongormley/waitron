@@ -1,11 +1,10 @@
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, pageTitleStyles } from "@waitron/ui";
+import { baseStyles, buttonRowStyles, fitButtonRow, pageTitleStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-choice-row.js";
 import "@waitron/ui/src/components/wt-switch.js";
-import { actionsStyles } from "../form-styles.js";
 import { dispatchSetupGoto, dispatchSetupPatch } from "../events.js";
 import { t } from "../i18n/t.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
@@ -19,7 +18,7 @@ export class SetupModeScreen extends LitElement {
   static override styles = [
     baseStyles,
     pageTitleStyles,
-    actionsStyles,
+    buttonRowStyles,
     css`
       :host {
         display: block;
@@ -54,6 +53,7 @@ export class SetupModeScreen extends LitElement {
         font-weight: var(--wt-font-weight-bold);
       }
 
+      .button-row,
       .confirm {
         margin-top: var(--wt-space-4);
       }
@@ -229,8 +229,12 @@ export class SetupModeScreen extends LitElement {
           .checked=${this.understood}
           @wt-change=${(e: CustomEvent<{ checked: boolean }>) => this.#onUnderstood(e)}
         ></wt-switch>
-        <div class="actions">
-          <wt-button variant="ghost" data-test="live-cancel" @click=${() => this.#cancelLive()}
+        <div class="button-row" ${fitButtonRow()}>
+          <wt-button
+            data-exit
+            variant="ghost"
+            data-test="live-cancel"
+            @click=${() => this.#cancelLive()}
             >${t("mode.confirm.back")}</wt-button
           >
           <wt-button

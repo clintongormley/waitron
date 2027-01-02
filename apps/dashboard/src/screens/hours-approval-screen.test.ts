@@ -571,11 +571,13 @@ it.each([
         expect(approve.width).toBe(
           8 * parseFloat(getComputedStyle(document.documentElement).fontSize),
         );
-      else
-        expect(approve.width).toBeCloseTo(
-          button(m.view, "Decline…")!.getBoundingClientRect().width,
-          0,
-        );
+      else {
+        const decline = button(m.view, "Decline…")!.getBoundingClientRect();
+        const edit = button(m.view, "Edit")!.getBoundingClientRect();
+        expect(edit.width).toBeLessThan(Math.min(decline.width, approve.width));
+        expect(edit.left).toBeCloseTo(decline.right + 8, 0);
+        expect(approve.left).toBeCloseTo(edit.right + 8, 0);
+      }
       if (!oneLine) expect(parts[1]!.top).toBeGreaterThanOrEqual(parts[0]!.bottom);
     } finally {
       await page.viewport(size.width, size.height);

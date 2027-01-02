@@ -673,6 +673,26 @@ describe("Select days", () => {
     expect(line.fill).toBe("none");
   });
 
+  it("keeps Clear before Done and Make a special day in the Spanish phone layout", async () => {
+    const viewport = [innerWidth, innerHeight] as const;
+    onTestFinished(() => page.viewport(...viewport));
+    onTestFinished(() => setLocale("en"));
+    await page.viewport(390, 800);
+    setLocale("es");
+    const { el } = await mount("/opening-hours/view/year");
+    await userEvent.click(toggle(el));
+    await choose(el, "year", "2026-12-14");
+    await document.fonts.ready;
+    await expect
+      .poll(() => {
+        const clear = action(el, "clear-selection")!.getBoundingClientRect();
+        const done = action(el, "done-selection")!.getBoundingClientRect();
+        const open = action(el, "open-selection")!.getBoundingClientRect();
+        return clear.bottom < done.top && done.bottom < open.top;
+      })
+      .toBe(true);
+  });
+
   it("keeps a run and separate ticks across views and years and opens those exact dates", async () => {
     const viewport = [innerWidth, innerHeight] as const;
     onTestFinished(() => page.viewport(...viewport));

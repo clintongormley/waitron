@@ -106,6 +106,7 @@ describe("image-upload", () => {
     const changed = vi.fn();
     el.addEventListener("image-changed", changed);
     const remove = el.shadowRoot!.querySelector("[data-test=remove-image]")!;
+    expect(remove.previousElementSibling?.getAttribute("data-test")).toBe("choose-image");
     await userEvent.click(remove.shadowRoot!.querySelector("button")!);
     await el.updateComplete;
     expect(changed.mock.calls[0]![0].detail).toEqual({ image: null });

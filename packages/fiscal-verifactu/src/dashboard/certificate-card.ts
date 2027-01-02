@@ -3,7 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
-import { baseStyles } from "@waitron/ui";
+import { baseStyles, buttonRowStyles, fitButtonRow } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-notice.js";
@@ -89,6 +89,7 @@ function cardStatus(
 export class AeatCertificateCard extends LitElement {
   static override styles = [
     baseStyles,
+    buttonRowStyles,
     firstReadNoticeStyles,
     FirstListRead.insideCardStyles,
     statusStripStyles,
@@ -107,20 +108,10 @@ export class AeatCertificateCard extends LitElement {
         margin: 0;
         min-width: 0;
       }
-      header {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--wt-space-2) var(--wt-space-3);
-      }
-      .heading,
-      .actions {
+      .heading {
         display: flex;
         flex-wrap: wrap;
         gap: var(--wt-space-2);
-      }
-      .heading {
         align-items: center;
       }
       h2 {
@@ -457,7 +448,7 @@ export class AeatCertificateCard extends LitElement {
     const state = failure ? "failed" : card === undefined ? "loading" : "loaded";
     const filing = state === "loaded" && card?.filing;
     return html`<section aria-labelledby="aeat-certificate-title" data-state=${state}>
-      <header>
+      <header class="with-button-row">
         <div class="heading">
           <h2 id="aeat-certificate-title">${t("aeat_certificate.title")}</h2>
           ${
@@ -473,7 +464,7 @@ export class AeatCertificateCard extends LitElement {
         </div>
         ${
           state === "loaded"
-            ? html`<div class="actions">
+            ? html`<div class="button-row tools" ${fitButtonRow()}>
                 ${this.#action(card!)}
                 ${
                   filing && card!.revision !== null

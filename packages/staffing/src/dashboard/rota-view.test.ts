@@ -1552,6 +1552,7 @@ describe("the Rota's empty weeks", () => {
     const everyoneButton = q<Button>(el, "[data-test=unpainted] [data-test=show-everyone]")!;
     expect(normal(everyoneButton.textContent!)).toBe("Everyone");
     expect(everyoneButton.variant).toBe("secondary");
+    expect(button.nextElementSibling).toBe(everyoneButton);
     everyoneButton.click();
     expect(el.open).toHaveBeenLastCalledWith("rota", {
       week: "2026-11-30",

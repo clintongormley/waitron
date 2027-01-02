@@ -16,6 +16,8 @@ import {
   UrlStateController,
   encodePathSegment,
   baseStyles,
+  buttonRowStyles,
+  fitButtonRow,
   pageTitleStyles,
   focusFirstInvalid,
   FormFeedback,
@@ -189,6 +191,7 @@ export class PaymentsScreen extends LitElement {
   static override styles = [
     readerDiscoveryStyles,
     baseStyles,
+    buttonRowStyles,
     pageTitleStyles,
     titleRowStyles,
     cardProviderNeededStyles,
@@ -1454,12 +1457,38 @@ export class PaymentsScreen extends LitElement {
     return html`<a href=${orderDetailPath(this.#url, "orders", id)}>${text}</a>`;
   }
 
+  #billActions(target: BillTarget, key: string, counted = false): TemplateResult {
+    const checking = isChecking(this.pressedCheck, target.row);
+    return html`<div class="button-row" ${fitButtonRow()}>
+      ${
+        counted
+          ? nothing
+          : html`<wt-button
+              variant="secondary"
+              data-test=${`check-${key}`}
+              aria-label=${`${t("payments.bill.check")}: ${this.#billOrder(target.row)}`}
+              ?loading=${checking}
+              ?disabled=${this.billBusy && !checking}
+              @click=${() => this.#openBillAction(target, "check")}
+              >${t("payments.bill.check")}</wt-button
+            >`
+      }
+      <wt-button
+        variant="secondary"
+        data-test=${`attest-${key}`}
+        aria-label=${`${t("payments.bill.attest")}: ${this.#billOrder(target.row)}`}
+        ?disabled=${this.billBusy}
+        @click=${() => this.#openBillAction(target, "attest")}
+        >${t("payments.bill.attest")}</wt-button
+      >
+    </div>`;
+  }
+
   #renderBillRow(target: BillTarget): TemplateResult {
     if (target.kind === "payment" && target.row.partialRefund)
       return this.#renderPartialRow(target.row);
-    const checking = isChecking(this.pressedCheck, target.row);
     if (target.kind === "tender")
-      return html`<li class="stuck" data-test=${`tender-refund-${target.row.id}`}>
+      return html`<li class="stuck with-button-row" data-test=${`tender-refund-${target.row.id}`}>
         <div class="stuck-body">
           <p class="stuck-order">
             ${this.#billLink(target.row.workingOrderId ?? target.row.saleId, this.#billOrder(target.row))}
@@ -1484,23 +1513,7 @@ export class PaymentsScreen extends LitElement {
             </dd>
           </dl>
         </div>
-        <wt-button
-          variant="secondary"
-          data-test=${`check-tender-refund-${target.row.id}`}
-          aria-label=${`${t("payments.bill.check")}: ${this.#billOrder(target.row)}`}
-          ?loading=${checking}
-          ?disabled=${this.billBusy && !checking}
-          @click=${() => this.#openBillAction(target, "check")}
-          >${t("payments.bill.check")}</wt-button
-        >
-        <wt-button
-          variant="secondary"
-          data-test=${`attest-tender-refund-${target.row.id}`}
-          aria-label=${`${t("payments.bill.attest")}: ${this.#billOrder(target.row)}`}
-          ?disabled=${this.billBusy}
-          @click=${() => this.#openBillAction(target, "attest")}
-          >${t("payments.bill.attest")}</wt-button
-        >
+        ${this.#billActions(target, `tender-refund-${target.row.id}`)}
       </li>`;
     const id = target.kind === "payment" ? target.row.billPaymentId : target.row.refundId;
     const kind = target.kind === "payment" ? "bill-payment" : "bill-refund";
@@ -1508,7 +1521,7 @@ export class PaymentsScreen extends LitElement {
       target.kind === "refund" && target.row.countedBy && target.row.countedAt
         ? refundCount(target.row.countedBy, target.row.countedAt, currentLocale())
         : null;
-    return html`<li class="stuck" data-test=${`${kind}-${id}`}>
+    return html`<li class="stuck with-button-row" data-test=${`${kind}-${id}`}>
       <div class="stuck-body">
         <p class="stuck-order">
           ${this.#billLink(target.row.workingOrderId, this.#billOrder(target.row))}
@@ -1551,27 +1564,7 @@ export class PaymentsScreen extends LitElement {
         </dl>
         ${count ? html`<p>${count}</p>` : nothing}
       </div>
-      ${
-        count
-          ? nothing
-          : html`<wt-button
-              variant="secondary"
-              data-test=${`check-${kind}-${id}`}
-              aria-label=${`${t("payments.bill.check")}: ${this.#billOrder(target.row)}`}
-              ?loading=${checking}
-              ?disabled=${this.billBusy && !checking}
-              @click=${() => this.#openBillAction(target, "check")}
-              >${t("payments.bill.check")}</wt-button
-            >`
-      }
-      <wt-button
-        variant="secondary"
-        data-test=${`attest-${kind}-${id}`}
-        aria-label=${`${t("payments.bill.attest")}: ${this.#billOrder(target.row)}`}
-        ?disabled=${this.billBusy}
-        @click=${() => this.#openBillAction(target, "attest")}
-        >${t("payments.bill.attest")}</wt-button
-      >
+      ${this.#billActions(target, `${kind}-${id}`, !!count)}
     </li>`;
   }
 
@@ -1667,7 +1660,7 @@ export class PaymentsScreen extends LitElement {
       <h2 id="bill-recovery-heading">${t("payments.bill.heading")}</h2>
       ${toCheck ? html`<p>${t("payments.bill.intro")}</p>` : nothing}
       ${this.billResult && !this.billResult.refused ? html`<p data-test="bill-action-result" role="status">${this.billResult.text}</p>` : nothing}
-      <div class="check-actions">
+      <div class="check-actions button-row tools" ${fitButtonRow()}>
         <wt-button
           variant="secondary"
           data-test="refresh-bill-recovery"
@@ -1990,39 +1983,41 @@ export class PaymentsScreen extends LitElement {
 
   #renderPartialRow(row: StuckBillPaymentRow): TemplateResult {
     const id = row.partialRefund!.paymentId;
-    return html`<li class="stuck" data-test=${`partial-refund-${id}`}>
+    return html`<li class="stuck with-button-row" data-test=${`partial-refund-${id}`}>
       <div class="stuck-body">
         <p class="stuck-order">${this.#billLink(row.workingOrderId, this.#billOrder(row))}</p>
         <p>${this.#providerName(row.provider!)} · ${this.#partialAmounts(row)}</p>
         ${row.billState === "failed" ? html`<p>${t("payments.partial.failed_link")}</p>` : nothing}
       </div>
-      <wt-button
-        variant="secondary"
-        data-test=${`release-partial-${id}`}
-        aria-label=${`${t("payments.partial.confirm")}: ${this.#billOrder(row)}`}
-        ?disabled=${this.billBusy}
-        @click=${() => {
-          this.#clearBillRefusal();
-          this.retainingPartial = false;
-          this.confirmingPartial = row;
-        }}
-        >${t("payments.partial.confirm")}</wt-button
-      >
-      ${
-        row.retention
-          ? html`<wt-button
-              variant="secondary"
-              data-test=${`retain-partial-${id}`}
-              ?disabled=${this.billBusy}
-              @click=${() => {
-                this.#clearBillRefusal();
-                this.retainingPartial = true;
-                this.confirmingPartial = row;
-              }}
-              >${t("payments.partial.retain")}</wt-button
-            >`
-          : nothing
-      }
+      <div class="button-row" ${fitButtonRow()}>
+        ${
+          row.retention
+            ? html`<wt-button
+                variant="secondary"
+                data-test=${`retain-partial-${id}`}
+                ?disabled=${this.billBusy}
+                @click=${() => {
+                  this.#clearBillRefusal();
+                  this.retainingPartial = true;
+                  this.confirmingPartial = row;
+                }}
+                >${t("payments.partial.retain")}</wt-button
+              >`
+            : nothing
+        }
+        <wt-button
+          variant="secondary"
+          data-test=${`release-partial-${id}`}
+          aria-label=${`${t("payments.partial.confirm")}: ${this.#billOrder(row)}`}
+          ?disabled=${this.billBusy}
+          @click=${() => {
+            this.#clearBillRefusal();
+            this.retainingPartial = false;
+            this.confirmingPartial = row;
+          }}
+          >${t("payments.partial.confirm")}</wt-button
+        >
+      </div>
     </li>`;
   }
 

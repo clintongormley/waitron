@@ -19,24 +19,24 @@ export function renderShutdownPauseActions(
       : (["retry", retryCheck ? "retry_check" : "retry"] as const);
   return html`
     <wt-button
-      variant="primary"
-      data-test=${`box-shutdown-${decision}`}
-      ?disabled=${busy}
-      @click=${() => choose(decision)}
-      >${t(`box_status.shutdown.${label}`)}</wt-button
-    >
-    <wt-button
       variant="danger"
       data-test="box-shutdown-anyway"
       ?disabled=${busy}
       @click=${confirmUnchecked}
       >${t("box_status.shutdown.anyway")}</wt-button
     >
+    <wt-button
+      variant="primary"
+      data-test=${`box-shutdown-${decision}`}
+      ?disabled=${busy}
+      @click=${() => choose(decision)}
+      >${t(`box_status.shutdown.${label}`)}</wt-button
+    >
   `;
 }
 
 export function restartAction(accepted: boolean, disabled: boolean, open: () => void) {
-  const action = html`<span class="restart-action">
+  const action = html`
     <wt-button variant="secondary" data-test="box-restart" ?disabled=${disabled} @click=${open}
       >${t("box_status.restart.title")}</wt-button
     ><wt-help-tooltip
@@ -46,8 +46,8 @@ export function restartAction(accepted: boolean, disabled: boolean, open: () => 
       guide-label=${t("box_status.restart_help_guide")}
       >${t("box_status.restart_help")}</wt-help-tooltip
     >
-  </span>`;
-  return html`<section class="box-restart" data-test="box-restart-section">
+  `;
+  return html`<section class="restart-action" data-test="box-restart-section">
     <h2>${t("box_status.restart.title")}</h2>
     ${
       accepted

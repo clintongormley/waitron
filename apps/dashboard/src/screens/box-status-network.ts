@@ -1,3 +1,4 @@
+import { fitButtonRow } from "@waitron/ui";
 import { html, nothing, type TemplateResult } from "lit";
 import type { BoxNetwork } from "../api/servers-api.js";
 import { fill, t } from "../i18n/t.js";
@@ -49,7 +50,7 @@ export function networkRow(
     </div>
     ${
       network && !stopped
-        ? html`<div class="actions">
+        ? html`<div class="actions button-row tools" ${fitButtonRow()}>
             <span class="wifi-action"
               ><wt-button data-test="wifi-scan" variant="secondary" ?disabled=${busy} @click=${scan}
                 >${t("box_status.network.scan")}</wt-button

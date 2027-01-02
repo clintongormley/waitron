@@ -350,8 +350,14 @@ it("offers to create a Cloud account when the venue is not connected", async () 
   expect(connect.getAttribute("variant")).toBe("primary");
   el.style.width = "366px";
   await document.fonts.ready;
+  await expect
+    .poll(() => connect.getBoundingClientRect().width)
+    .toBe(connect.parentElement!.getBoundingClientRect().width);
   const primary = connect.getBoundingClientRect();
   const signup = link.getBoundingClientRect();
+  expect(primary.top - root.querySelector("#what-is-sent")!.getBoundingClientRect().bottom).toBe(
+    16,
+  );
   expect(signup.top).toBeGreaterThan(primary.bottom);
   expect(signup.width).toBe(primary.width);
   expect(signup.height).toBe(primary.height);

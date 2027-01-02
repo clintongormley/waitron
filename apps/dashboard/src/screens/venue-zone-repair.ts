@@ -3,7 +3,13 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { formatBusinessDate, formatVenueZone } from "@waitron/dashboard-kit";
 import { formatAbsoluteTime } from "@waitron/shared";
-import { settingsCardStyles, settingsRows, baseStyles, pageTitleStyles } from "@waitron/ui";
+import {
+  fitButtonRow,
+  settingsCardStyles,
+  settingsRows,
+  baseStyles,
+  pageTitleStyles,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import type { DashboardApi } from "../api/client.js";
@@ -16,6 +22,26 @@ import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
+
+export function zoneRepairActions(canConfigure: boolean, logout: () => void) {
+  return html`${
+      !canConfigure
+        ? html`<p data-test="zone-sign-in-explanation">${t("zone_repair.sign_in_explanation")}</p>`
+        : nothing
+    }
+    <div class="button-row" ${fitButtonRow()}>
+      <wt-button data-exit data-test="zone-logout" variant="secondary" @click=${logout}
+        >${t("action.logout")}</wt-button
+      >
+      ${
+        !canConfigure
+          ? html`<wt-button data-test="zone-sign-in" @click=${logout}
+              >${t("zone_repair.sign_in")}</wt-button
+            >`
+          : nothing
+      }
+    </div>`;
+}
 
 @customElement("dashboard-venue-zone-repair")
 export class VenueZoneRepair extends LitElement {

@@ -1,7 +1,7 @@
 import { unreachableWords, readStyles, failedRead } from "../widgets/read-state.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { baseStyles, pageTitleStyles } from "@waitron/ui";
+import { baseStyles, buttonRowStyles, fitButtonRow, pageTitleStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { introStyles } from "../form-styles.js";
@@ -42,6 +42,7 @@ export class SetupConnectionScreen extends LitElement {
   static override styles = [
     readStyles,
     baseStyles,
+    buttonRowStyles,
     pageTitleStyles,
     introStyles,
     css`
@@ -86,34 +87,33 @@ export class SetupConnectionScreen extends LitElement {
           : html`<p class="intro" data-test="join-hint">${t("connection.join_hint")}</p>`
       }
       ${this.retryRead && this.errorMessage ? failedRead(this.errorMessage, this.retryRead, this.unreachable) : nothing}
-      <wt-form-actions .error=${this.retryRead ? "" : (this.errorMessage ?? "")}>
-        <wt-button
-          slot="start"
-          variant="secondary"
-          data-test="trust-help"
-          @click=${() => window.open("/setup/trust", "_blank", "noopener")}
-          >${t("connection.install_certificate")}</wt-button
-        >
-        ${
-          this.setupUnavailable
-            ? nothing
-            : html`<wt-button
-                  slot="start"
-                  variant="secondary"
-                  data-test="join"
-                  ?disabled=${this.checking}
-                  @click=${() => this.dispatchEvent(new CustomEvent("connection-join"))}
-                  >${t("connection.join")}</wt-button
-                ><wt-button
-                  slot="start"
-                  variant="primary"
-                  data-test="continue"
-                  ?disabled=${this.checking}
-                  @click=${() => this.dispatchEvent(new CustomEvent("connection-continue"))}
-                >
-                  ${this.checking ? t("connection.checking") : t("connection.continue")}
-                </wt-button>`
-        }
+      <wt-form-actions stacked .error=${this.retryRead ? "" : (this.errorMessage ?? "")}>
+        <div class="button-row" ${fitButtonRow()}>
+          <wt-button
+            variant="secondary"
+            data-test="trust-help"
+            @click=${() => window.open("/setup/trust", "_blank", "noopener")}
+            >${t("connection.install_certificate")}</wt-button
+          >
+          ${
+            this.setupUnavailable
+              ? nothing
+              : html`<wt-button
+                    variant="secondary"
+                    data-test="join"
+                    ?disabled=${this.checking}
+                    @click=${() => this.dispatchEvent(new CustomEvent("connection-join"))}
+                    >${t("connection.join")}</wt-button
+                  ><wt-button
+                    variant="primary"
+                    data-test="continue"
+                    ?disabled=${this.checking}
+                    @click=${() => this.dispatchEvent(new CustomEvent("connection-continue"))}
+                  >
+                    ${this.checking ? t("connection.checking") : t("connection.continue")}
+                  </wt-button>`
+          }
+        </div>
       </wt-form-actions>
     `;
   }

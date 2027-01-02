@@ -329,6 +329,7 @@ it("shows that the box can be switched off only when the shutdown check is ready
   api.liveData.refresh();
   await vi.waitFor(() => expect(text(q(el, '[data-test="box-shutdown-status"]'))).toBe(ready));
   expect(q(el, '[data-test="box-shutdown-cancel"]')).toBeNull();
+  expect(q(el, ".box-restart[data-stopping] .actions .button-row")).toBeNull();
 });
 
 it.each([
@@ -442,6 +443,9 @@ it("offers Keep waiting while an upload is stalled", async () => {
   const action = q(el, '[data-test="box-shutdown-keep-waiting"]');
   expect(action).not.toBeNull();
   expect(text(action)).toBe("Keep waiting");
+  expect(
+    qa(el, ".box-restart[data-stopping] wt-button").map((b) => b.getAttribute("data-test")),
+  ).toEqual(["box-shutdown-cancel", "box-shutdown-anyway", "box-shutdown-keep-waiting"]);
   expect(q(el, '[data-test="box-shutdown-retry"]')).toBeNull();
   expect(q(el, '[data-test="box-shutdown-cancel"]')).not.toBeNull();
   expect(q(el, '[data-test="box-shutdown-anyway"]')).not.toBeNull();
@@ -485,8 +489,8 @@ it.each([
   },
 );
 
-it("asks in Spanish whether the backup and the master key were saved", async () => {
-  setLocale("es");
+it.each(["eu-ES", "es"] as const)("fits the download row (%s)", async (locale) => {
+  setLocale(locale);
   const name = "waitron-final.backup.enc";
   const download = {
     phase: "download",
@@ -495,9 +499,18 @@ it("asks in Spanish whether the backup and the master key were saved", async () 
     delivered: true,
     available: true,
   } as const;
-  const { el } = await mount(stubApi({}, health({ shutdown: download })));
+  const { el, host } = await mount(stubApi({}, health({ shutdown: download })));
   el.canCheckClock = true;
   await el.updateComplete;
+  host.style.width = "1110px";
+  await document.fonts.ready;
+  const card = q(el, "[data-stopping]")!;
+  expect(card.querySelector(".words")!.getBoundingClientRect().width).toBeGreaterThanOrEqual(192);
+  expect(card.querySelector(".actions")!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    card.querySelector(".words")!.getBoundingClientRect().bottom,
+  );
+  expect(card.scrollWidth).toBe(card.clientWidth);
+  if (locale !== "es") return;
   await userEvent.click(q(el, '[data-test="box-shutdown-backup-saved"]')!);
   const confirmation = q(el, '[data-test="box-shutdown-confirm"]')!.closest("wt-dialog")!;
   expect(confirmation.getAttribute("heading")).toBe(
@@ -519,14 +532,23 @@ it("shows the checked download and asks the administrator to confirm the named f
     return { phase: "ready" } as const;
   });
   const api = stubApi({ getBoxHealth, confirmBoxShutdownDownload });
-  const { el } = await mount(api);
+  const { el, host } = await mount(api);
+  host.style.width = "1248px";
   el.canCheckClock = true;
   await el.updateComplete;
 
   const link = q(el, "a[download]");
   expect(link?.getAttribute("href")).toBe(`/api/box/shutdown/download/${name}`);
+  expect(link!.previousElementSibling).toBe(q(el, '[data-test="box-shutdown-cancel"]'));
   expect(q(el, '[data-test="box-shutdown-cancel"]')).not.toBeNull();
   const saved = () => q(el, '[data-test="box-shutdown-backup-saved"]')!;
+  await document.fonts.ready;
+  expect(link!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    saved().getBoundingClientRect().top,
+  );
+  expect(link!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    saved().getBoundingClientRect().bottom,
+  );
   expect(saved().hasAttribute("disabled")).toBe(true);
   getBoxHealth.mockResolvedValue(health({ shutdown: { ...download, delivered: true } }));
   api.liveData.refresh();
@@ -2823,6 +2845,10 @@ describe("dashboard-box-status-screen's check of the box's clock with this devic
     it("offers the confirmation, with its help, and the check with this device's time", async () => {
       const el = await mountClock(waitingApi());
       expect(q(el, "[data-test=row-clock]")!.getAttribute("data-state")).toBe("stopped");
+      expect(qa(el, "[data-test=row-clock] .actions wt-button")).toEqual([
+        openButton(el),
+        confirmButton(el),
+      ]);
       expect(text(confirmButton(el))).toBe("The date and time are right");
       const help = q(el, "[data-test=clock-confirm] + wt-help-tooltip")!;
       expect(help.getAttribute("mode")).toBe("help-mode");
@@ -4208,6 +4234,10 @@ it("leaves room for Spanish waiting clock and Network text just above phone layo
     ),
   );
   el.canCheckClock = true;
+  host.style.width = "358px";
+  await expect
+    .poll(() => q(el, "[data-test=clock-check]")!.getBoundingClientRect().width)
+    .toBe(q(el, "[data-test=row-clock] .actions")!.getBoundingClientRect().width);
   host.style.width = "610px";
   await flush(el);
   for (const id of ["row-clock", "box-network"]) {
@@ -4227,9 +4257,9 @@ it("leaves room for Spanish waiting clock and Network text just above phone layo
       .soft(row.querySelector(".actions")!.getBoundingClientRect().top)
       .toBe(row.querySelector(".words")!.getBoundingClientRect().top);
   }
-  expect
-    .soft(q(el, "[data-test=row-clock] .actions wt-button")!.getBoundingClientRect().left)
-    .toBe(q(el, "[data-test=row-clock] .words")!.getBoundingClientRect().left);
+  await expect
+    .poll(() => q(el, "[data-test=clock-confirm]")!.getBoundingClientRect().right)
+    .toBeCloseTo(q(el, "[data-test=row-clock] .actions")!.getBoundingClientRect().right);
   host.style.width = "1280px";
   const words = q(el, "[data-test=row-clock] .words")!.getBoundingClientRect();
   const buttons = q(el, "[data-test=row-clock] .actions")!.getBoundingClientRect();
@@ -4327,22 +4357,35 @@ it("names Automatic upgrades during shutdown when there is no version to show", 
   expect(q(el, "[data-test=automatic-upgrades]")).toBeNull();
 });
 
-it("aligns both power buttons and wraps the paired link on an English phone", async () => {
+it.each([270, 358, 1248])("keeps the paired link with the power tools at %i px", async (width) => {
   const { el, host } = await mount(
     stubApi({}, health({ shutdown: { phase: "idle", available: true, paired: true } })),
     () => true,
   );
   el.canCheckClock = el.canRestart = true;
-  host.style.width = "358px";
+  host.style.width = width + "px";
   await flush(el);
   const rect = (key: string) => q(el, "[data-test=box-" + key + "]")!.getBoundingClientRect();
+  if (width === 270) await expect.poll(() => rect("restart").width).toBe(width);
   const restart = rect("restart"),
     stop = rect("shutdown"),
     link = rect("shutdown-handover");
-  expect(stop.top).toBe(restart.top);
-  expect(stop.left - restart.right).toBeCloseTo(8);
-  expect(link.top - stop.bottom).toBeCloseTo(8);
-  expect(link.left).toBe(restart.left);
+  expect(restart.left).toBe(host.getBoundingClientRect().left);
+  if (width === 270) {
+    expect(stop.left).toBe(restart.left);
+    expect(stop.width).toBe(width);
+    expect(stop.top).toBeGreaterThan(restart.bottom);
+  } else {
+    expect(stop.top).toBe(restart.top);
+    expect(stop.left - restart.right).toBeCloseTo(8);
+  }
+  if (width === 1248) {
+    expect(link.left - stop.right).toBeCloseTo(8);
+    expect(link.top).toBeLessThan(stop.bottom);
+  } else {
+    expect(link.top - stop.bottom).toBeCloseTo(8);
+    expect(link.left).toBe(restart.left);
+  }
 });
 
 it("places a refused shutdown check above its buttons", async () => {
@@ -4358,7 +4401,9 @@ it("places a refused shutdown check above its buttons", async () => {
   await userEvent.click(retry);
   await flush(el);
   const error = q(el, ".box-restart [role=alert]")!;
-  expect(retry.getBoundingClientRect().top - error.getBoundingClientRect().bottom).toBeCloseTo(12);
+  const cancel = q(el, "[data-test=box-shutdown-cancel]")!.getBoundingClientRect();
+  expect(cancel.top - error.getBoundingClientRect().bottom).toBeCloseTo(12);
+  expect(retry.getBoundingClientRect().top).toBeGreaterThanOrEqual(cancel.top);
 });
 
 it("reports a checked backup without asking a manager to download it", async () => {

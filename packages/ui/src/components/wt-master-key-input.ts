@@ -1,6 +1,7 @@
 import { LitElement, type PropertyValues, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { decodeMasterKeyCode, encodeMasterKeyCode } from "@waitron/shared";
+import { buttonRowStyles, fitButtonRow } from "../button-row-styles.js";
 import { baseStyles, visuallyHiddenStyles } from "../base-styles.js";
 import { delegatesFocusShadowRootOptions } from "../interactive.js";
 import type { DraftScope } from "@waitron/ui-core/unsaved-changes";
@@ -95,6 +96,7 @@ export class WtMasterKeyInput extends LitElement {
   static override shadowRootOptions = delegatesFocusShadowRootOptions;
   static override styles = [
     baseStyles,
+    buttonRowStyles,
     css`
       :host {
         display: block;
@@ -102,13 +104,7 @@ export class WtMasterKeyInput extends LitElement {
       wt-input {
         min-width: var(--wt-tap-min);
       }
-      .controls {
-        display: flex;
-        flex-wrap: wrap;
-        column-gap: var(--wt-space-2);
-      }
-      .choose,
-      .scan,
+      .button-row,
       wt-qr-scanner,
       .camera-failed {
         margin-top: var(--wt-space-2);
@@ -390,7 +386,7 @@ export class WtMasterKeyInput extends LitElement {
         ><slot name="help" slot="help"></slot
       ></wt-input>
       <slot name="hint"></slot>
-      <div class="controls">
+      <div class="controls button-row tools" ${fitButtonRow()}>
         ${
           canFilm()
             ? html`<wt-button

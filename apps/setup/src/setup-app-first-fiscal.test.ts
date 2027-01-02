@@ -695,6 +695,8 @@ it.each(["activation-started", "committed", "publication"])(
     const owner = await screen(app, "first-owner");
     await expect.poll(() => enabled(owner, "start-again")).toBe(true);
     expect(enabled(owner, "recover-backup")).toBe(true);
+    const reconnect = owner.querySelector("[data-test=reconnect-first]")!;
+    expect(reconnect.getBoundingClientRect().right).toBe(owner.getBoundingClientRect().right);
     expect(owner.textContent).not.toContain("Finish setup");
     expect(
       requests.filter((r) => r.path.endsWith("/claim") || r.path.endsWith("/provision")),
@@ -1060,22 +1062,19 @@ async function checkActivationReply(scenario: (typeof activationReplies)[number]
         } else {
           const stopped = await screen(app, "first-owner");
           const reconnect = stopped.querySelector("[data-test=reconnect-first]")!;
+          const first = stopped.querySelector("[data-test=start-again]")!;
           await expect
             .poll(() => {
               const line = stopped
                 .querySelector("wt-form-actions")
                 ?.shadowRoot?.querySelector("[role=alert]");
               return (
-                line && reconnect.getBoundingClientRect().top - line.getBoundingClientRect().bottom
+                line && first.getBoundingClientRect().top - line.getBoundingClientRect().bottom
               );
             })
             .toBe(12);
-          const line = stopped
-            .querySelector("wt-form-actions")!
-            .shadowRoot!.querySelector("[role=alert]")!;
-          const previous = stopped.querySelector("[data-test=recover-backup]")!;
-          expect(line.getBoundingClientRect().top - previous.getBoundingClientRect().bottom).toBe(
-            16,
+          expect(reconnect.getBoundingClientRect().right).toBe(
+            stopped.getBoundingClientRect().right,
           );
         }
       }

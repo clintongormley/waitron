@@ -1,5 +1,5 @@
 import { html, nothing, type TemplateResult } from "lit";
-import { formMessage } from "@waitron/ui";
+import { fitButtonRow, formMessage } from "@waitron/ui";
 import type { DashboardApi } from "../api/client.js";
 import type { CloudConnectionStatus } from "../api/cloud-api.js";
 import { t } from "../i18n/t.js";
@@ -113,7 +113,7 @@ export function automaticSwitch(
   const restart = reason === "refused";
   return html`<div class="act">
     ${formMessage(t(restart ? "cloud.sign_in_retry" : `cloud.${reason}`))}
-    <div class="buttons">
+    <div class="button-row" ${fitButtonRow()}>
       ${
         restart
           ? button("restart", t("cloud.restart"), () => api.startCloudConnection(true))
