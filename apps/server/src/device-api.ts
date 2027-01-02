@@ -21,7 +21,6 @@ import {
   listDevices,
   type ProfilePrinterRole,
 } from "@waitron/layouts";
-import { isKnownReader } from "@waitron/payments";
 import { refuseDeletedPrinters } from "@waitron/printing";
 import { kitchenNotices } from "@waitron/venue-service";
 import { createErrorBoundary } from "@waitron/server-kit";
@@ -835,9 +834,6 @@ export function mountDeviceApi(root: Hono, deps: DeviceApiDeps, log: Logger): vo
         if (body.cardReaderId !== undefined) {
           await requireEconomicWrite(tx, deps.cfg, deps.admission ?? new TradingAdmission());
           const readerId = requireNullableBodyUuid(body.cardReaderId, "cardReaderId");
-          if (readerId !== null && !(await isKnownReader(tx, readerId))) {
-            throw new AppError("reader.not_found", { id: readerId });
-          }
           await selectDeviceEquipment(tx, {
             deviceId: id,
             role: "card_terminal",
