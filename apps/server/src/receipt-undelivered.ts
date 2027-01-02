@@ -20,7 +20,7 @@ import { printOnDepartmentReceiptPrinter } from "./venue-print.js";
 
 /**
  * Records that `saleId` went to its customer no way, so the dashboard lists it as
- * not delivered until it is printed or emailed; nothing when a delivery of it is already recorded.
+ * not delivered; nothing when a delivery of it is already recorded.
  * Answers whether it wrote the record: a refused write is reported and never thrown.
  */
 export async function recordReceiptUndelivered(
@@ -224,7 +224,7 @@ export async function listedCorrection(
     );
   if (sale === undefined || deliversAsFullInvoice(sale)) return null;
   const delivery = await readReceiptEmailDeliveries(tx, id, { emailAvailable: false });
-  const tried = delivery.undelivered || delivery.history.some((attempt) => attempt.id !== null);
+  const tried = delivery.undelivered || (await deliveryStatuses(tx, id)).length > 0;
   if (!tried && !(await printGaveUp(tx, id))) return null;
   return { owed: !delivery.originalCompleted };
 }

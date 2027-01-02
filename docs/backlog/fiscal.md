@@ -41,9 +41,9 @@ A full invoice's correction whose email has an unknown outcome prints as an orig
 arrive can hold two. Neither an email nor **Print again** at another printer can replace a print a printer has taken and not
 reported on or, at a printer that is switched on, one queued under a minute ago (`originalsEmailMayEnd`,
 `apps/server/src/owed-receipts.ts`):
-**Print again** then gives a copy, marked DUPLICADO, of a guest's own receipt, of a bill's receipt whose email failed before, or
-of one listed as not delivered while it is being printed; on any other bill's receipt, and on a guest's own with no failed delivery before that was opened on the
-till while its print was stuck, it says that the receipt is already waiting. A print that never connects gives up after its
+**Print again** then gives a copy, marked DUPLICADO, only of a receipt that is not a bill's own (a guest's own, or a
+receipt's correction, cancellation or credit) with no failed delivery before. On a bill's receipt, on another that had a failed
+delivery, and on one opened on the till while its print was stuck, it says that the receipt is already waiting. A print that never connects gives up after its
 fifth try, about two minutes after the first, or a full invoice's after its first; from then on it no longer counts as waiting.
 A receipt nobody printed or emailed is listed only after a day, and never once it is 31 days old (`missedReceipts`,
 `apps/server/src/owed-receipts.ts`), except one an old box returns, which is listed as soon as its records are back,
@@ -1201,8 +1201,8 @@ Limits of which paper is the original (A2011):
 - While a print is still waiting or being tried, **Reprint** and **Orders** give a DUPLICADO and the original can still
   come out later; **Print again** in Bills moves it to another printer once it counts as stuck.
 - A print a printer took and never reported on stays "already waiting" until the box can hand it out again, when its
-  printer is back. A guest's own receipt (unless it was opened while its print was stuck), one listed as not
-  delivered and one whose email failed offer a DUPLICADO instead.
+  printer is back. A receipt that is not a bill's own, with no failed delivery before, offers a DUPLICADO instead, unless it was
+  opened while its print was stuck.
 - For a paid receipt that nothing has tried to print or email, and that is not yet listed as not delivered, **Reprint** and
   **Orders** give a DUPLICADO, and its original can still print by itself.
 - For an unpaid bill, **Reprint** and **Orders** print the original only once a print of it gave up, and

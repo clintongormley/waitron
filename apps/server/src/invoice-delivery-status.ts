@@ -45,8 +45,8 @@ type InvoiceDeliveryAttemptRow = InvoiceDelivery & {
 export type InvoiceDeliveryMedium = InvoiceDelivery["medium"];
 
 export interface InvoiceDeliveryAttempt {
-  /** Null for a receipt original that no delivery row tracks. */
-  id: string | null;
+  /** The delivery's, or the print job's for a receipt original that no delivery row tracks. */
+  id: string;
   medium: InvoiceDeliveryMedium;
   designation: InvoiceDelivery["designation"];
   status: InvoiceDelivery["status"];
@@ -343,7 +343,8 @@ async function readStates(
     );
     const latest = saleRows[0];
     if (latest?.medium === "a4" && latest.status === "queued" && latest.printerId !== null) {
-      status.current!.printerHold = sendingHolds.get(latest.printerId) ?? null;
+      status.history.find(({ id }) => id === latest.id)!.printerHold =
+        sendingHolds.get(latest.printerId) ?? null;
     }
     states.set(sale.id, {
       status,
@@ -416,9 +417,18 @@ function untrackedReceiptOriginal(
 }
 
 /**
+ * Puts `print`, which has no generation, before the first of `attempts` asked for earlier than it,
+ * leaving the attempts themselves in generation order.
+ */
+function placeByAge<T extends { requestedAt: string }>(attempts: T[], print: T): void {
+  const older = attempts.findIndex((attempt) => attempt.requestedAt < print.requestedAt);
+  attempts.splice(older === -1 ? attempts.length : older, 0, print);
+}
+
+/**
  * The original attempt that was sent, else the newest original attempt; the `untracked` receipt
- * original ({@link untrackedReceiptOriginal}) counts as the oldest attempt, sent once printed. A
- * duplicate never counts, nor does a receipt attempt naming no print job.
+ * original ({@link untrackedReceiptOriginal}) counts as sent once printed. A duplicate never
+ * counts, nor does a receipt attempt naming no print job.
  */
 function originalWent(
   rows: readonly InvoiceDelivery[],
@@ -433,6 +443,7 @@ function originalWent(
         row.designation === "original" && !(row.medium === "receipt" && row.printJobId === null),
     )
     .map((row) => ({
+      requestedAt: row.createdAt,
       sent: row.status === "sent",
       medium: row.medium,
       recipient: row.recipient,
@@ -444,7 +455,8 @@ function originalWent(
             : null,
     }));
   if (untracked !== undefined)
-    originals.push({
+    placeByAge(originals, {
+      requestedAt: untracked.createdAt,
       sent: untracked.status === "done",
       medium: "receipt",
       recipient: null,
@@ -469,7 +481,7 @@ function deliveryStatus(
   includeInvoiceRecipientEmail: boolean,
   offerA4Retry: boolean,
 ): InvoiceDeliveryStatus {
-  const history = rows.map((row) => ({
+  const history: InvoiceDeliveryAttempt[] = rows.map((row) => ({
     ...rowAttempt(row),
     ...(includeInvoiceRecipientEmail && row.recipient !== null
       ? { invoiceRecipientEmail: row.recipient }
@@ -477,9 +489,8 @@ function deliveryStatus(
   }));
   const job = untrackedReceiptOriginal(rows, jobs, receipt);
   if (job !== undefined) {
-    // Listed as the oldest attempt.
-    history.push({
-      id: null,
+    placeByAge(history, {
+      id: job.id,
       medium: "receipt",
       designation: "original",
       status: inFlight(job) ? (job.status === "printing" ? "sending" : "queued") : receiptSent(job),
