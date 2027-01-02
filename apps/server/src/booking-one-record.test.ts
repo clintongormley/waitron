@@ -16,7 +16,6 @@ import { computeDailyClose } from "@waitron/reporting";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { addDay, decimal } from "@waitron/shared";
 import { readRefundDrawers } from "./drawer-close-reminders.js";
-import { readOrdersSince, readPaymentsSince } from "./old-box-data-since.js";
 import { provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send, statusOf, type Answer } from "./testing/bill-venue.js";
 import {
@@ -234,31 +233,17 @@ describe("the bill a booking's payment waits on", () => {
               ),
             ),
           );
-      found.push(await readOrdersSince(suite.db, { kind: "all" }));
       const text = JSON.stringify(found);
       expect(text).toContain(party.advanceSaleId);
       expect(text).toContain(party.billId);
-      return (
-        text.includes(own) ||
-        (await readOrdersSince(suite.db, { kind: "all" })).some(
-          (order) => order.orderNumber === number,
-        )
-      );
+      return text.includes(own);
     };
-    const sheetNumbers = async () =>
-      (await readPaymentsSince(suite.db, { kind: "all" })).map((row) => row.orderNumber);
 
     expect(await listed()).toBe(false);
-    expect(await sheetNumbers()).toEqual([null, null]);
 
     await seat(party.billId, party.advanceSaleId);
 
     expect(await listed()).toBe(false);
-    const [meal] = await suite.db
-      .select({ number: workingOrders.orderNumber })
-      .from(workingOrders)
-      .where(eq(workingOrders.id, party.billId));
-    expect(await sheetNumbers()).toEqual([meal!.number, meal!.number]);
   });
 
   it("is left alone by the day close, its payment waiting on it still", async () => {

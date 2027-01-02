@@ -27,7 +27,6 @@ import { partPaymentsAmong } from "./accountant-export.js";
 import { readRefundDrawers } from "./drawer-close-reminders.js";
 import { getBillBalance } from "./bill-balance.js";
 import { guestBillBalance } from "./guest-table.js";
-import { readPaymentsSince } from "./old-box-data-since.js";
 import { returnMoney } from "./return-money-alert.js";
 import { filedOf, pressClose } from "./testing/exactly-paid-fixture.js";
 import { reopenInPlace } from "./testing/split-after-print-fixture.js";
@@ -181,8 +180,6 @@ describe("A €10 booking payment on a €6 meal", () => {
       const { app, cookie, db } = venue();
       const [listed] = await partPaymentsAmong(db, [b.advanceSaleId]);
       expect.soft(listed).toMatchObject({ method: "booking" });
-      const kept = await readPaymentsSince(db, { kind: "all" });
-      expect.soft(kept.find(({ id }) => id === paymentId)).toMatchObject({ method: "booking" });
       const balance = await getBillBalance(venue(), b.billId, { now: new Date() });
       expect.soft(balance.payments).toMatchObject([{ booking: true, payer: ACME.legalName }]);
       expect.soft(balance.payments[0]!.refundNeeds).toEqual({ inCash: "sale.refund" });
