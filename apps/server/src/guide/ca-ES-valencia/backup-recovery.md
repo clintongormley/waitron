@@ -54,9 +54,9 @@ Si este servidor va fer vendes entre el moment en què l’altre va prendre el r
 la còpia de l’altre servidor no les inclou. Després de la restauració només queden a la còpia de la base de dades
 antiga que Waitron aparta. Conserva-la si hi pot haver vendes d’aquell període. Si l’esborres, les perdràs.
 
-## Si s’interromp la configuració o Waitron no pot obrir les dades del teu restaurant {#interrupted-setup}
+## Si s’interromp la configuració o Waitron no pot obrir les dades del teu local {#interrupted-setup}
 
-Si la pàgina oferix **Restaura la configuració**, conserves la carta, les factures i totes les vendes, fins i tot les posteriors a l’última còpia de seguretat. Introduïx la clau mestra del paquet de recuperació amb què es va protegir la configuració. Comprova que cap altre servidor registra vendes d’este restaurant, marca la casella i tria **Restaura la configuració**.
+Si la pàgina oferix **Restaura la configuració**, conserves la carta, les factures i totes les vendes, fins i tot les posteriors a l’última còpia de seguretat. Introduïx la clau mestra del paquet de recuperació amb què es va protegir la configuració. Comprova que cap altre servidor registra vendes d’este local, marca la casella i tria **Restaura la configuració**.
 
 Si Waitron no s’ha iniciat i veus **Obri la configuració**, tria esta opció per a vore les dos opcions de recuperació. Si t’ho demana, introduïx el correu i la contrasenya d’un administrador o la clau mestra. **Enrere** torna a la pàgina anterior sense moure cap fitxer.
 

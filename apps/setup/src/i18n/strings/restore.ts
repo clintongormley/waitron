@@ -531,7 +531,7 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "live_source.export": "Exportació de configuració",
   "live_source.export_help_label": "Ajuda sobre l’exportació de configuració",
   "live_source.export_help":
-    "Tria la exportació de configuració xifrada del local en preparació o en funcionament.",
+    "Tria l’exportació de configuració xifrada del local en preparació o en funcionament.",
   "live_source.passphrase": "Frase de pas de l’exportació",
   "live_source.passphrase_short": "Introdueix una frase de pas de 12 caràcters com a mínim.",
   "live_source.passphrase_hint": "La frase de pas que vas establir en exportar",

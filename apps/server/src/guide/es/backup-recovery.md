@@ -38,9 +38,9 @@ Si solo tienes una copia anterior al traspaso, perderás todo el trabajo posteri
 
 La copia del servidor de sustitución deja fuera las ventas que este servidor registró entre el momento en que el otro se hizo cargo y la parada de este. Después de restaurar aquí, esas ventas solo quedarán en la copia de la base de datos anterior que Waitron guarda aparte. Conserva esa copia si este servidor pudo registrar ventas durante ese tiempo. Si la descartas, perderás esas ventas.
 
-## Si se interrumpe la configuración o Waitron no puede abrir los datos de tu restaurante {#interrupted-setup}
+## Si se interrumpe la configuración o Waitron no puede abrir los datos de tu local {#interrupted-setup}
 
-Si la página ofrece **Restaurar los ajustes**, conservas la carta, las facturas y todas las ventas, incluso las posteriores a la última copia de seguridad. Introduce la clave maestra del paquete de recuperación con el que se protegieron los ajustes. Comprueba que ningún otro servidor registra ventas de este restaurante, marca la casilla y elige **Restaurar los ajustes**.
+Si la página ofrece **Restaurar los ajustes**, conservas la carta, las facturas y todas las ventas, incluso las posteriores a la última copia de seguridad. Introduce la clave maestra del paquete de recuperación con el que se protegieron los ajustes. Comprueba que ningún otro servidor registra ventas de este local, marca la casilla y elige **Restaurar los ajustes**.
 
 Si Waitron no se ha iniciado y ves **Abrir la configuración**, elige esta opción para ver las dos formas de recuperar el restaurante. Si te lo pide, introduce el correo y la contraseña de un administrador o la clave maestra. **Volver** vuelve a la página anterior sin mover ningún archivo.
 

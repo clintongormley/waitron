@@ -26,7 +26,7 @@ old main box off.
 
 Use the master key that protected the saved settings. If you changed keys after the copy
 was made, you need the earlier recovery pack. Check that no other box is taking sales for
-this restaurant, tick the box and choose **Restore settings**. Wait for the box to restart.
+this venue, tick the box and choose **Restore settings**. Wait for the box to restart.
 
 If the box has lost its settings and has no saved copy, it cannot take sales, even if it is
 your only box. Restoring a full backup can lose sales made after that backup.

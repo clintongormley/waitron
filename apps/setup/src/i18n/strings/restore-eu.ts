@@ -152,7 +152,7 @@ export const restoreEu: Record<keyof typeof restoreEn, string> = {
   "live_source.export": "Ezarpenen esportazioa",
   "live_source.export_help_label": "Ezarpenak esportatzeari buruzko laguntza",
   "live_source.export_help":
-    "Aukeratu prestatu duzun lokaletik edo oraingo lokaletik esportatutako ezarpen zifratuak.",
+    "Aukeratu prestatu duzun lokaleko edo oraingo lokaleko ezarpenen esportazio zifratua.",
   "live_source.passphrase": "Esportazioaren pasaesaldia",
   "live_source.passphrase_short": "Idatzi gutxienez 12 karaktereko pasaesaldia.",
   "live_source.passphrase_hint": "Esportatzean ezarritako pasaesaldia",

@@ -38,9 +38,9 @@ If you only have a backup from before the handover, you lose all later work. Bef
 
 The replacement’s backup leaves out sales this box made between the replacement taking over and this box stopping. After you restore here, those sales survive only in the old database copy that Waitron sets aside. Keep that copy if this box might have taken sales during that time. Discarding the set-aside copy deletes them.
 
-## When setup stops or Waitron cannot open your restaurant’s data {#interrupted-setup}
+## When setup stops or Waitron cannot open your venue’s data {#interrupted-setup}
 
-If the page offers **Restore settings**, you keep your menu, invoices and all sales, even those made after your last backup. Enter the master key that protected the settings. You’ll find it in the recovery pack. Check that no other box is taking sales for this restaurant, tick the box and choose **Restore settings**.
+If the page offers **Restore settings**, you keep your menu, invoices and all sales, even those made after your last backup. Enter the master key that protected the settings. You’ll find it in the recovery pack. Check that no other box is taking sales for this venue, tick the box and choose **Restore settings**.
 
 If Waitron did not start and offers **Open setup**, choose it to see the two recovery options. If asked, enter an administrator’s email and password or the master key. **Back** returns to the previous page without moving any files.
 
