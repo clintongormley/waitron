@@ -225,6 +225,7 @@ The following decisions use the pattern's topic names. The December placements t
 - **Owner decision:** 12 Dec 2026 21:37, "Yes, land it (Recommended)", on #5870's pictures (A1920).
 - **Owner decision:** 8 Dec 2026 09:47, "Land it (Recommended)" to "OK to land #5528 with these three look rules?" (A1920), inside phone rows' "Yes, every list (Recommended)" of 7 Dec 2026 13:54.
 - **Decision:** the watcher's rulings of 7 Dec 2026 09:11 and 12:01 (`~/waitron-campaign-h/questions.md`, A1844), inside the owner's ask of 4 Dec 2026 ("all edit-items should be actual links", `docs/superpowers/specs/2026-12-04-items-open-as-links-design.md` §1).
+- **Where a profile serves, in the Device profiles list** (A2796 part 2, #8393): the department's name, drawn in `05b`, and one department for each profile, with no "Every department": owner, 2 Jan 2027 10:52, "Yes, the simple fix (Recommended)". Not owner decisions: the phone row in a search, and naming the department where there is only one, lane P's read.
 
 ## Button row and pinned footer
 
