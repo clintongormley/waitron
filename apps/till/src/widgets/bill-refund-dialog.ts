@@ -78,7 +78,7 @@ import { billRefundCompactStyles } from "./bill-refund-compact.js";
 import {
   billRefundPartStyles,
   partOf,
-  refundPayment,
+  refundPaymentPart,
   type RefundPart,
 } from "./bill-refund-part.js";
 import { payNotice, payNoticeStyles, payRefusal } from "./pay-equipment.js";
@@ -776,7 +776,7 @@ export class TillBillRefundDialog extends LitElement {
   }
 
   #payment(invalid = false): TemplateResult {
-    return refundPayment(this.payment, this.#left(), this.#part(), {
+    return refundPaymentPart(this.payment, this.#left(), this.#part(), {
       terminal: this.terminal,
       busy: this.busy,
       invalid,

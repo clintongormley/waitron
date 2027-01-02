@@ -37,7 +37,7 @@ export function partOf({ applied, tip }: Left, chosen: RefundPart | ""): RefundP
   return none(applied) ? "tip" : chosen;
 }
 
-export function refundPayment(
+export function refundPaymentPart(
   payment: BillPaymentView,
   left: Left,
   part: RefundPart | "",

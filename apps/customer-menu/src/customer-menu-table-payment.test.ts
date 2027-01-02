@@ -1919,42 +1919,6 @@ it("shows a removed dish and the card refund in progress on the selected bill", 
   expect(root.querySelector('[data-history] wt-icon[name="clock"]')).not.toBeNull();
 });
 
-it("names a refund of only the tip on the guest's phone", async () => {
-  const at = new Date().toISOString();
-  const bill = prepaidBill();
-  const refund = { state: "completed", createdAt: at, completedAt: at };
-  const { open } = sharedBill(
-    () => Response.json({ pass: "shared", table: { bill: { billId: "second" } } }),
-    {
-      ...bill,
-      paid: "20.00",
-      owed: "0.00",
-      history: {
-        ...bill.history,
-        total: "20.00",
-        tips: "3.00",
-        payments: [
-          {
-            ...bill.history.payments[0],
-            method: "card",
-            applied: "20.00",
-            tip: "30.00",
-            refunds: [{ ...refund, appliedAmount: "0.00", tipAmount: "27.00" }],
-          },
-        ],
-      },
-    },
-  );
-  open();
-  await page.getByRole("tab", { name: "Our order" }).click();
-  const root = page.getByText("Paid", { exact: true }).element().getRootNode() as ShadowRoot;
-  const rows = root.querySelectorAll<HTMLElementTagNameMap["wt-menu-row"]>("[data-history]");
-  expect([...rows].map((row) => [row.label, row.value])).toEqual([
-    ["Card", "€50.00"],
-    ["Tip refunded to the card", "−€27.00"],
-  ]);
-});
-
 it("keeps a cancelled starter ahead of the remaining main on Our order", async () => {
   const portion = { quantity: 1, choices: [], setMenu: null };
   const soup = { ...portion, name: "Soup", price: "0.00" };

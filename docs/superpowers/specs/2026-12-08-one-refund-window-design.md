@@ -431,6 +431,8 @@ The 2 December refund sheet (frame `2-refund`), with these changes only:
     than €3.00 leaves Bill 1 owing." (O14).
   When that figure is zero (a paid bill, no tip), the bar is not shown and the field is. Opened from
   Overpaid (frame 4), the bar is not shown.
+  _2027-01-01 (A2795): this bar is replaced. A payment that still holds both the bill's money and a
+  tip asks Bill or Tip, each with what is left of it, and the amount field always shows._
 - **Reason: Overpaid** stays fixed when opened from Overpaid. Opened from a payment's ⋮ (frame 5b)
   on a bill that is not overpaid, the reason is chosen from the venue's refund reasons as today.
   _2026-12-23 (A2011): the reason Overpaid is still sent, but its line is no longer drawn._

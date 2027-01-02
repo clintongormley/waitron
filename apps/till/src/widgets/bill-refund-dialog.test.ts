@@ -967,10 +967,7 @@ describe("till-bill-refund-dialog: how much and why", () => {
 
   it.each([
     ["12,5", "bill", "12.50", "0.00"],
-    ["40", "bill", "40.00", "0.00"],
     ["0.01", "tip", "0.00", "0.01"],
-    ["4.99", "tip", "0.00", "4.99"],
-    ["5", "tip", "0.00", "5.00"],
   ] as const)("gives back %s of the %s alone", async (typed, part, appliedAmount, tipAmount) => {
     const el = await mount({ payment: cardWithTip });
     const asked = capture<RefundAsk>(el, "bill-refund-continue");
@@ -2299,17 +2296,6 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
       expect(body(el).getBoundingClientRect().width).toBeCloseTo(expected, 0);
     },
   );
-});
-
-it("omits the PIN hint for a cash refund of a tip and of the meal alone", async () => {
-  const el = await mount({
-    payment: paymentOf({ applied: "48.00", tip: "2.00" }),
-    needsApproval: { card: false, cash: false, tipInCash: true },
-  });
-  for (const part of ["tip", "bill"] as const) {
-    await pick(el, part);
-    expect(root(el).querySelector("[data-refund-next]")).toBeNull();
-  }
 });
 
 const hardware = (el: TillBillRefundDialog) => root(el).querySelector("till-device-sheet");

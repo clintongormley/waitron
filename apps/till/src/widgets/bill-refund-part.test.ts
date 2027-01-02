@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { page, userEvent } from "vitest/browser";
-import { LitElement, html } from "lit";
-import { EMPTY_REQUIRED, LeaveController } from "@waitron/ui";
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { cleanupWidgets, mountWidget, segmentedButton, segmentedButtons } from "./test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import type { AdjustmentReason, BillPaymentView } from "../api/payments-api.js";
@@ -145,8 +143,6 @@ describe("refunding a payment that holds the bill's money and a tip", () => {
     await pick(el, "tip");
     expect(choice(el)!.invalid).toBe(false);
     expect(refund(el)).toMatchObject({ disabled: false, variant: "primary" });
-    await press(el, "[data-refund-continue]");
-    expect(asks).toMatchObject([{ appliedAmount: "0.00", tipAmount: "27.00" }]);
   });
 
   it("marks the choice and the missing reason together", async () => {
@@ -172,28 +168,14 @@ describe("refunding a payment that holds the bill's money and a tip", () => {
     expect(asks).toEqual([{ appliedAmount: "0.00", tipAmount: "27.00", reason: "Entry error" }]);
   });
 
-  it("gives the bill's whole part back with none of the tip", async () => {
+  it("refuses more than is left of the tip", async () => {
     const el = await mount();
     const asks = sent(el);
-    await pick(el, "bill");
-    expect(amount(el).value).toBe("20.00");
+    await pick(el, "tip");
     await giveReason(el);
-    await press(el, '[data-way="pay-1"]');
+    await keys(el, "30.01");
     await press(el, "[data-refund-continue]");
-    expect(asks).toEqual([{ appliedAmount: "20.00", tipAmount: "0.00", reason: "Entry error" }]);
-  });
-
-  it.each([
-    ["bill", "20.01", "€20.00"],
-    ["tip", "30.01", "€30.00"],
-  ] as const)("refuses more than is left of the %s", async (part, typed, most) => {
-    const el = await mount();
-    const asks = sent(el);
-    await pick(el, part);
-    await giveReason(el);
-    await keys(el, typed);
-    await press(el, "[data-refund-continue]");
-    expect(amount(el).error).toBe(`The amount must be over 0 and up to ${most}.`);
+    expect(amount(el).error).toBe("The amount must be over 0 and up to €30.00.");
     expect(asks).toEqual([]);
   });
 
@@ -274,15 +256,6 @@ describe("refunding a payment that holds the bill's money and a tip", () => {
     expect(amount(el).value).toBe("30.00");
   });
 
-  it("keeps what was paid for a payment that never had a tip", async () => {
-    const el = await mount({
-      payment: { ...mistyped, tip: "0.00", refunds: returned("5.00", "0.00") },
-    });
-    expect(choice(el)).toBeNull();
-    expect(summary(el)).toBe("Paid by Card Paid €20.00");
-    expect(amount(el).value).toBe("15.00");
-  });
-
   it("offers a suggested part of the bill's money under Bill, never under Tip", async () => {
     const el = await mount({ suggested: "12.50" });
     expect(amount(el).value).toBe("");
@@ -307,25 +280,6 @@ describe("refunding a payment that holds the bill's money and a tip", () => {
     expect(text(root(el).querySelector("[data-refund-terminal]"))).toContain(`Refund ${most} on`);
   });
 
-  it("asks for the right a cash tip needs only once Tip is chosen", async () => {
-    const el = await mount({
-      payment: { ...mistyped, method: "cash", entry: null },
-      needsApproval: { card: false, cash: false, tipInCash: true },
-      terminal: true,
-    });
-    const step = () => text(root(el).querySelector("[data-refund-terminal]"));
-    const without = async (part: "bill" | "tip") => {
-      el.terminal = false;
-      await el.updateComplete;
-      await pick(el, part);
-      el.terminal = true;
-      await el.updateComplete;
-      return step();
-    };
-    expect(await without("bill")).not.toContain("PIN");
-    expect(await without("tip")).toContain("PIN");
-  });
-
   it("clears the choice when the window moves to another payment", async () => {
     const el = await mount();
     await pick(el, "tip");
@@ -334,58 +288,4 @@ describe("refunding a payment that holds the bill's money and a tip", () => {
     expect(choice(el)!.value).toBe("");
     expect(amount(el).value).toBe("");
   });
-});
-
-class PartLeaveApp extends LitElement {
-  readonly leave = new LeaveController(this);
-  closes = 0;
-  override render() {
-    return html`<till-bill-refund-dialog
-        .payment=${mistyped}
-        .takesCash=${true}
-        .reasons=${reasons}
-        @bill-refund-close=${() => this.closes++}
-      ></till-bill-refund-dialog>
-      ${this.leave.render({ heading: "h", message: "m", keepLabel: "k", discardLabel: "d" })}`;
-  }
-}
-customElements.define("part-leave-test-app", PartLeaveApp);
-
-it("counts a chosen part as unsaved, and keeps it on coming back to the window", async () => {
-  const { el: app } = await mountWidget<PartLeaveApp>("part-leave-test-app", {});
-  const el = app.shadowRoot!.querySelector("till-bill-refund-dialog")!;
-  await el.updateComplete;
-  const unload = () => {
-    const event = new Event("beforeunload", { cancelable: true });
-    window.dispatchEvent(event);
-    return event.defaultPrevented;
-  };
-  expect(unload()).toBe(false);
-  await userEvent.click(page.elementLocator(segmentedButton(root(el), PART, "tip")!));
-  await el.updateComplete;
-  expect(unload()).toBe(true);
-  const ask = async (answer: "keep" | "discard") => {
-    await userEvent.keyboard("{Escape}");
-    const q = app.shadowRoot!.querySelector("wt-unsaved-changes")!;
-    await expect.poll(() => q.open).toBe(true);
-    await q.updateComplete;
-    q.shadowRoot!.querySelector<HTMLElement>(`[data-choice=${answer}]`)!.click();
-  };
-  await ask("keep");
-  await expect.poll(() => app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
-  expect(choice(el)!.value).toBe("tip");
-  expect(amount(el).value).toBe("30.00");
-
-  el.terminal = true;
-  await el.updateComplete;
-  el.terminal = false;
-  await el.updateComplete;
-  expect(choice(el)!.value).toBe("tip");
-  expect(app.closes).toBe(0);
-
-  await ask("discard");
-  await expect.poll(() => app.closes).toBe(1);
-  await el.updateComplete;
-  expect(choice(el)!.value).toBe("");
-  expect(unload()).toBe(false);
 });

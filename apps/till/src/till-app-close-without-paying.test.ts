@@ -1550,7 +1550,7 @@ describe("a bill cancelled while it holds money", () => {
     ["printed", waiting(tipped)],
     ["unprinted", unprinted(waiting(tipped))],
   ])(
-    "gives back money, then the tip, from the order screen's Give back while the cancelled %s bill waits",
+    "gives back the bill's money alone from the order screen's Refund while the cancelled %s bill waits",
     async (_, balance) => {
       const api = cancelApi(heldView, balance, balance);
       const left = { ...onlyTipLeft, status: balance.status, saleId: balance.saleId };
@@ -1564,13 +1564,8 @@ describe("a bill cancelled while it holds money", () => {
       await giveBack(el, "bill");
       await flush(el, 5);
       expect(refundDialog(el)).toBeNull();
-      emit(tableOrder(el), "table-give-back", { excess: "0.00" });
-      await flush(el, 5);
-      expect(inRefund(el, '[name="amount"]')).toMatchObject({ value: "2.00" });
-      await giveBack(el);
       expect(refundsSent(api)).toMatchObject([
         { appliedAmount: "20.00", tipAmount: "0.00", manualConfirmed: true },
-        { appliedAmount: "0.00", tipAmount: "2.00", manualConfirmed: true },
       ]);
     },
   );
@@ -1639,6 +1634,7 @@ describe("a bill cancelled while it holds money", () => {
     expect(text(order.querySelector("[data-bill-totals] [data-last] dt"))).toBe("Overpaid");
     expect(text(order.querySelector("[data-bill-totals] [data-last] dd"))).toBe("€2.00");
     expect(order.querySelector("[data-pay-sheet]")).toBeNull();
+    expect(order.querySelector("[data-give-back]")).toBeNull();
     order.querySelector<HTMLElement>("[data-view-payments]")!.click();
     await flush(el, 5);
     inDialog(el, '[data-payment-refund="pay-1"]')!.click();

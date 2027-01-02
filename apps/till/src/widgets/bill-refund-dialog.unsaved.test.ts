@@ -271,6 +271,26 @@ it("draws the note 8 px under the only way, and counts it as unsaved", async () 
   expect(unload()).toBe(true);
 });
 
+it("counts a chosen part alone as unsaved, and keeps it through Escape and the terminal step", async () => {
+  const { app, form } = await mount();
+  const chosen = () => form.shadowRoot!.querySelector("wt-segmented-control")!.value;
+  expect(unload()).toBe(false);
+  await pick(form, "tip");
+  expect(unload()).toBe(true);
+  await userEvent.keyboard("{Escape}");
+  const q = await question(app);
+  expect(q.open).toBe(true);
+  q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
+  await expect.poll(() => q.open).toBe(false);
+  expect(chosen()).toBe("tip");
+  for (const terminal of [true, false]) {
+    form.terminal = terminal;
+    await form.updateComplete;
+  }
+  expect(chosen()).toBe("tip");
+  expect(app.closes).toBe(0);
+});
+
 it("an untouched or reverted refund closes directly", async () => {
   const { app, form } = await mount(null, noTip);
   await choose(form, "Too much");

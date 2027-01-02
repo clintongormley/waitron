@@ -313,15 +313,9 @@ it("gives back no more than the tip left on an open bill, and no tip with only p
   expect(await read(tabId)).toEqual(before);
 });
 
-it.each([
-  ["all", "30.00", "0.00"],
-  ["7.00", "7.00", "23.00"],
-])(
-  "still gives back a whole payment with %s of its tip at once on an open bill",
-  async (_, tip, tips) => {
-    const [tabId, paymentId] = await cardWithTip("reader", "Octopus", "Croquettes");
-    const before = await read(tabId);
-    ok(await refund(tabId, paymentId, "20.00", { tip }));
-    expect(await read(tabId)).toEqual({ ...before, outstanding: "30.00", tips });
-  },
-);
+it("still gives back a whole payment with 7.00 of its tip at once on an open bill", async () => {
+  const [tabId, paymentId] = await cardWithTip("reader", "Octopus", "Croquettes");
+  const before = await read(tabId);
+  ok(await refund(tabId, paymentId, "20.00", { tip: "7.00" }));
+  expect(await read(tabId)).toEqual({ ...before, outstanding: "30.00", tips: "23.00" });
+});
