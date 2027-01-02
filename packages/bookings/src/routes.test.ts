@@ -2089,18 +2089,28 @@ describe("guest requests", () => {
           partySize: 2,
           contactName: "Alex",
           asks: "always",
+          email: "alex@example.test",
         }),
       );
       const list = (cookie: string) =>
         send(app, "GET", "/management-api/bookings/requests", cookie);
-      const answer = (cookie: string) =>
+      const message = "a".repeat(200);
+      const answer = (cookie: string, text = message) =>
         send(app, "POST", `/management-api/bookings/${id}/${action}`, cookie, {
           departmentId: slot.departmentId,
           answeredBy: randomUUID(),
+          ...(action === "decline" && { message: text }),
         });
       expect((await list(staffCookie)).status).toBe(403);
       expect((await answer(staffCookie)).status).toBe(403);
       expect(await (await list(managerCookie)).json()).toMatchObject([{ id, asks: "always" }]);
+      if (action === "decline") {
+        const refused = await answer(managerCookie, message + "a");
+        expect(refused.status).toBe(400);
+        expect(await refused.json()).toMatchObject({
+          error: { code: "management.request_invalid", params: { field: "message" } },
+        });
+      }
       let seen: string | undefined;
       core.bookingRoom.read = async () => {
         seen = (await suite.db.select().from(bookings).where(eq(bookings.id, id)).get())?.status;
@@ -2111,6 +2121,14 @@ describe("guest requests", () => {
       expect(await (await list(managerCookie)).json()).toEqual([]);
       expect(await suite.db.select().from(bookings).where(eq(bookings.id, id)).get()).toMatchObject(
         { answeredBy: managerId },
+      );
+      const mail = await suite.db.select().from(outgoingMail).where(eq(outgoingMail.subjectId, id));
+      expect(mail).toContainEqual(
+        expect.objectContaining(
+          action === "accept"
+            ? { kind: "booking_confirmed" }
+            : { kind: "booking_declined", params: { message } },
+        ),
       );
       const second = await answer(managerCookie);
       expect(second.status).toBe(409);

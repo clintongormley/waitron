@@ -413,10 +413,15 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
           const id = requireUuidParam(c.req.param("id"), "BookingId");
           const body = await readJsonBody<Record<string, unknown>>(c);
           const departmentId = requireBodyUuid(body.departmentId, "departmentId").toLowerCase();
-          const answer = action === "accept" ? acceptRequest : declineRequest;
-          await gated(sessionId, (tx, { authorizedBy }) =>
-            answer(tx, departmentId, id, new Date(), authorizedBy),
-          );
+          await gated(sessionId, (tx, { authorizedBy }) => {
+            if (action === "accept")
+              return acceptRequest(tx, departmentId, id, new Date(), authorizedBy);
+            const message =
+              body.message === undefined ? "" : requireString(body.message, "message").trim();
+            if (message.length > 200)
+              throw new AppError("management.request_invalid", { field: "message" });
+            return declineRequest(tx, departmentId, id, new Date(), authorizedBy, message);
+          });
           if (action === "decline") await arrangeAfterClosure(db, core.bookingRoom, id, log);
           return c.body(null, 204);
         }),

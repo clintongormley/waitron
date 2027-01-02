@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { diningTables, withTransaction, type Transaction } from "@waitron/db";
+import { diningTables, outgoingMail, withTransaction, type Transaction } from "@waitron/db";
 import { seedPerson, seedZone } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { getBooking } from "./bookings.js";
@@ -12,12 +12,13 @@ const suite = useVenueDb({ migrations: BOOKINGS_TEST_MIGRATIONS });
 const date = "2027-01-02";
 const now = new Date(date + "T19:00:00Z");
 
-async function ask(tx: Transaction, time: string, tableId?: string) {
+async function ask(tx: Transaction, time: string, tableId?: string, email?: string) {
   return seedBooking(tx, {
     ...(await bookingSlot(tx, date, time)),
     source: "online",
     status: "requested",
     contactName: "Alex",
+    email,
     partySize: 2,
     tableId,
   });
@@ -30,13 +31,22 @@ it("catches up after downtime once, freeing only tables whose requests were miss
     .values({ zoneId: zone.id, label: "12" })
     .returning();
   await withTransaction(suite.db, async (tx) => {
-    const earlier = await ask(tx, "12:00", table!.id);
-    const due = await ask(tx, "19:00", table!.id);
+    const earlier = await ask(tx, "12:00", table!.id, "alex@example.test");
+    const due = await ask(tx, "19:00", table!.id, "sam@example.test");
     const later = await ask(tx, "21:00", table!.id);
     const held = () => BOOKINGS_TABLE_REMOVAL.bookingsOnTables!(tx, [table!.id], date, date, null);
     expect(await held()).toHaveLength(3);
     expect((await requests.missRequests(tx, now)).sort()).toEqual([earlier, due].sort());
     expect(await held()).toMatchObject([{ id: later }]);
+    const mail = await tx
+      .select({ kind: outgoingMail.kind, id: outgoingMail.subjectId })
+      .from(outgoingMail);
+    expect(mail).toEqual(
+      expect.arrayContaining([
+        { kind: "booking_missed", id: earlier },
+        { kind: "booking_missed", id: due },
+      ]),
+    );
     expect(await getBooking(tx, earlier)).toMatchObject({ status: "missed" });
     expect(await requests.missRequests(tx, now)).toEqual([]);
   });
