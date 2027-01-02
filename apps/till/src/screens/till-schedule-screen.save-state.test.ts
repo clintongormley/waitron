@@ -343,6 +343,66 @@ describe("the forms contract", () => {
     expect(await state(el, "cover-submit")).toEqual(blocked);
   });
 
+  it("shows a partially typed date’s explanation above the request button", async () => {
+    const { innerWidth, innerHeight } = window;
+    onTestFinished(() => page.viewport(innerWidth, innerHeight));
+    await page.viewport(390, 844);
+    const { el } = await mountLoaded();
+    await choose(el, "abs-kind", "sick_leave");
+    const root = q(el, "[name=abs-from]")!.shadowRoot!;
+    const input = root.querySelector("input")!;
+    await userEvent.click(input);
+    await userEvent.keyboard("1");
+    expect(input.validity.badInput).toBe(true);
+    await press(el, "abs-submit");
+    await vi.waitFor(() =>
+      expect(root.querySelector("[data-error]")?.textContent).toBe("Enter a valid date."),
+    );
+    await vi.waitFor(() =>
+      expect(
+        root.querySelector("[data-error]")!.getBoundingClientRect().bottom,
+      ).toBeLessThanOrEqual(actions(el, "request-absence").getBoundingClientRect().top),
+    );
+  });
+
+  it("a failed press brings the whole form into view on a phone, not only the field it marks", async () => {
+    const { innerWidth, innerHeight } = window;
+    onTestFinished(() => page.viewport(innerWidth, innerHeight));
+    await page.viewport(390, 844);
+    const { el } = await mountLoaded();
+    await choose(el, "abs-kind", "sick_leave");
+    const form = q(el, ".request-absence .form")!;
+    // Room for the form and little more, as a keyboard leaves it.
+    const height = Math.ceil(form.getBoundingClientRect().height) + 24;
+    await page.viewport(390, height);
+    window.scrollTo(0, 0);
+    expect(form.getBoundingClientRect().top).toBeGreaterThan(height);
+    action(el, "abs-submit").click();
+    await vi.waitFor(() => expect(focused(el)).toBe("abs-from"));
+    await vi.waitFor(() => {
+      const { top, bottom } = form.getBoundingClientRect();
+      expect(top).toBeGreaterThanOrEqual(0);
+      expect(bottom).toBeLessThanOrEqual(height);
+    });
+  });
+
+  it("reads each form’s words in the visit’s language", async () => {
+    const { el } = await mountLoaded();
+    el.visitLocale = "ca-ES";
+    await el.updateComplete;
+    expect(q(el, ".cover h2")!.textContent).toBe(hoursText("ca-ES", "schedule.cover_title"));
+    await choose(el, "abs-kind", "sick_leave");
+    const root = q(el, "[name=abs-from]")!.shadowRoot!;
+    await userEvent.click(root.querySelector("input")!);
+    await userEvent.keyboard("1");
+    await press(el, "abs-submit");
+    await vi.waitFor(() =>
+      expect(root.querySelector("[data-error]")?.textContent).toBe(
+        hoursText("ca-ES", "attendance.date_required"),
+      ),
+    );
+  });
+
   it("an absence press with no dates marks both, focuses From and sends nothing; filling them lets the press send", async () => {
     const { el, api } = await mountLoaded();
     await choose(el, "abs-kind", "sick_leave");

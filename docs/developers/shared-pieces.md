@@ -553,7 +553,9 @@ the request. Both screens use
 
 Both **My schedule** screens draw their shifts, swaps and time off with the rows in
 [`schedule-rows.ts`](../../packages/workforce/src/hours-ui/schedule-rows.ts), which also holds
-their dates to read and the checks on their two request forms.
+their dates to read and the checks on their two request forms. The forms themselves, **Offer a
+shift to a colleague** and **Request time off**, are `ScheduleForms` in
+[`schedule-forms.ts`](../../packages/workforce/src/hours-ui/schedule-forms.ts).
 Approvals and those rows use [`formatScheduledShift`](../../packages/workforce/src/hours-ui/time.ts)
 for the weekday and clock range of a shift with saved offsets. A swap keeps the date and the range
 as separate groups so a phone can wrap between them.

@@ -73,6 +73,7 @@ export class TillAccountVisit extends LitElement {
         max-block-size: 80dvh;
       }
       wt-full-screen-panel::part(body) {
+        scroll-padding-block-start: calc(var(--wt-tap-min) + var(--wt-space-3));
         grid-row: 2;
       }
       wt-form-actions[slot="footer"],

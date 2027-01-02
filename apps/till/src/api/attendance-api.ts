@@ -34,7 +34,7 @@ export interface TillClockState {
   breakStart: { eventAt: string; offsetMinutes: number } | null;
 }
 /** The `absence_kind` members; the server re-validates against the real enum. */
-export type AbsenceKind = "holiday" | "sick_leave" | "leave" | "unpaid";
+type AbsenceKind = "holiday" | "sick_leave" | "leave" | "unpaid";
 /** One of my upcoming shifts (`GET /api/schedule/shifts`). */
 export interface MyShift extends ShiftWork {
   timeZone?: string;

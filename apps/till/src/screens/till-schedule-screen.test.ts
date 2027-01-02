@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { WtButton, WtCombobox } from "@waitron/ui";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, shownOptions } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import "./till-schedule-screen.js";
@@ -509,20 +509,20 @@ describe("till-schedule-screen", () => {
       expect(box!.searchPlaceholder).toBe(t("form.combobox_search"));
       expect(box!.noResultsLabel).toBe(t("form.combobox_no_results"));
     }
-    expect(shift!.label).toBe(t("schedule.cover_shift"));
+    expect(shift!.label).toBe(hoursText(currentLocale(), "schedule.cover_shift"));
     expect(shift!.placeholder).toBe("—");
     expect(shift!.options).toEqual([
       { value: "", label: "—" },
       { value: "s1", label: "Mon 4 May 09:00–17:00 · bar" },
     ]);
     expect(shift!.value).toBe("");
-    expect(colleague!.label).toBe(t("schedule.cover_colleague"));
+    expect(colleague!.label).toBe(hoursText(currentLocale(), "schedule.cover_colleague"));
     expect(colleague!.placeholder).toBe("—");
     expect(colleague!.options).toEqual([
       { value: "", label: "—" },
       { value: "col1", label: "Colleague" },
     ]);
-    expect(kind!.label).toBe(t("schedule.absence_kind"));
+    expect(kind!.label).toBe(hoursText(currentLocale(), "schedule.absence_kind"));
     expect(kind!.options).toEqual(
       ["holiday", "sick_leave", "leave", "unpaid"].map((value) => ({
         value,
@@ -546,6 +546,27 @@ describe("till-schedule-screen", () => {
     });
     expect(shift!.value).toBe("");
     expect(colleague!.value).toBe("");
+  });
+
+  it("lists the shifts to offer by date, not by the name of the day", async () => {
+    const on = (id: string, day: string): MyShift => ({
+      ...shifts[0]!,
+      id,
+      startsAt: `2026-05-${day}T09:00:00Z`,
+      endsAt: `2026-05-${day}T17:00:00Z`,
+    });
+    const api = stubApi({
+      listMyShifts: vi.fn().mockResolvedValue([on("mon", "04"), on("tue", "05"), on("fri", "08")]),
+    });
+    const { el } = await mount(api);
+    expect(
+      await shownOptions(root(el).querySelector<WtCombobox>('wt-combobox[name="cover-shift"]')!),
+    ).toEqual([
+      "—",
+      "Mon 4 May 09:00–17:00 · bar",
+      "Tue 5 May 09:00–17:00 · bar",
+      "Fri 8 May 09:00–17:00 · bar",
+    ]);
   });
 
   it("draws each dropdown wide enough for its whole label, before anything is chosen", async () => {

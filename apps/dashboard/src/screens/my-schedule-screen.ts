@@ -1,10 +1,9 @@
 import {
-  absenceChecks,
+  ScheduleForms,
   absenceRows,
-  coverChecks,
+  scheduleFormStyles,
   scheduleRowStyles,
   scheduleWindow,
-  shiftLabel,
   shiftRows,
   swapRows,
 } from "@waitron/dashboard-modules/hours-ui";
@@ -16,39 +15,16 @@ import {
 import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import {
-  submitOnEnter,
-  baseStyles,
-  pageTitleStyles,
-  draftScopeFor,
-  saveActionState,
-  FormFeedback,
-  type DraftScope,
-} from "@waitron/ui";
-import { sameValue } from "../widgets/product-editor-model.js";
-import "@waitron/ui/src/components/wt-button.js";
+import { baseStyles, pageTitleStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-card.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
-import "@waitron/ui/src/components/wt-combobox.js";
-import "@waitron/ui/src/components/wt-input.js";
-import "@waitron/ui/src/components/wt-form-actions.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { codeMessage, codeOf, fieldOf } from "../i18n/codes.js";
-import { absenceKindName } from "../i18n/domain.js";
 import type { DashboardApi } from "../api/client.js";
-import type { AbsenceKind, MyAbsence, MyShift, MySwap, RosterEntry } from "../api/staff-api.js";
-
-const ABSENCE_KINDS: readonly AbsenceKind[] = ["holiday", "sick_leave", "leave", "unpaid"];
+import type { MyAbsence, MyShift, MySwap, RosterEntry } from "../api/staff-api.js";
 
 type ScheduleRead = "roster" | "shifts" | "swaps" | "absences";
-type CoverDraft = Parameters<DashboardApi["requestSwap"]>[0];
-type AbsenceDraft = Parameters<DashboardApi["requestAbsence"]>[0];
-type Errors = Record<string, string>;
-
-/** Each form's fields by the names its request sends, which is how a refusal names one. */
-const COVER_FIELDS: ReadonlySet<string> = new Set(["fromShiftId", "toPersonId"]);
-const ABSENCE_FIELDS: ReadonlySet<string> = new Set(["kind", "startsOn", "endsOn", "note"]);
 
 /**
  * A staff member's own shifts, swaps and time off. The server takes the requester from the session
@@ -64,6 +40,7 @@ export class MyScheduleScreen extends LitElement {
     ListRefusalActions.styles,
     emptyReadMessageStyles,
     scheduleRowStyles,
+    scheduleFormStyles,
     css`
       :host {
         display: block;
@@ -86,22 +63,6 @@ export class MyScheduleScreen extends LitElement {
 
       section {
         margin-bottom: var(--wt-space-5);
-      }
-
-      .form {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: flex-start;
-        gap: var(--wt-space-3);
-      }
-
-      .form wt-combobox {
-        flex: 0 1 calc(var(--wt-space-6) * 7);
-        min-width: 0;
-      }
-
-      .form wt-combobox[name="cover-shift"] {
-        flex-basis: calc(var(--wt-space-6) * 10);
       }
     `,
   ];
@@ -130,91 +91,27 @@ export class MyScheduleScreen extends LitElement {
   @state() private busy = false;
   @state() private rosterLoaded = false;
 
-  @state() private coverShiftId = "";
-  @state() private coverColleagueId = "";
-  @state() private absKind: AbsenceKind = "holiday";
-  @state() private absFrom = "";
-  @state() private absTo = "";
-  @state() private absNote = "";
-  /** A refused request's sentence, keyed by the field it names, or `_form` when it names none. */
-  @state() private coverRefusals: Errors = {};
-  @state() private absenceRefusals: Errors = {};
-  readonly #coverFeedback = new FormFeedback(this);
-  readonly #absenceFeedback = new FormFeedback(this);
-  #coverScope?: DraftScope<CoverDraft>;
-  #absenceScope?: DraftScope<AbsenceDraft>;
+  readonly #forms = new ScheduleForms(this, {
+    locale: currentLocale,
+    api: () => this.api,
+    shifts: () => this.shifts,
+    colleagues: () =>
+      this.rosterLoaded
+        ? this.roster.filter((person) => person.personId !== this.myPersonId)
+        : undefined,
+    busy: () => this.busy,
+    act: (write, refused) => void this.#act(write, refused),
+    refusal: (error) => ({ field: fieldOf(error), message: codeMessage(codeOf(error)) }),
+  });
   #connection = 0;
-
-  #coverDraft(): CoverDraft {
-    return { fromShiftId: this.coverShiftId, toPersonId: this.coverColleagueId, toShiftId: null };
-  }
-
-  #absenceDraft(): AbsenceDraft {
-    return {
-      kind: this.absKind,
-      startsOn: this.absFrom,
-      endsOn: this.absTo,
-      note: this.absNote === "" ? null : this.absNote,
-    };
-  }
-
-  override willUpdate(): void {
-    if (
-      this.coverShiftId &&
-      this.shifts?.some(
-        (shift) => shift.id === this.coverShiftId && Date.parse(shift.startsAt) <= Date.now(),
-      )
-    ) {
-      this.coverShiftId = "";
-      this.#coverScope?.changed();
-    }
-  }
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.#coverScope = draftScopeFor<CoverDraft>(this, {
-      id: {},
-      parent: this,
-      current: () => this.#coverDraft(),
-      snapshot: (value) => ({ ...value }),
-      equal: sameValue,
-      restore: (value) => {
-        this.coverShiftId = value.fromShiftId;
-        this.coverColleagueId = value.toPersonId;
-      },
-    }).scope;
-    this.#absenceScope = draftScopeFor<AbsenceDraft>(this, {
-      id: {},
-      parent: this,
-      current: () => this.#absenceDraft(),
-      snapshot: (value) => ({ ...value }),
-      equal: sameValue,
-      restore: (value) => {
-        this.absKind = value.kind;
-        this.absFrom = value.startsOn;
-        this.absTo = value.endsOn;
-        this.absNote = value.note ?? "";
-      },
-    }).scope;
     void this.#load();
   }
 
   override disconnectedCallback(): void {
     this.#connection++;
-    this.#coverScope?.dispose();
-    this.#absenceScope?.dispose();
-    this.#coverScope = undefined;
-    this.#absenceScope = undefined;
-    this.coverShiftId = "";
-    this.coverColleagueId = "";
-    this.absKind = "holiday";
-    this.absFrom = "";
-    this.absTo = "";
-    this.absNote = "";
-    this.coverRefusals = {};
-    this.absenceRefusals = {};
-    this.#coverFeedback.reset();
-    this.#absenceFeedback.reset();
     this.busy = false;
     super.disconnectedCallback();
   }
@@ -249,13 +146,6 @@ export class MyScheduleScreen extends LitElement {
           this.#loaded("roster");
           this.roster = value;
           this.rosterLoaded = true;
-          if (
-            this.coverColleagueId !== "" &&
-            !this.#colleagues().some((person) => person.personId === this.coverColleagueId)
-          ) {
-            this.coverColleagueId = "";
-            this.#coverScope?.changed();
-          }
         }),
         this.#loadLists(),
       ]);
@@ -264,20 +154,12 @@ export class MyScheduleScreen extends LitElement {
     }
   }
 
-  #colleagues(): RosterEntry[] {
-    return this.roster.filter((person) => person.personId !== this.myPersonId);
-  }
-
   async #loadLists(): Promise<void> {
     const { from, to } = scheduleWindow();
     await Promise.all([
       this.#shifts.watch("listMyShifts", [from, to], (value) => {
         this.#loaded("shifts");
         this.shifts = value;
-        if (this.coverShiftId !== "" && !value.some((shift) => shift.id === this.coverShiftId)) {
-          this.coverShiftId = "";
-          this.#coverScope?.changed();
-        }
       }),
       this.#swaps.watch("listMySwaps", [], (value) => {
         this.#loaded("swaps");
@@ -327,78 +209,6 @@ export class MyScheduleScreen extends LitElement {
     );
   }
 
-  #refusal(error: unknown): Errors {
-    return { [fieldOf(error)]: codeMessage(codeOf(error)) };
-  }
-
-  #formErrors(feedback: FormFeedback, refusals: Errors, checks: Errors): Errors {
-    return { ...feedback.remaining(refusals), ...(feedback.attempted ? checks : {}) };
-  }
-
-  #focusFirstInvalid(feedback: FormFeedback, section: string): void {
-    const form = this.shadowRoot?.querySelector(`.${section} .form`);
-    if (form) void feedback.focus(form).then(() => form.scrollIntoView({ block: "nearest" }));
-  }
-
-  #submitCover(): void {
-    if (!this.isConnected || this.busy) return;
-    if (saveActionState(this.#coverScope).unchanged) return;
-    this.#coverFeedback.press();
-    this.coverRefusals = {};
-    if (Object.keys(coverChecks(this.#coverDraft())).length > 0) {
-      this.#focusFirstInvalid(this.#coverFeedback, "cover");
-      return;
-    }
-    const submitted = this.#coverDraft();
-    const connection = this.#connection;
-    void this.#act(
-      async () => {
-        await this.api.requestSwap(submitted);
-        if (!this.isConnected || connection !== this.#connection) return;
-        this.#coverFeedback.reset();
-        if (sameValue(this.#coverDraft(), submitted)) {
-          this.coverShiftId = "";
-          this.coverColleagueId = "";
-          this.#coverScope?.commit(this.#coverDraft());
-        } else this.#coverScope?.commit(submitted);
-      },
-      (error) => {
-        this.coverRefusals = this.#refusal(error);
-        this.#coverFeedback.newRefusal();
-      },
-    );
-  }
-
-  #submitAbsence(): void {
-    if (!this.isConnected || this.busy) return;
-    if (saveActionState(this.#absenceScope).unchanged) return;
-    this.#absenceFeedback.press();
-    this.absenceRefusals = {};
-    if (Object.keys(absenceChecks(this.#absenceDraft(), currentLocale())).length > 0) {
-      this.#focusFirstInvalid(this.#absenceFeedback, "request-absence");
-      return;
-    }
-    const submitted = this.#absenceDraft();
-    const connection = this.#connection;
-    void this.#act(
-      async () => {
-        await this.api.requestAbsence(submitted);
-        if (!this.isConnected || connection !== this.#connection) return;
-        this.#absenceFeedback.reset();
-        if (sameValue(this.#absenceDraft(), submitted)) {
-          this.absFrom = "";
-          this.absTo = "";
-          this.absNote = "";
-          this.#absenceScope?.commit(this.#absenceDraft());
-        } else this.#absenceScope?.commit(submitted);
-      },
-      (error) => {
-        this.absenceRefusals = this.#refusal(error);
-        this.#absenceFeedback.newRefusal();
-      },
-    );
-  }
-
   override render(): TemplateResult {
     return html`
       <h1>${t("myschedule.title")}</h1>
@@ -426,8 +236,8 @@ export class MyScheduleScreen extends LitElement {
             </div>`
           : nothing
       }
-      ${this.rosterLoaded ? html`${this.#shiftsSection()} ${this.#swapsSection()} ${this.#coverSection()} ${this.#absencesSection()}` : nothing}
-      ${this.#absenceForm()}
+      ${this.rosterLoaded ? html`${this.#shiftsSection()} ${this.#swapsSection()} ${this.#forms.cover()} ${this.#absencesSection()}` : nothing}
+      ${this.#forms.absence()}
     `;
   }
 
@@ -472,81 +282,6 @@ export class MyScheduleScreen extends LitElement {
       html`<wt-card data-test=${`${list}-empty`}>${emptyReadMessage(message)}</wt-card>`;
   }
 
-  #coverSection(): TemplateResult {
-    const now = Date.now();
-    const shifts = (this.shifts ?? []).filter((shift) => Date.parse(shift.startsAt) > now);
-    const colleagues = this.#colleagues();
-    const submit = saveActionState(this.#coverScope);
-    const checks = coverChecks(this.#coverDraft());
-    const feedback = this.#coverFeedback;
-    const errors = this.#formErrors(feedback, this.coverRefusals, checks);
-    const marked = new Set(Object.keys(errors).filter((key) => COVER_FIELDS.has(key)));
-    return html`<section class="cover" aria-labelledby="cover-h">
-      <h2 id="cover-h">${t("myschedule.cover_title")}</h2>
-      <div class="form">
-        <wt-combobox
-          ?preserve-order=${true /* Preserve shift chronology. */}
-          name="cover-shift"
-          data-test="cover-shift"
-          required
-          .error=${errors.fromShiftId ?? ""}
-          label=${t("myschedule.cover_shift")}
-          search="auto"
-          placeholder="—"
-          searchPlaceholder=${t("categories.combobox_search")}
-          noResultsLabel=${t("categories.combobox_no_results")}
-          .options=${[
-            { value: "", label: "—" },
-            ...shifts.map((shift) => ({
-              value: shift.id,
-              label: shiftLabel(shift, currentLocale()),
-            })),
-          ]}
-          .value=${this.coverShiftId}
-          @wt-change=${(e: CustomEvent<{ value: string }>) => {
-            this.coverShiftId = e.detail.value;
-            this.#coverScope?.changed();
-            feedback.dismiss("fromShiftId");
-          }}
-        ></wt-combobox>
-        <wt-combobox
-          name="cover-colleague"
-          data-test="cover-colleague"
-          required
-          .error=${errors.toPersonId ?? ""}
-          label=${t("myschedule.cover_colleague")}
-          search="auto"
-          placeholder="—"
-          searchPlaceholder=${t("categories.combobox_search")}
-          noResultsLabel=${t("categories.combobox_no_results")}
-          .options=${[
-            { value: "", label: "—" },
-            ...colleagues.map((person) => ({ value: person.personId, label: person.displayName })),
-          ]}
-          .value=${this.coverColleagueId}
-          @wt-change=${(e: CustomEvent<{ value: string }>) => {
-            this.coverColleagueId = e.detail.value;
-            this.#coverScope?.changed();
-            feedback.dismiss("toPersonId");
-          }}
-        ></wt-combobox>
-        <wt-form-actions .error=${feedback.message(errors, marked)}>
-          <wt-button
-            variant=${submit.variant}
-            data-test="cover-submit"
-            ?disabled=${
-              submit.unchanged ||
-              this.busy ||
-              (feedback.attempted && Object.keys(checks).length > 0)
-            }
-            @click=${() => this.#submitCover()}
-            >${t("myschedule.cover_submit")}</wt-button
-          >
-        </wt-form-actions>
-      </div>
-    </section>`;
-  }
-
   #absencesSection(): TemplateResult {
     const absences = this.absences;
     return html`<section class="absences" aria-labelledby="absences-h">
@@ -558,94 +293,6 @@ export class MyScheduleScreen extends LitElement {
             : this.#absenceRead.render("absences-loading", this.swaps !== undefined)
           : absenceRows(absences, currentLocale(), this.#emptyCard("absences"))
       }
-    </section>`;
-  }
-
-  #absenceForm(): TemplateResult {
-    const submit = saveActionState(this.#absenceScope);
-    const checks = absenceChecks(this.#absenceDraft(), currentLocale());
-    const feedback = this.#absenceFeedback;
-    const errors = this.#formErrors(feedback, this.absenceRefusals, checks);
-    const marked = new Set(Object.keys(errors).filter((key) => ABSENCE_FIELDS.has(key)));
-    return html`<section class="request-absence" aria-labelledby="request-absence-h">
-      <h2 id="request-absence-h">${t("myschedule.absence_title")}</h2>
-      <div class="form">
-        <wt-combobox
-          name="abs-kind"
-          data-test="abs-kind"
-          label=${t("myschedule.absence_kind")}
-          .error=${errors.kind ?? ""}
-          search="auto"
-          .options=${ABSENCE_KINDS.map((kind) => ({ value: kind, label: absenceKindName(kind) }))}
-          .value=${this.absKind}
-          @wt-change=${(e: CustomEvent<{ value: string }>) => {
-            this.absKind = e.detail.value as AbsenceKind;
-            this.#absenceScope?.changed();
-            feedback.dismiss("kind");
-          }}
-        ></wt-combobox>
-        <wt-input
-          @keydown=${(e: KeyboardEvent) => submitOnEnter(e, this.shadowRoot!.querySelector<HTMLElement>("[data-test=abs-submit]"))}
-          name="abs-from"
-          data-test="abs-from"
-          type="date"
-          .badInputMessage=${t("attendance_export.invalid_date")}
-          required
-          .error=${errors.startsOn ?? ""}
-          .label=${t("myschedule.absence_from")}
-          .value=${this.absFrom}
-          @wt-change=${(e: Event) => {
-            e.stopPropagation();
-            this.absFrom = (e as CustomEvent<{ value: string }>).detail.value;
-            this.#absenceScope?.changed();
-            feedback.dismiss("startsOn");
-          }}
-        ></wt-input>
-        <wt-input
-          @keydown=${(e: KeyboardEvent) => submitOnEnter(e, this.shadowRoot!.querySelector<HTMLElement>("[data-test=abs-submit]"))}
-          name="abs-to"
-          data-test="abs-to"
-          type="date"
-          .badInputMessage=${t("attendance_export.invalid_date")}
-          required
-          .error=${errors.endsOn ?? ""}
-          .label=${t("myschedule.absence_to")}
-          .value=${this.absTo}
-          @wt-change=${(e: Event) => {
-            e.stopPropagation();
-            this.absTo = (e as CustomEvent<{ value: string }>).detail.value;
-            this.#absenceScope?.changed();
-            feedback.dismiss("endsOn");
-          }}
-        ></wt-input>
-        <wt-input
-          @keydown=${(e: KeyboardEvent) => submitOnEnter(e, this.shadowRoot!.querySelector<HTMLElement>("[data-test=abs-submit]"))}
-          name="abs-note"
-          data-test="abs-note"
-          .label=${t("myschedule.absence_note")}
-          .error=${errors.note ?? ""}
-          .value=${this.absNote}
-          @wt-change=${(e: Event) => {
-            e.stopPropagation();
-            this.absNote = (e as CustomEvent<{ value: string }>).detail.value;
-            this.#absenceScope?.changed();
-            feedback.dismiss("note");
-          }}
-        ></wt-input>
-        <wt-form-actions .error=${feedback.message(errors, marked)}>
-          <wt-button
-            variant=${submit.variant}
-            data-test="abs-submit"
-            ?disabled=${
-              submit.unchanged ||
-              this.busy ||
-              (feedback.attempted && Object.keys(checks).length > 0)
-            }
-            @click=${() => this.#submitAbsence()}
-            >${t("myschedule.absence_submit")}</wt-button
-          >
-        </wt-form-actions>
-      </div>
     </section>`;
   }
 }

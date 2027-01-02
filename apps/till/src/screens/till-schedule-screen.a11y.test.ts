@@ -4,7 +4,8 @@ import { page, userEvent } from "vitest/browser";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import "./till-schedule-screen.js";
-import { t } from "../i18n/t.js";
+import { hoursText } from "@waitron/workforce/hours-strings";
+import { currentLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { TillScheduleScreen } from "./till-schedule-screen.js";
 import type { TillApi } from "../api/client.js";
@@ -84,6 +85,14 @@ describe.each(["light", "dark"] as const)("till-schedule-screen a11y (%s theme)"
       theme,
     );
     await flush(el);
+    for (const title of ["schedule.cover_title", "schedule.absence_title"] as const)
+      await expect
+        .element(
+          page
+            .elementLocator(host)
+            .getByRole("region", { name: hoursText(currentLocale(), title) }),
+        )
+        .toBeInTheDocument();
     await expectNoA11yViolations(host);
   });
 

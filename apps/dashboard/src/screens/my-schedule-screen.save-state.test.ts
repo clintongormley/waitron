@@ -459,6 +459,7 @@ describe("the forms contract", () => {
       expect(fieldError(el, other)).toBe("");
       expect(actions(el, form).error).toBe("");
       expect(q(el, "#swaps-h + .list-refusal > wt-banner")).toBeNull();
+      await vi.waitFor(() => expect(focused(el)).toBe(marked));
       expect(await state(el, submit)).toEqual(ready);
       if (form === "cover") {
         await choose(el, "cover-shift", "");

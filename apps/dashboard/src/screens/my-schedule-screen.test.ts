@@ -704,7 +704,7 @@ describe("my-schedule-screen fields", () => {
     await flush(el);
 
     const shift = box(el, "cover-shift")!;
-    expect(shift.label).toBe(t("myschedule.cover_shift"));
+    expect(shift.label).toBe(hoursText(currentLocale(), "schedule.cover_shift"));
     expect(shift.search).toBe("auto");
     expect(shift.placeholder).toBe("—");
     expect(shift.options.map((o) => o.value)).toEqual(["", "s1"]);
@@ -712,7 +712,7 @@ describe("my-schedule-screen fields", () => {
     expect(shift.value).toBe("");
 
     const colleague = box(el, "cover-colleague")!;
-    expect(colleague.label).toBe(t("myschedule.cover_colleague"));
+    expect(colleague.label).toBe(hoursText(currentLocale(), "schedule.cover_colleague"));
     expect(colleague.search).toBe("auto");
     expect(colleague.placeholder).toBe("—");
     expect(colleague.options).toEqual([
@@ -742,7 +742,7 @@ describe("my-schedule-screen fields", () => {
     await flush(el);
 
     const kind = box(el, "abs-kind")!;
-    expect(kind.label).toBe(t("myschedule.absence_kind"));
+    expect(kind.label).toBe(hoursText(currentLocale(), "schedule.absence_kind"));
     expect(kind.search).toBe("auto");
     expect(kind.options).toEqual(
       ["holiday", "sick_leave", "leave", "unpaid"].map((value) => ({
@@ -874,13 +874,14 @@ describe("my-schedule-screen — dropdowns that keep their choice", () => {
   );
 
   it("opens the absence-kind dropdown on a kind that is not the first", async () => {
-    const api = stubApi();
-    const { el } = await mountWidget<MyScheduleScreen>("dashboard-my-schedule-screen", {
-      api,
-      myPersonId: "me",
-      absKind: "sick_leave",
-    } as Partial<MyScheduleScreen>);
+    const listMyShifts = vi.fn().mockRejectedValueOnce({ code: "connection.failed" });
+    const { el } = await mount(stubApi({ listMyShifts: listMyShifts.mockResolvedValue(shifts) }));
     await flush(el);
+    selectValue(el, "abs-kind", "sick_leave");
+    const before = el.shadowRoot!.querySelector("[data-test=abs-kind]");
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=load-failed] wt-button")!.click();
+    await flush(el);
+    expect(el.shadowRoot!.querySelector("[data-test=abs-kind]")).not.toBe(before);
     const select = el.shadowRoot!.querySelector<HTMLElement & { value: string }>(
       "[data-test=abs-kind]",
     )!;

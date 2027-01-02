@@ -1,4 +1,4 @@
-import { galicianScheduleWords, hoursText } from "@waitron/dashboard-modules/hours-ui";
+import { hoursText } from "@waitron/dashboard-modules/hours-ui";
 import { galicianSignInAndShell } from "./sign-in-shell-gl.js";
 
 export const galicianHours = {
@@ -165,15 +165,5 @@ export const galicianHours = {
   "myschedule.load_failed": "Non se puido cargar o teu horario.",
   "myschedule.shifts_title": "As miñas próximas quendas",
   "myschedule.swaps_title": "Os meus cambios de quenda",
-  "myschedule.cover_title": galicianScheduleWords.coverTitle,
-  "myschedule.cover_shift": "Que quenda",
-  "myschedule.cover_colleague": galicianScheduleWords.coverColleague,
-  "myschedule.cover_submit": galicianScheduleWords.coverSubmit,
   "myschedule.absences_title": "As miñas ausencias",
-  "myschedule.absence_title": "Solicita unha ausencia",
-  "myschedule.absence_kind": "Tipo",
-  "myschedule.absence_from": "Desde",
-  "myschedule.absence_to": "Ata",
-  "myschedule.absence_note": "Nota (opcional)",
-  "myschedule.absence_submit": "Solicita unha ausencia",
 };
