@@ -86,7 +86,7 @@ export function activityText(
           : names?.products.get(entry.subjectId)?.name;
       return {
         group: "products",
-        sentence: action + " " + (name ?? words.unnamedProduct),
+        sentence: action(name ?? words.unnamedProduct),
         detail: [
           product?.live && words.liveMenu,
           product && menuName,

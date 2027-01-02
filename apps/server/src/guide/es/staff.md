@@ -176,10 +176,10 @@ y guarda allí. Crear un rol no se lo asigna a nadie. Mantén al menos un Admini
 entrar en el panel.
 
 Para ver quién aplicó un descuento, abre **Registro de actividad** en **Sistema**. Necesitas el permiso **Gestionar permisos del personal**.
-Busca el número de pedido y elige **Pedidos** en **Qué ha pasado**. El registro abarca los últimos 30 días.
+Busca el número de pedido y elige **Pedidos y cajón de efectivo** en **Qué ha pasado**. El registro abarca los últimos 30 días.
 Abre una fila con flecha para ver el pedido.
 
-En **Pedidos** también puedes ver quién abrió el cajón de efectivo a mano o hizo una prueba. Se omiten las aperturas por pagos y devoluciones. Elige **Productos y cartas** para ver quién cambió un precio y comparar el importe anterior con el nuevo.
+También puedes ver quién abrió el cajón de efectivo sin un pago ni una devolución, por ejemplo para una entrada o salida de efectivo o para el cambio de un camarero, y quién lo probó. Elige **Productos y cartas** para ver quién cambió un precio y comparar el importe anterior con el nuevo.
 
 ## Tu propia cuenta {#own-account}
 

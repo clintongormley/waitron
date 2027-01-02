@@ -171,10 +171,10 @@ there. Creating a role does not assign it to anyone. Keep at least one active Ad
 sign in to the dashboard.
 
 To see who gave a discount, open **Activity log** under **System**. You need **Manage staff permissions**.
-Search for the order number and choose **Orders** under **What happened**. The log covers the last 30 days.
+Search for the order number and choose **Orders and cash drawer** under **What happened**. The log covers the last 30 days.
 Open a row with an arrow to see the order.
 
-Under **Orders** you can also see who opened the cash drawer by hand or tested it. Openings for payments and refunds are omitted. Choose **Products and menus** to see who changed a price and compare the old and new amounts.
+You can also see who opened the cash drawer without a payment or refund, for example for cash in or out or a waiter’s float, and who tested it. Choose **Products and menus** to see who changed a price and compare the old and new amounts.
 
 ## Your own account {#own-account}
 

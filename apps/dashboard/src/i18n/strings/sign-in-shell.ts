@@ -172,7 +172,7 @@ export const catalanSignInAndShell = {
   "activity.days": "Últims 30 dies",
   "activity.search": "Nom o comanda",
   "activity.anything": "Qualsevol cosa",
-  "activity.orders": "Comandes",
+  "activity.orders": "Comandes i calaix de caixa",
   "activity.products": "Productes i cartes",
   "activity.staff": "Personal i rols",
   "activity.logins": "Inicis de sessió",

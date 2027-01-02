@@ -576,10 +576,7 @@ Esto es lo que el panel puede mostrarte.
   también muestra cada vez que se imprimió o se envió por correo, con quién lo pidió cuando alguien
   lo hizo, y quién descargó su PDF. Si tienes permiso para enviar facturas por correo, puedes ver
   la dirección de cada intento de envío.
-- Ninguna pantalla muestra quién abrió el cajón de efectivo. Las aperturas recientes están entre los
-  trabajos de la **Cola de impresión**, en **Impresoras**, pero ninguna columna dice cuáles son, y
-  ninguna nombra a una persona. Quién abrió el cajón está en el archivo
-  `actions.json` de la copia de los datos de esa persona.
+- En **Registro de actividad**, en **Sistema**, puedes ver quién abrió el cajón de efectivo sin un pago ni una devolución en los últimos 30 días. El archivo `actions.json` de la copia de los datos de cada persona recoge todas sus aperturas registradas.
 - **Diagnóstico** muestra las últimas líneas del registro del servidor. Cuando Waitron escribe el
   nombre, el correo o el NIF de una persona como un dato que marca como personal, la línea muestra
   solo unos pocos de sus caracteres. **Avisos** muestra los avisos que ha generado el servidor.

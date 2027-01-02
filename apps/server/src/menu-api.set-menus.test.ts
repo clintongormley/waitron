@@ -323,6 +323,33 @@ it("returns saved variant choices and refuses an unrecognised variant", async ()
       data: expect.objectContaining({ from: null, to: "1.50", supplement: true }),
     }),
   );
+  const item = dish.dishes[0]!.menuItemId;
+  expect(
+    (await f.send("PATCH", `${menus}/${f.set.id}/items/${item}`, { grossPrice: "2.50" })).status,
+  ).toBe(204);
+  const saveBowl = async (included: boolean, surcharge: string | null) =>
+    json(
+      await f.send("PUT", path, {
+        variants: [choices[0], { variantId: bowl!.id, included, surcharge }],
+      }),
+      200,
+    );
+  const changes = async () =>
+    (await suite.db.select().from(activityLog)).filter((row) => row.subjectId === bowl!.id);
+  await saveBowl(true, null);
+  expect.soft(await changes()).toContainEqual(
+    expect.objectContaining({
+      data: expect.objectContaining({ from: "1.50", to: "2.50" }),
+    }),
+  );
+  await saveBowl(true, "1.75");
+  expect.soft(await changes()).toContainEqual(
+    expect.objectContaining({
+      data: expect.objectContaining({ from: "2.50", to: "1.75" }),
+    }),
+  );
+  await saveBowl(false, null);
+  expect(await changes()).toHaveLength(3);
   await refused(
     await f.send("PUT", path, { variants: [{ variantId, included: true, surcharge: null }] }),
     400,

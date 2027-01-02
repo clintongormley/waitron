@@ -140,7 +140,10 @@ export async function listActivity(
     const id = entry.subjectId;
     if (visibleOrders.has(id)) return { kind: "working_order", id };
     if (
-      (entry.kind === "product.takeaway_vat_corrected" || entry.kind === "product.price_changed") &&
+      (entry.kind === "product.takeaway_vat_corrected" ||
+        (entry.kind === "product.price_changed" &&
+          entry.data.menuId === undefined &&
+          entry.data.extraId === undefined)) &&
       holds(authority, "menu.manage") &&
       names.products.get(id)?.active
     )

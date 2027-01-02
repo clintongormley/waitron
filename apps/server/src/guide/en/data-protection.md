@@ -535,9 +535,7 @@ what the dashboard can show you.
   till's **Bills**, with who printed each. For a full invoice it also lists each time the
   invoice was printed or emailed, with who asked for it when someone did, and who downloaded its
   PDF. If you have permission to email invoices, you can see the address for each email attempt.
-- No screen shows who opened the cash drawer. Recent openings are among the jobs in **Print queue**,
-  on **Printers**, but no column says which jobs they are, and none names a person. Who opened the
-  drawer is in the `actions.json` file of that person's copy of their data.
+- **Activity log** under **System** shows who opened the cash drawer without a payment or refund in the last 30 days. You can see all recorded openings for a person in `actions.json` in their copy of their data.
 - **Diagnostics** shows the box's recent log lines. Where Waitron writes a person's name, email or
   tax number as a detail it marks as personal, the line shows only a few of its characters.
   **Alerts** lists the alerts the box has raised. Masked log lines are still personal data: the

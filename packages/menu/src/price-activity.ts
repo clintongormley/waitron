@@ -75,15 +75,17 @@ export async function withSetMenuPrices<T>(
     ]);
   const supplements = (draft: typeof before) =>
     draft.dishes.flatMap((dish) =>
-      [{ id: dish.productId, surcharge: dish.surcharge }, ...dish.variants].map(
-        ({ id, surcharge }) => ({
-          id,
-          amount: surcharge,
-          menuId,
-          menuName: draft.name,
-          supplement: true,
-        }),
-      ),
+      [
+        { id: dish.productId, surcharge: dish.surcharge },
+        ...dish.variants.filter((v) => v.included),
+      ].map(({ id, surcharge }) => ({
+        id,
+        amount: surcharge ?? dish.surcharge,
+        setting: surcharge,
+        menuId,
+        menuName: draft.name,
+        supplement: true,
+      })),
     );
   await recordPrices(tx, personId, supplements(before), supplements(after));
   return after;

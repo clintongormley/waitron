@@ -298,6 +298,10 @@ it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
       locale,
       "UTC",
     );
+    if (locale === "en-GB") {
+      expect.soft(dish?.sentence).toContain("Changed the surcharge for ");
+      expect.soft(extra?.sentence).toContain("Changed the price of the extra ");
+    }
     expect(extra?.sentence).not.toBe(dish?.sentence);
     expect(extra?.detail).toContain("Lunch");
     if (locale === "en-GB") expect(extra?.detail).toBe("Live menu · Lunch · €1.00 → €2.00");

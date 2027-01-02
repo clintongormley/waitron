@@ -137,7 +137,7 @@ it("combines a number with Who, What and dates, restoring the selection on Back"
   });
   const table = root.querySelector("wt-data-table")!;
   await vi.waitFor(() => expect(table.shadowRoot?.textContent).toContain("Guest"));
-  expect(table.shadowRoot?.textContent).toContain("Orders");
+  expect(table.shadowRoot?.textContent).toContain("Orders and cash drawer");
   await vi.waitFor(() =>
     expect(table.shadowRoot?.textContent).toContain("Nothing matches your search or filters."),
   );

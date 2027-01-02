@@ -552,10 +552,7 @@ Al tauler pots consultar la informació següent.
   també hi consta cada impressió o enviament per correu, qui ho ha demanat si ho ha fet algú i qui
   n’ha descarregat el PDF. Amb permís per enviar factures per correu pots veure l’adreça de cada
   intent.
-- Cap pantalla mostra qui ha obert el calaix. Les obertures recents figuren entre les tasques de
-  **Cua d’impressió**, a **Impressores**, però cap columna les identifica ni indica cap persona. El
-  fitxer `actions.json` de la còpia de dades de qui ha obert el calaix recull
-  aquesta acció.
+- A **Registre d’activitat**, a **Sistema**, pots veure qui ha obert el calaix de caixa sense cap pagament ni devolució els últims 30 dies. El fitxer `actions.json` de la còpia de dades de cada persona recull totes les seves obertures registrades.
 - **Diagnòstics** mostra les línies recents del registre del servidor. Quan Waitron marca com a dada
   personal un nom, correu o NIF que hi escriu, només en mostra uns quants caràcters. **Avisos**
   enumera les alertes del servidor. Les línies parcialment ocultes continuen sent dades personals

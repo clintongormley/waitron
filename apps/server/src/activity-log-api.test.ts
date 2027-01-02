@@ -692,7 +692,7 @@ it("mixes manual and test openings with activity, excluding payments and expired
     { sentence: "Logged in to the Dashboard" },
     { sentence: "Opened the cash drawer", detail: "Printer test", who: "Ana Ruiz" },
     { sentence: "Downloaded a backup" },
-    { sentence: "Opened the cash drawer", detail: "By hand", who: "Ana Ruiz" },
+    { sentence: "Opened the cash drawer", detail: "Without a sale or refund", who: "Ana Ruiz" },
   ]);
   expect((await (await get("group=orders&search=printer")).json()).total).toBe(1);
 });
@@ -726,4 +726,17 @@ it("shows price changes with the product link only for menu managers", async () 
     .set({ permissions: ["person.admin", "menu.manage"] })
     .where(eq(roles.id, manager));
   expect((await read()).target).toEqual({ kind: "product", id });
+  for (const context of [{ menuId: "menu" }, { extraId: "list" }]) {
+    await withTransaction(suite.db, (tx) =>
+      recordActivity(tx, {
+        kind: "product.price_changed",
+        personId,
+        subjectId: id,
+        data: { ...context, menuName: "Lunch", from: "2.00", to: "3.00" },
+      }),
+    );
+  }
+  const { rows } = await (await get("group=products&search=Lunch")).json();
+  expect(rows).toHaveLength(2);
+  for (const row of rows) expect(row).not.toHaveProperty("target");
 });
