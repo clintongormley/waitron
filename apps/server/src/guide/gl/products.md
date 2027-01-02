@@ -290,8 +290,8 @@ a dispoñibilidade, gárdanse ao gardar o produto.
 
 Con **Abre** vas á páxina da variante para indicar o seu IVE para levar, os alérxenos e outros
 detalles. Preme con Ctrl ou Comando para vela noutra lapela. Se chegaches ao produto desde a lista
-ou desde un elemento gardado en **Estrutura** e abres a variante na mesma lapela, usa **Atrás**
-no navegador para volver ao editor do produto.
+ou desde un elemento gardado en **Estrutura** e abres a variante na mesma lapela,
+ao pechala volves ao produto. Tamén podes usar **Atrás** no navegador.
 
 A categoría principal e a unidade son sempre as do produto. Veralas como texto, a unidade xunto
 ao prezo, por exemplo «por kg». Se precisa outra unidade, crea outro produto. Agás nos nomes,

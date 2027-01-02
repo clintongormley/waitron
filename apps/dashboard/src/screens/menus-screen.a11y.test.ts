@@ -153,7 +153,7 @@ function api(state: State): DashboardApi {
             ),
     getContentLanguages: vi.fn().mockResolvedValue({ defaultLanguage: "es", languages: ["es"] }),
     listSections: vi.fn().mockResolvedValue(sections),
-    listLibraryProducts: vi.fn().mockResolvedValue([lager]),
+    listProducts: vi.fn().mockResolvedValue([lager]),
     listCategories: vi.fn().mockResolvedValue([]),
     getMenuSettings: vi.fn().mockResolvedValue({ defaultColor: null }),
     getMenuStructure:

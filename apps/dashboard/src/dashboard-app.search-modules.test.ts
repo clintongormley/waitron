@@ -204,7 +204,7 @@ async function mount(
     listJobRoles: async () => [],
     liveData,
     listMenus: async () => model.menus,
-    listLibraryProducts: async () => [],
+    listProducts: async () => [],
     listCategories: async () => [],
     getMenuSettings: async () => ({}),
     getMenuStatuses: async () => ({}),

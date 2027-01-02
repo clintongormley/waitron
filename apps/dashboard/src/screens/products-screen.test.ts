@@ -1670,36 +1670,17 @@ describe("menu-screen", () => {
     },
   );
 
-  it.each([
-    { locale: "en-GB", missing: "unit", reason: /unit/i },
-    { locale: "es-ES", missing: "language", reason: /idioma/i },
-  ])(
-    "explains why Add product is disabled without a $missing",
-    async ({ locale, missing, reason }) => {
-      const before = currentLocale();
-      setLocale(locale);
-      onTestFinished(() => setLocale(before));
-      const api = stubApi(
-        missing === "unit"
-          ? { listUnits: vi.fn().mockResolvedValue([]) }
-          : {
-              getContentLanguages: vi
-                .fn()
-                .mockResolvedValue({ defaultLanguage: "es", languages: [] }),
-            },
-      );
-      const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
-      await flush(el);
-      const button = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-        '.heading [data-test="add-product"]',
-      )!;
-      expect(button?.disabled).toBe(true);
-      expect(button.parentElement?.textContent).toMatch(reason);
-      expect(button.shadowRoot!.querySelector("button")?.getAttribute("aria-description")).toMatch(
-        reason,
-      );
-    },
-  );
+  it("opens Add product from its address even with no units", async () => {
+    const before = location.href;
+    onTestFinished(() => history.replaceState(null, "", before));
+    history.replaceState(null, "", "/products/editor/new");
+    const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", {
+      api: stubApi({ listUnits: vi.fn().mockResolvedValue([]) }),
+    });
+    await flush(el);
+    expect(editor(el).open).toBe(true);
+    expect(location.pathname).toBe("/products/editor/new");
+  });
 
   it("opens a category link in Tree and clears its address when the user chooses List", async () => {
     localStorage.setItem("waitron.products.view", "list");
@@ -1764,19 +1745,28 @@ describe("menu-screen", () => {
     expect(editor(el).newCategoryId).toBeNull();
   });
 
-  it("keeps every menu's Add product disabled until the units have loaded", async () => {
-    const api = stubApi({ listUnits: vi.fn().mockResolvedValue([]) });
-    Object.assign(api, { liveData: new LiveData() });
+  it("enables Add product after the lists load even when they are empty", async () => {
+    const pending = deferred<never[]>();
+    const api = stubApi({
+      listUnits: vi.fn(() => pending.promise),
+      getContentLanguages: vi.fn().mockResolvedValue({ defaultLanguage: "es", languages: [] }),
+    });
     const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
     await flush(el);
-    const item = async () =>
-      (await productTable(el)).shadowRoot!.querySelector<HTMLElement>(
-        '[data-test="add-product-root"]',
-      )!;
-    expect((await item()).hasAttribute("disabled")).toBe(true);
-    vi.mocked(api.listUnits).mockResolvedValue(units);
-    api.liveData.invalidate([{ type: "units", id: units[0]!.id }]);
-    await vi.waitFor(async () => expect((await item()).hasAttribute("disabled")).toBe(false));
+    const add = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+      '.heading [data-test="add-product"]',
+    )!;
+    expect(add.disabled).toBe(true);
+    pending.resolve([]);
+    await flush(el);
+    expect(add.disabled).toBe(false);
+    const item = (await productTable(el)).shadowRoot!.querySelector<HTMLElement>(
+      '[data-test="add-product-root"]',
+    )!;
+    expect(item.hasAttribute("disabled")).toBe(false);
+    add.click();
+    await el.updateComplete;
+    expect(editor(el).open).toBe(true);
   });
 
   it("returns focus to the ⋮ of the row whose Add product made a product, once the Add to menus step closes", async () => {
@@ -3352,31 +3342,14 @@ describe("menu-screen", () => {
     expect(editor(el).fieldErrors).toEqual({});
   });
 
-  // Each of these codes names the missing thing by id; the editor holds the one field that chose it.
   it.each([
-    ["category.not_found", { categoryId: "c1" }, "primary"],
+    ["category.not_found", {}, "primary"],
     ["unit.not_found", { unitId: "u1" }, "unit"],
     ["course.not_found", { courseId: "k1" }, "product-course"],
-    ["product.variant_not_found", { variantId: "v2" }, "variant-1-name"],
   ])(
     "puts %s beside the editor field that chose it, leaving Save working",
     async (code, params, field) => {
-      const variant = {
-        customerName: null,
-        kitchenName: null,
-        image: null,
-        unitPrice: null,
-        available: true,
-        active: true,
-      };
-      const sent = {
-        ...value,
-        courseId: "k1",
-        variants: [
-          { ...variant, id: "v1", name: "Half serving" },
-          { ...variant, id: "v2", name: "Full serving" },
-        ],
-      };
+      const sent = { ...value, courseId: "k1" };
       const api = stubApi({
         getProductEditor: vi.fn().mockResolvedValue(sent),
         updateProductEditor: vi.fn().mockRejectedValue({ code, params, status: 404 }),
@@ -3403,7 +3376,7 @@ describe("menu-screen", () => {
     const api = stubApi({
       updateProductEditor: vi
         .fn()
-        .mockRejectedValue({ code: "category.not_found", params: { categoryId: "c9" } }),
+        .mockRejectedValue({ code: "product.variant_not_found", params: { variantId: "v9" } }),
     });
     const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
     await flush(el);
@@ -4673,8 +4646,17 @@ describe("menu-screen", () => {
         history.forward();
         await expect.poll(() => editor(el).value?.id).toBe("v1");
         if (action === "save") {
+          vi.mocked(api.updateProductEditor).mockResolvedValueOnce({
+            ...variantValue,
+            declarationMenus: [{ menuId: "lunch", name: "Lunch", live: true, queued: [] }],
+          });
           emit(editor(el), "wt-submit", { value: variantValue });
           expect(api.updateProductEditor).toHaveBeenCalledWith("v1", expect.any(Object));
+          await expect
+            .element(page.getByRole("dialog", { name: "Update the live menus now?" }))
+            .toBeVisible();
+          expect(editor(el).open).toBe(false);
+          await page.getByRole("button", { name: "Not now" }).click();
         } else emit(editor(el), "wt-cancel", {});
         await expect.poll(() => editor(el).value?.id).toBe("p1");
         emit(editor(el), "wt-cancel", {});

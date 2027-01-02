@@ -292,8 +292,8 @@ in the table, including the Available switch, are saved when you save the produc
 
 **Open** takes you to the variant's own page, where it can have its own VAT when taken away, allergens and the other
 product details. Ctrl-click or Cmd-click **Open** to see that page in another tab. If you opened the
-product from the list or from a saved menu item in **Structure**, use the browser's Back button
-after opening the variant in the same tab to return to the product editor.
+product from the list or from a saved menu item in **Structure**, closing the variant in the same tab
+returns you to the product. You can also use the browser’s Back button.
 Its main category and its unit are always its product's: the page shows both
 as plain text. The unit sits beside the price, such as "per kg", or "Each" when the product has none. If one form of a product
 needs a different unit, make it a product of its own. Apart from the names, each detail you leave

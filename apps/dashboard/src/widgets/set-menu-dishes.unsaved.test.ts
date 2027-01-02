@@ -15,7 +15,7 @@ class SetMenuVariantsLeaveHost extends LitElement {
   readonly api = {
     readSetMenu: vi.fn().mockResolvedValue(wineDetails),
     listCategories: vi.fn().mockResolvedValue([]),
-    listLibraryProducts: vi
+    listProducts: vi
       .fn()
       .mockResolvedValue([
         { id: "coffee", name: "Coffee", active: true, categoryId: null, variants: [] },

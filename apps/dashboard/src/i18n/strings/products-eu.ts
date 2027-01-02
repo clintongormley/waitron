@@ -42,8 +42,6 @@ export const basqueProducts = {
   "products.changed_pair": "{names} kartek oraindik argitaratu gabeko aldaketak dituzte.",
   "products.changed_many": "{count} kartak oraindik argitaratu gabeko aldaketak dituzte.",
   "products.add_product": "Gehitu produktua",
-  "products.add_needs_unit": "Produktuak gehitzeko unitate bat behar da.",
-  "products.add_needs_language": "Produktuak gehitzeko hizkuntza nagusi bat behar da.",
   "categories.collapse": "Tolestu",
   "categories.expand": "Zabaldu",
   "categories.none": "Kategoriarik gabe",

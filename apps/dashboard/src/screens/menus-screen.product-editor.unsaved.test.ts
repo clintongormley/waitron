@@ -121,7 +121,7 @@ it("links Edit and the photo to the product over this Structure tab", async () =
 it.each(["edit", "photo"])("links staged variants to Products from %s", async (opener) => {
   const salad = { ...menuProduct, id: "p-salad", name: "Salad", variants: [menuProductVariant] };
   const menu = await openMenu({
-    listLibraryProducts: async () => [menuProduct, salad],
+    listProducts: async () => [menuProduct, salad],
     getProductEditor: async () => ({ ...menuProductEditorValue, ...salad, allergens: {} }),
   });
   menu.root.querySelector("dashboard-menu-structure-table")!.dispatchEvent(
@@ -168,7 +168,7 @@ it("says when the product still exists but was taken off this menu", async () =>
   const salad = { ...menuProduct, id: "p-salad", name: "Salad" };
   const fixture = menuProductApi();
   await openMenu(
-    { ...fixture, listLibraryProducts: async () => [menuProduct, salad] },
+    { ...fixture, listProducts: async () => [menuProduct, salad] },
     "light",
     `${address}/edit-product/p-salad`,
   );
@@ -185,11 +185,11 @@ it("opens a copied photo address at the image field", async () => {
 });
 
 it("keeps a copied photo address through a failed library read and opens it after Retry", async () => {
-  const library = vi.fn<DashboardApi["listLibraryProducts"]>();
+  const library = vi.fn<DashboardApi["listProducts"]>();
   library.mockRejectedValueOnce({ code: "connection.failed" }).mockResolvedValue([menuProduct]);
   const read = menuProductApi().getProductEditor;
   const menu = await openMenu(
-    { listLibraryProducts: library, getProductEditor: read },
+    { listProducts: library, getProductEditor: read },
     "light",
     photoAddress,
   );
@@ -303,7 +303,7 @@ it("saves a product, refreshes the same Structure row and returns focus to its m
     });
   const menu = await openMenu({
     updateProductEditor: update,
-    listLibraryProducts: async () => [product],
+    listProducts: async () => [product],
   });
   const editor = await menu.open();
   await changeName(editor, "Double burger");
@@ -325,24 +325,24 @@ it("saves a product, refreshes the same Structure row and returns focus to its m
   await expect.poll(() => menu.table()?.activeElement).toBe(menu.row());
 });
 
+const scheduledMenu = (versionId: string, live = true) => ({
+  menuId: "menu-one",
+  name: "Lunch",
+  live,
+  queued: [
+    {
+      versionId,
+      stillOld: true,
+      activatesAt: "2099-01-02T11:00:00.000Z",
+      local: { date: "2099-01-02", time: "12:00", offset: "+01:00", repeated: false },
+    },
+  ],
+});
+
 it("a correction from Edit product refreshes schedules and keeps my edits", async () => {
   const product = (versionId: string) => ({
     ...menuProductEditorValue,
-    declarationMenus: [
-      {
-        menuId: "menu-one",
-        name: "Lunch",
-        live: true,
-        queued: [
-          {
-            versionId,
-            stillOld: true,
-            activatesAt: "2099-01-02T11:00:00.000Z",
-            local: { date: "2099-01-02", time: "12:00", offset: "+01:00", repeated: false },
-          },
-        ],
-      },
-    ],
+    declarationMenus: [scheduledMenu(versionId)],
   });
   const correct = vi
     .fn()
@@ -392,7 +392,7 @@ it("a correction from Edit product refreshes schedules and keeps my edits", asyn
 it("returns focus to the Structure row after the live menu question closes", async () => {
   let product = menuProduct;
   const menu = await openMenu({
-    listLibraryProducts: async () => [product],
+    listProducts: async () => [product],
     updateProductEditor: async (_id, body) => {
       product = { ...product, name: body.name };
       return {
@@ -513,8 +513,26 @@ it("opens a variant at its own address, goes Back to the photo editor, and retur
   const variant = menuProductVariant;
   const parent: Product = { ...menuProduct, variants: [variant] };
   const value = { ...menuProductEditorValue, variants: parent.variants };
+  const structure = await menuProductApi().getMenuStructure!("menu-one");
+  structure.nodes.unshift({
+    memberId: "m-specials",
+    ref: { kind: "section", sectionId: "specials" },
+    internalName: "Specials",
+    names: {},
+    image: null,
+    color: null,
+    ownerMenuId: "menu-one",
+    children: [{ ...structure.nodes[0]!, memberId: "m-other" }],
+  });
   const menu = await openMenu({
-    listLibraryProducts: async () => [parent],
+    getMenuStructure: async () => structure,
+    updateProductEditor: async () => ({
+      ...menuProductEditorValue,
+      declarationMenus: [scheduledMenu("early", false)],
+      id: variant.id,
+      parentId: parent.id,
+    }),
+    listProducts: async () => [parent],
     getProductEditor: async (id) =>
       id === "half"
         ? {
@@ -527,13 +545,15 @@ it("opens a variant at its own address, goes Back to the photo editor, and retur
         : value,
   });
   const editor = await menu.open(true);
-  await expect
-    .poll(() =>
-      editor
-        .shadowRoot!.querySelector("dashboard-image-upload")
-        ?.shadowRoot?.activeElement?.getAttribute("data-test"),
-    )
-    .toBe("choose-image");
+  const expectPhotoFocus = () =>
+    expect
+      .poll(() =>
+        editor
+          .shadowRoot!.querySelector("dashboard-image-upload")
+          ?.shadowRoot?.activeElement?.getAttribute("data-test"),
+      )
+      .toBe("choose-image");
+  await expectPhotoFocus();
   const openVariant = async () => {
     const variants = editor.shadowRoot!.querySelector("dashboard-variant-table")!;
     const actions =
@@ -555,6 +575,15 @@ it("opens a variant at its own address, goes Back to the photo editor, and retur
   await openVariant();
   await expect.poll(() => location.pathname).toBe(variantAddress);
   await expect.poll(() => editor.open && editor.value?.id).toBe("half");
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => location.pathname).toBe(photoAddress);
+  await expect.poll(() => editor.open && editor.value?.id).toBe("p-burger");
+  await expect.poll(() => editor.initialField).toBe("image");
+  await expectPhotoFocus();
+  await userEvent.keyboard("{Escape}");
+  const appearance = editor.shadowRoot!.querySelector("dashboard-product-appearance")!;
+  expect(appearance.shadowRoot!.activeElement).toBe(appearance.shadowRoot!.querySelector(".thumb"));
+  expect(editor.open).toBe(true);
   const closed = dialogClosed(editor.shadowRoot!.querySelector("wt-modal")!);
   await userEvent.keyboard("{Escape}");
   await closed;
@@ -562,6 +591,19 @@ it("opens a variant at its own address, goes Back to the photo editor, and retur
     .poll(() => menu.table()?.activeElement?.getAttribute("data-test"))
     .toBe("color-m-burger");
   await expect.poll(() => location.pathname).toBe(address);
+
+  await menu.open();
+  await openVariant();
+  await expect.poll(() => editor.open && editor.value?.id).toBe("half");
+  await changeName(editor, "Small portion");
+  await userEvent.click(
+    page.elementLocator(editor.shadowRoot!.querySelector('[data-test="save"]')!),
+  );
+  const question = page.getByRole("dialog", { name: "Update the scheduled menus now?" });
+  await expect.element(question).toBeVisible();
+  expect(editor.open).toBe(false);
+  await page.getByRole("button", { name: "Not now" }).click();
+  await expect.poll(() => editor.open && editor.value?.id).toBe(parent.id);
 });
 
 it("opens the full variant editor over Structure from a copied address", async () => {
@@ -574,7 +616,7 @@ it("opens the full variant editor over Structure from a copied address", async (
     inherited: menuProduct,
   };
   const menu = await openMenu(
-    { listLibraryProducts: async () => [parent], getProductEditor: async () => value },
+    { listProducts: async () => [parent], getProductEditor: async () => value },
     "light",
     variantAddress,
   );
@@ -724,7 +766,7 @@ it.each(["saved", "other menu", "Home page"] as const)(
         { id: "menu-two", name: "Dinner", active: true, kind: "menu", setPrice: null },
       ],
       updateProductEditor: update,
-      listLibraryProducts: async () => [product],
+      listProducts: async () => [product],
     });
     const editor = await menu.open();
     await changeName(editor, "Double burger");
@@ -781,7 +823,7 @@ it.each([true, false])(
     let rows = [menuProduct];
     let finishRefresh!: () => void;
     const menu = await openMenu({
-      listLibraryProducts: async () =>
+      listProducts: async () =>
         rows[0]!.name === "Burger"
           ? rows
           : new Promise<Product[]>((resolve) => {
@@ -818,7 +860,7 @@ it("clears a post-save read failure when the product list retry succeeds", async
   let product = menuProduct;
   let fail = false;
   const menu = await openMenu({
-    listLibraryProducts: async () => {
+    listProducts: async () => {
       if (fail) throw { code: "connection.failed" };
       return [product];
     },

@@ -27,7 +27,6 @@ import { t } from "../i18n/t.js";
 import { ProductChildCreate, type ProductChildKind } from "../state/product-child-create.js";
 import { categoryRefusalErrors } from "./category-form.js";
 import { refusalText } from "./delete-refusal.js";
-import { missingChoiceField } from "./product-editor-missing-choice.js";
 import { productEditorField, type ProductEditor } from "./product-editor.js";
 import { modifierKey, type ProductEditorDraft } from "./product-editor-model.js";
 import type { CourseList } from "./course-list.js";
@@ -41,6 +40,8 @@ import "./extra-list-form.js";
 import "./option-list-form.js";
 import "./unit-form.js";
 
+type EditorQuestion = LiveDeclarationQuestion & { fromVariant?: boolean };
+
 export interface ProductEditorChoices {
   contentLanguages: ContentLanguages | null;
   menuSettings: MenuSettingsAnswer | null;
@@ -50,6 +51,35 @@ export interface ProductEditorChoices {
   courses: Course[];
   extraLists: ExtraList[];
   optionLists: OptionList[];
+}
+
+export type Choice = Exclude<ProductChildKind, "categories">;
+export type ProductLookups = Pick<
+  ProductEditorChoices,
+  "units" | "courses" | "extraLists" | "optionLists"
+>;
+
+export async function readProductChoice(
+  api: DashboardApi,
+  kind: Choice,
+): Promise<Partial<ProductLookups>> {
+  if (kind === "unit") return { units: await api.listUnits() };
+  if (kind === "extras") return { extraLists: await api.listExtraLists() };
+  if (kind === "options") return { optionLists: await api.listOptionLists() };
+  return { courses: await api.listCourses() };
+}
+
+export async function readProductChoices(
+  api: DashboardApi,
+  canReadCourses = true,
+): Promise<ProductLookups> {
+  const [units, courses, extraLists, optionLists] = await Promise.all([
+    api.listUnits(),
+    canReadCourses ? api.listCourses() : [],
+    api.listExtraLists(),
+    api.listOptionLists(),
+  ]);
+  return { units, courses, extraLists, optionLists };
 }
 
 interface Effects {
@@ -70,10 +100,7 @@ interface Effects {
   afterClose?(): void;
   saved(product: ProductEditorValue, created: boolean, current: () => boolean): Promise<void>;
   lateRefused?(product: ProductEditorValue | null, error: unknown): void;
-  changeChoices(
-    kind: Exclude<ProductChildKind, "categories">,
-    current: () => boolean,
-  ): Promise<void>;
+  changeChoices(kind: Choice, current: () => boolean): Promise<void>;
 }
 
 /** The screen owns the address and its lookups; the editor owns the window and its related forms. */
@@ -98,8 +125,8 @@ export class ProductEditorDialog implements ReactiveController {
   #menus: LiveDeclarationQuestion["menus"] = [];
   #refreshing = false;
   #refreshError = "";
-  #pendingDeclarations: LiveDeclarationQuestion | null = null;
-  #declarationQuestion: LiveDeclarationQuestion | null = null;
+  #pendingDeclarations: EditorQuestion | null = null;
+  #declarationQuestion: EditorQuestion | null = null;
   readonly #child: ProductChildCreate;
 
   constructor(
@@ -122,6 +149,18 @@ export class ProductEditorDialog implements ReactiveController {
 
   get #api(): DashboardApi {
     return this.effects.api();
+  }
+
+  get background(): DashboardApi {
+    const api = this.#api;
+    return api.background ?? api;
+  }
+
+  async refreshChoice(kind: Choice, current: () => boolean, lists: ProductLookups) {
+    const update = await readProductChoice(this.background, kind);
+    if (!current()) return;
+    Object.assign(lists, update);
+    this.host.requestUpdate();
   }
 
   get active(): boolean {
@@ -192,9 +231,8 @@ export class ProductEditorDialog implements ReactiveController {
     const current = () => generation === this.#editorGeneration;
     this.reading = true;
     try {
-      const api = this.#api;
       const [{ declarationMenus, ...value }] = await Promise.all([
-        (api.background ?? api).getProductEditor(productId),
+        this.background.getProductEditor(productId),
         options.prepare?.(current),
       ]);
       if (!current()) return;
@@ -244,14 +282,18 @@ export class ProductEditorDialog implements ReactiveController {
     const editing = this.value;
     let generation = this.#editorGeneration;
     let saved: ProductEditorValue;
-    let question: LiveDeclarationQuestion | null = null;
+    let question: EditorQuestion | null = null;
     try {
       if (editing === null) saved = await this.#api.createProductEditor(event.detail.body);
       else {
         const updated = await this.#api.updateProductEditor(editing.id, event.detail.body);
         saved = updated;
         if (updated.declarationMenus?.length)
-          question = { id: updated.id, menus: updated.declarationMenus };
+          question = {
+            id: updated.id,
+            menus: updated.declarationMenus,
+            fromVariant: editing.parentId !== null,
+          };
       }
     } catch (error) {
       if (generation === this.#editorGeneration) {
@@ -282,7 +324,8 @@ export class ProductEditorDialog implements ReactiveController {
       this.#pendingDeclarations = question;
       generation = this.#editorGeneration;
       this.busy = true;
-      this.effects.closed?.(false);
+      // Returning to the parent opens a new editor, which clears any unanswered question.
+      if (!question?.fromVariant) this.effects.closed?.(false);
     }
     const current = () => generation === this.#editorGeneration;
     try {
@@ -345,10 +388,11 @@ export class ProductEditorDialog implements ReactiveController {
 
   readonly #closeDeclarations = (event: Event): void => {
     event.stopPropagation();
-    const fromEditor = this.#declarationQuestion?.fromEditor;
+    const question = this.#declarationQuestion;
     this.#declarationQuestion = null;
     this.host.requestUpdate();
-    if (!fromEditor) this.effects.afterClose?.();
+    if (question?.fromVariant) this.effects.closed?.(true);
+    else if (!question?.fromEditor) this.effects.afterClose?.();
     else if (!this.#menus.length) void this.#editor()?.focusField("name");
   };
 
@@ -403,8 +447,8 @@ export class ProductEditorDialog implements ReactiveController {
       };
     }
     const code = codeOf(error);
-    const name = missingChoiceField(code, error, submitted);
-    return name === null ? {} : { [name]: codeMessage(code) };
+    const name = MISSING_CHOICE.get(code);
+    return name === undefined ? {} : { [name]: codeMessage(code) };
   }
 
   /** Empty while nothing has been refused: the create controller clears its error whenever a form
@@ -710,7 +754,12 @@ export class ProductEditorDialog implements ReactiveController {
   }
 }
 
-/** Field refusals worded by their code rather than as a rejected value. */
+const MISSING_CHOICE = new Map([
+  ["category.not_found", "primary"],
+  ["unit.not_found", "unit"],
+  ["course.not_found", "product-course"],
+]);
+
 const OWN_WORDS = new Set([
   "product.deleted",
   "product.offered_as_extra",

@@ -441,7 +441,7 @@ function api(overrides: ApiOverrides = {}, nodes: MenuStructureNode[] = lunchNod
   const client = {
     listMenus: vi.fn().mockResolvedValue(menus),
     getCustomerMenuCloudStatus: vi.fn().mockResolvedValue({ status: "unavailable" }),
-    listLibraryProducts: vi.fn().mockResolvedValue(products),
+    listProducts: vi.fn().mockResolvedValue(products),
     listCategories: vi.fn().mockResolvedValue(categories),
     getMenuSettings: vi.fn().mockResolvedValue({ defaultColor: null }),
     getVenueTheme: vi.fn().mockResolvedValue({ hash: "waitron", css: "", logo: null }),
@@ -2868,11 +2868,7 @@ it("creating a menu needs a name: an empty one is explained beside the field", a
   });
   expect(client.listMenus).toHaveBeenCalledTimes(2);
   // Only the menus can have changed.
-  for (const read of [
-    client.listLibraryProducts,
-    client.listCategories,
-    client.getContentLanguages,
-  ])
+  for (const read of [client.listProducts, client.listCategories, client.getContentLanguages])
     expect(read).toHaveBeenCalledOnce();
 });
 
@@ -5305,7 +5301,7 @@ describe("the Structure tree", () => {
 
     it("names an item holding a replacement pattern and the list's placeholder as written", async () => {
       const client = api({
-        listLibraryProducts: vi
+        listProducts: vi
           .fn()
           .mockResolvedValue(
             products.map((item) =>
@@ -5396,7 +5392,7 @@ describe("the Structure tree", () => {
     ];
     async function a461Gather(client: Api) {
       client.getMenuStructure.mockResolvedValue(lunchWith(a461Nodes()));
-      client.listLibraryProducts.mockResolvedValue([
+      client.listProducts.mockResolvedValue([
         product("iced", "Iced coffee"),
         product("cake", "Coffee cake"),
       ]);
@@ -5453,7 +5449,7 @@ describe("the Structure tree", () => {
           a461Section("m-storage", "s-storage", "Iced storage", []),
         ]),
       );
-      client.listLibraryProducts.mockResolvedValue([
+      client.listProducts.mockResolvedValue([
         product("iced", "Iced coffee"),
         product("cake", "Coffee cake"),
       ]);
@@ -5743,7 +5739,7 @@ describe("the Structure tree", () => {
       nodes[2]!.children![0] = productNode("m-fav-lemonade", "p-frozen-lemonade");
       const client = api(
         {
-          listLibraryProducts: vi.fn(async () => [
+          listProducts: vi.fn(async () => [
             ...products,
             product("p-frozen-lemonade", "Frozen Lemonade"),
           ]),
@@ -6004,7 +6000,7 @@ describe("the Structure tree", () => {
       await openRemove(el);
       expect(modal(el, "remove-selected").heading).toBe("Remove 3 items?");
 
-      client.listLibraryProducts.mockResolvedValue(
+      client.listProducts.mockResolvedValue(
         products.map((each) => (each.id === "p-burger" ? { ...each, available: false } : each)),
       );
       live.invalidate([{ type: "products" }]);
@@ -6350,7 +6346,7 @@ describe("the Structure tree", () => {
               ]
             : lunchPrices(),
         ),
-        listLibraryProducts: vi.fn().mockResolvedValue(
+        listProducts: vi.fn().mockResolvedValue(
           products.map((item) =>
             item.id === "p-burger"
               ? { ...item, unitPrice: "12.00" }
@@ -6725,7 +6721,7 @@ describe("the Structure tree", () => {
     const many = Array.from({ length: 200 }, (_, index) =>
       product(`p-many-${String(index).padStart(3, "0")}`, `Many ${String(index).padStart(3, "0")}`),
     );
-    const client = api({ listLibraryProducts: vi.fn().mockResolvedValue([...products, ...many]) });
+    const client = api({ listProducts: vi.fn().mockResolvedValue([...products, ...many]) });
     const el = await mountLunch(client);
     await rowAction(el, "", "open-add-products");
     expect(modal(el, "add-products").open).toBe(true);
@@ -10785,13 +10781,13 @@ describe("after the server comes back", () => {
     const client = api({
       liveData: live,
       listMenus: vi.fn().mockResolvedValue(menus),
-      listLibraryProducts: vi.fn().mockResolvedValue(products),
+      listProducts: vi.fn().mockResolvedValue(products),
       listCategories: vi.fn().mockResolvedValue(categories),
     });
     const answer = failing(
       client,
       "listMenus",
-      "listLibraryProducts",
+      "listProducts",
       "listCategories",
       "getContentLanguages",
       "getMenuStatuses",
@@ -10926,7 +10922,7 @@ describe("colour swatches on the Structure tab", () => {
     const live = new LiveData();
     const client = api({
       liveData: live,
-      listLibraryProducts: vi
+      listProducts: vi
         .fn()
         .mockResolvedValue(
           products.map((item) =>
@@ -12029,7 +12025,7 @@ it("reports a failed Menus product read in the list", async () => {
   history.replaceState(null, "", "/menus");
   const reading = deferred<Product[]>();
   const { el } = await mountWidget<MenusScreen>("dashboard-menus-screen", {
-    api: api({ listLibraryProducts: vi.fn().mockReturnValue(reading.promise) }),
+    api: api({ listProducts: vi.fn().mockReturnValue(reading.promise) }),
     now: () => new Date(clock.now),
   });
   const firstTable = q<HTMLElementTagNameMap["wt-data-table"]>(
@@ -12283,7 +12279,7 @@ it.each([
 
 it.each([
   "listMenus",
-  "listLibraryProducts",
+  "listProducts",
   "listCategories",
   "getMenuSettings",
   "getContentLanguages",

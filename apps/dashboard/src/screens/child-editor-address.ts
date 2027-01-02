@@ -72,11 +72,13 @@ export class ChildEditorAddress {
   }
 }
 
+type EditorForm = HTMLElement & { open: boolean };
+
 /** `childKeys` are the words as the address writes them. */
 export function childNavigationScopes(
   destination: URL,
   childKeys: string | readonly string[],
-  findForm: () => (HTMLElement & { open: boolean }) | null | undefined,
+  findForms: () => EditorForm | readonly EditorForm[] | null | undefined,
 ): readonly object[] | undefined {
   const keys = [childKeys].flat();
   const current = currentAddress();
@@ -88,6 +90,5 @@ export function childNavigationScopes(
     withoutChild(destination.pathname, ...keys) !== withoutChild(current.pathname, ...keys)
   )
     return undefined;
-  const form = findForm();
-  return form?.open ? [form] : [];
+  return [findForms() ?? []].flat().filter((form) => form.open);
 }

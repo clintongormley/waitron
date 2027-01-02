@@ -31,6 +31,8 @@ import {
   ProductEditorDialog,
   productSaveRefusalText,
   type ProductEditorChoices,
+  type Choice,
+  readProductChoice,
 } from "../widgets/product-editor-dialog.js";
 import {
   placementMenus,
@@ -55,8 +57,6 @@ import {
 } from "../widgets/dashboard-read-notice.js";
 import { dashboardQuery, type DashboardQueryName } from "../api/live-queries.js";
 import { titleRowStyles } from "../widgets/title-row.js";
-
-type Choice = "unit" | "extras" | "options" | "courses";
 
 function restartSharedLanguagesRead(api: DashboardApi): Promise<void> {
   api.liveData?.invalidate(dashboardQuery(api, "getContentLanguages", []).dependencies);
@@ -256,19 +256,7 @@ export class ProductsScreen extends LitElement {
 
   async #refreshChoice(kind: Choice): Promise<void> {
     try {
-      if (kind === "unit") {
-        const units = await this.api.background.listUnits();
-        this.units = units;
-      } else if (kind === "extras") {
-        const lists = await this.api.background.listExtraLists();
-        this.extraLists = lists;
-      } else if (kind === "options") {
-        const lists = await this.api.background.listOptionLists();
-        this.optionLists = lists;
-      } else {
-        const courses = await this.api.background.listCourses();
-        this.courses = courses;
-      }
+      Object.assign(this, await readProductChoice(this.api.background, kind));
       if (this.failedChoice?.kind === kind) this.failedChoice = null;
     } catch (error) {
       this.failedChoice = { kind, error };
@@ -473,8 +461,7 @@ export class ProductsScreen extends LitElement {
     if (productId === null) {
       if (this.menuSettings === null) return;
       this.#linkedEditor = null;
-      if (this.units.length && this.contentLanguages?.languages.length) this.#editor.openNew(null);
-      else this.#history.close();
+      this.#editor.openNew(null);
     } else {
       this.#linkedEditor = null;
       if (knowsEditorProduct(this.products, productId))
@@ -717,14 +704,11 @@ export class ProductsScreen extends LitElement {
       readError && (!relatedOffline || tableOffline)
         ? dashboardReadNotice(readError.error, retry, t("products.load_error"), this.retrying)
         : relatedNotice;
-    const locales = this.contentLanguages?.languages ?? [];
     const readyToAdd = this.productsLoaded && this.menuSettings !== null;
-    const hasUnits = this.units.length > 0;
-    const hasLanguages = locales.length > 0;
     return html`
       <div class="heading">
         <h1 tabindex="-1">${t("nav.products")}</h1>
-        ${productsAddAction(readyToAdd, hasLanguages, hasUnits, this.#addFromHeading)}
+        ${productsAddAction(readyToAdd, this.#addFromHeading)}
       </div>
       ${
         tableHidden && readError !== null
@@ -767,7 +751,7 @@ export class ProductsScreen extends LitElement {
         .categories=${this.categories}
         .extraLists=${this.extraLists}
         .optionLists=${this.optionLists}
-        .canAddProduct=${readyToAdd && hasLanguages && hasUnits}
+        .canAddProduct=${readyToAdd}
         .defaultColor=${this.menuSettings?.defaultColor ?? null}
         .takeawayVat=${this.menuSettings?.takeawayVat ?? false}
         .vatRates=${this.menuSettings?.vatRates ?? []}

@@ -156,6 +156,48 @@ Show the number of statements before and after. This is the largest part and nob
 
 ## 7. The screens
 
+**Reuse search.** Searching for `openProduct`, `closeProduct` and `writeStep` found DialogEntryHistory in packages/ui. Start a step for each product while keeping the photo field. Searching for `downloadWrongVatRates` found the two callers in product-editor-vat and product-takeaway-vat-actions. Share their button and download. Searching for `productsAddAction`, `canAddProduct` and `#openLinkedEditor` found the Products page already waits for its initial reads and menu settings. Use that same condition for the heading button, the tree and the new product address. Remove both unused explanations in all six translations.
+
+Searching for `listLibraryProducts` and `listProducts` found two names for GET /management-api/products. Use listProducts for Menus and set menus too. Its live reads already include categories and product_modifiers. Check the subscription list, menu refresh and set menu choices.
+
+Searching for `SERVER_FIELDS` and `DRAFT_ERROR_KEYS` found the same field names in product-editor.ts except for active and modifiers. Use the draft map for refusals and clearing them. Keep per-language and variant keys. Details is the only section that checks a list of fields.
+
+Searching for `withoutEditor` and `childNavigationScopes` found the same path and address checks in child-editor-address.ts. Let Menus supply all its forms and keep the variant check first.
+
+Searching for `#refreshChoice`, `changeChoices` and `#readLookups` found the same four lists. Share the reads in product-editor-dialog.ts. Keep Products live with its retry, let Menus read on opening, and let Extras use the dialog directly without reading courses when access is missing.
+
+**Current design.** A2788 §7 (1 January 2027). Keep the existing Edit product window. The Products list (24 November) and allergens strip (31 December) in docs/design/dashboard-menus.md do not change. No new drawing.
+
+**Pieces used.** Keep the Open link in variant-table.ts, the dialog in product-editor-dialog.ts and the report's wt-button, formMessage, divertToPhone and saveFile. Check closing through Menus in the browser and finishing a download after the dialog clears its product.
+
+Searching for `dashboard-variant-form`, `missingChoiceField` and `#rekey` found one host that saves into the draft, one caller that locates missing choices and one caller that ignores the returned rows. Keep name and price checks in the variant window and on the box. Keep each refusal with its row on reorder. The box supplies null for a variant’s category, unit and colour. The watcher cleared the revised limits and removal of the two tests that manually set busy on 2 January at 00:43 CET.
+
+On 2 January at 01:23 CET the watcher cleared Lane P’s correction. In Menus and Products, when saving a variant raises the question about live or scheduled menus, ask it before reopening the product. Reuse the question in `product-editor-dialog.ts` and check both routes in the browser.
+
+On 2 January at 01:45 CET the watcher cleared the limits below, including test support. When a product appears twice, return focus to the row staff opened after they close the variant and product.
+
+Land-check:
+product: 35-300
+tests: 10-225
+files:
+- apps/dashboard/src/api/catalog-api.ts
+- apps/dashboard/src/api/client.test.ts
+- apps/dashboard/src/api/live-queries*.ts
+- apps/dashboard/src/dashboard-app*.test.ts
+- apps/dashboard/src/testing/menu-product-fixture.ts
+- apps/dashboard/src/widgets/set-menu-*.ts
+- apps/dashboard/src/screens/*menu*.ts
+- apps/dashboard/src/screens/child-editor-address.ts
+- apps/dashboard/src/screens/products*.ts
+- apps/dashboard/src/i18n/strings.ts
+- apps/dashboard/src/i18n/strings/products*.ts
+- apps/dashboard/src/widgets/*product*.ts
+- apps/dashboard/src/widgets/variant*.ts
+- apps/server/src/guide/*/products.md
+- docs/developers/products.md
+- docs/superpowers/specs/2027-01-01-a2788-simpler-product-saving-design.md
+
+
 - **Closing a variant's page goes back to its product in Menus too** (`screens[6]`, read only). Two tests pin the difference.
 - **The report of a takeaway VAT correction is saved even if the product is closed first**, with one copy of the download (`screens[12]`, `editor[13]`).
 - Add product no longer waits for units or a language, which always exist (`screens[2]`).

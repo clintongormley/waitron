@@ -956,7 +956,6 @@ it.each([
             setPrice: null,
           },
         ],
-        listLibraryProducts: async () => [],
         listProducts: async () => [],
         listCategories: async () => [],
         getMenuStatuses: async () => ({
@@ -1760,7 +1759,7 @@ describe("a Structure tab product row's Edit product link under the app's link r
       const fixture = menuProductApi(parent);
       const m = await mount({
         ...fixture,
-        listLibraryProducts: async () => [parent, { ...menuProduct, id: "p-salad", name: "Salad" }],
+        listProducts: async () => [parent, { ...menuProduct, id: "p-salad", name: "Salad" }],
         getMe: async () => ({
           personId: "p1",
           displayName: "Ada",
@@ -2972,7 +2971,6 @@ describe("allergen warning product links with a dirty schedule", () => {
       }),
       listMenus: async () => [],
       listProducts: async () => [],
-      listLibraryProducts: async () => [],
       listCategories: async () => [],
       getProductEditor: async () => {
         throw { code: "product.not_found" };

@@ -23,7 +23,7 @@ const lunch = { ...daily, id: "lunch", name: "Lunch", kind: "menu", setPrice: nu
 function fakeApi() {
   return {
     listMenus: vi.fn().mockResolvedValue([lunch, daily, special]),
-    listLibraryProducts: vi
+    listProducts: vi
       .fn()
       .mockResolvedValue([{ id: "turbot", name: "Turbot", active: true, variants: [] }]),
     copySetMenuDishes: vi.fn(),
@@ -154,7 +154,7 @@ it("shows a refusal above the buttons without reading the product library", asyn
     copyButton().element(),
     text,
   );
-  expect(api.listLibraryProducts).not.toHaveBeenCalled();
+  expect(api.listProducts).not.toHaveBeenCalled();
   expect(events).toEqual([]);
   await expect.element(copyButton()).toBeEnabled();
 });
@@ -165,10 +165,10 @@ it("still explains a measured dish when the product library cannot be read to na
     code: "set_menu.dish_sold_by_measure",
     params: { productId: "turbot" },
   });
-  api.listLibraryProducts.mockRejectedValue(new Error("offline"));
+  api.listProducts.mockRejectedValue(new Error("offline"));
   await chooseSpecial();
   await copyButton().click();
-  await vi.waitFor(() => expect(api.listLibraryProducts).toHaveBeenCalledOnce());
+  await vi.waitFor(() => expect(api.listProducts).toHaveBeenCalledOnce());
   await expect
     .element(dialog().getByText("sold by weight or measure", { exact: false }))
     .toBeVisible();

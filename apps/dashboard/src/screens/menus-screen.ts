@@ -580,7 +580,7 @@ export class MenusScreen extends LitElement {
   }
 
   #watchLibraryProducts(): Promise<void> {
-    return this.#queries.watch("listLibraryProducts", [], (products) => {
+    return this.#queries.watch("listProducts", [], (products) => {
       this.products = products;
     });
   }
@@ -1220,7 +1220,7 @@ export class MenusScreen extends LitElement {
     this.#productEditor.restore(
       this.loading ||
         this.loadError ||
-        this.#queries.failing("listLibraryProducts") ||
+        this.#queries.failing("listProducts") ||
         this.structureError ||
         this.menuSettings === null ||
         this.contentLanguages === null

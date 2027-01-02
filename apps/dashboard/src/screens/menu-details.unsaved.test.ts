@@ -51,7 +51,7 @@ for (const kind of ["menu", "section"] as const) {
           if (written) throw { code: "connection.failed" };
           return [{ id: "menu", name: "Menu", active: true }];
         },
-        listLibraryProducts: async () => [],
+        listProducts: async () => [],
         listCategories: async () => [],
         getMenuSettings: async () => ({
           defaultColor: null,
@@ -178,7 +178,7 @@ for (const succeeds of [true, false]) {
     const writes: unknown[] = [];
     const client = {
       listMenus: async () => [{ id: "menu", name: "Menu", active: true }],
-      listLibraryProducts: async () => [],
+      listProducts: async () => [],
       listCategories: async () => [],
       getMenuSettings: async () => ({ defaultColor: null }),
       getContentLanguages: async () => ({ defaultLanguage: "en", languages: ["en"] }),

@@ -147,49 +147,17 @@ function kindLabel(name: string, kind: ProductModifierRef["kind"]): string {
   return `${name}${SUMMARY_SEPARATOR}${t(KIND_TITLE[kind])}`;
 }
 
-const SECTION_FIELDS = {
-  details: [
-    "kitchen-name",
-    "product-course",
-    "allergens",
-    "customer-name-",
-    "description-",
-    "takeaway-tax",
-    "ordering",
-  ],
-} as const;
-type SectionName = keyof typeof SECTION_FIELDS;
+const DETAIL_FIELDS = [
+  "kitchen-name",
+  "product-course",
+  "allergens",
+  "customer-name-",
+  "description-",
+  "takeaway-tax",
+  "ordering",
+];
 
-/** The server names a whole translation map, so show its refusal on the main language. */
-const SERVER_FIELDS: Record<string, string> = {
-  name: "name",
-  customerName: "customer-name-",
-  description: "description-",
-  kitchenName: "kitchen-name",
-  image: "image",
-  unitId: "unit",
-  unitPrice: "unit-price",
-  takeawayVatRate: "takeaway-tax",
-  categoryId: "primary",
-  color: "product-color",
-  active: "active",
-  ordering: "ordering",
-  courseId: "product-course",
-};
-
-export function productEditorField(field: string, defaultLanguage: string): string | null {
-  const variant = /^variants\.(\d+)\.(name|unitPrice|active|image)$/.exec(field);
-  if (variant) return `variant-${variant[1]}-${variant[2] === "unitPrice" ? "price" : variant[2]}`;
-  // Attached rows have no input of their own.
-  if (/^modifiers\.\d+\.id$/.test(field)) return "modifier";
-  const mapped = SERVER_FIELDS[field];
-  if (mapped === undefined) return null;
-  return mapped.endsWith("-") ? `${mapped}${defaultLanguage}` : mapped;
-}
-
-const VARIANT_KEY = /^variant-(\d+)-(?:name|price|active|image)$/;
-
-const DRAFT_ERROR_KEYS: Partial<Record<keyof ProductEditorDraft, string>> = {
+const ERROR_KEYS: Record<string, string> = {
   name: "name",
   customerName: "customer-name-",
   description: "description-",
@@ -203,7 +171,19 @@ const DRAFT_ERROR_KEYS: Partial<Record<keyof ProductEditorDraft, string>> = {
   modifiers: "modifier",
   ordering: "ordering",
   courseId: "product-course",
-};
+} satisfies Partial<Record<keyof ProductEditorDraft, string>>;
+
+export function productEditorField(field: string, defaultLanguage: string): string | null {
+  const variant = /^variants\.(\d+)\.(name|unitPrice|active|image)$/.exec(field);
+  if (variant) return `variant-${variant[1]}-${variant[2] === "unitPrice" ? "price" : variant[2]}`;
+  // Attached rows have no input of their own.
+  if (/^modifiers\.\d+\.id$/.test(field)) return "modifier";
+  const mapped = ERROR_KEYS[field];
+  if (mapped === undefined) return null;
+  return mapped.endsWith("-") ? `${mapped}${defaultLanguage}` : mapped;
+}
+
+const VARIANT_KEY = /^variant-(\d+)-(?:name|price|active|image)$/;
 
 function emptyDraft(defaultTakeawayVatRate = ""): ProductEditorDraft {
   return {
@@ -569,9 +549,8 @@ export class ProductEditor extends LitElement {
       this.recordVariantProblems();
       const shown = this.shownFields();
       this.#focusField =
-        Object.keys(this.fieldErrors).find(
-          (key) => shown.has(key) || this.#variantRefusalKeys.has(key),
-        ) ?? null;
+        Object.keys(this.fieldErrors).find((key) => shown.has(key) || VARIANT_KEY.test(key)) ??
+        null;
     }
   }
 
@@ -646,10 +625,8 @@ export class ProductEditor extends LitElement {
   private error(name: string) {
     return this.#errorsNow[name] ?? "";
   }
-  private sectionHasError(section: SectionName): boolean {
-    return this.#fieldKeysNow.some((key) =>
-      SECTION_FIELDS[section].some((field) => key.startsWith(field)),
-    );
+  private get detailsHaveError(): boolean {
+    return this.#fieldKeysNow.some((key) => DETAIL_FIELDS.some((field) => key.startsWith(field)));
   }
   private shownFields(): ReadonlySet<string> {
     const keys = [
@@ -669,20 +646,17 @@ export class ProductEditor extends LitElement {
     keys.push(...this.draft.modifiers.map((ref) => `modifier-${modifierKey(ref)}`));
     return new Set(keys);
   }
-  /** Refusals not yet dismissed, over the form's own checks for everything but a variant row. A
-   * refusal wins where both name one field. */
   private standingErrors(local: Record<string, string>): Record<string, string> {
-    const own = Object.fromEntries(Object.entries(local).filter(([key]) => !VARIANT_KEY.test(key)));
     const refused = Object.fromEntries(
       Object.entries(this.feedback.remaining(this.fieldErrors)).filter(
-        ([key, message]) => Boolean(message) && !this.#variantRefusalKeys.has(key),
+        ([key, message]) => Boolean(message) && !VARIANT_KEY.test(key),
       ),
     );
-    return { ...own, ...refused };
+    return { ...local, ...refused };
   }
   private assess(local: Record<string, string>) {
     const errors = this.standingErrors(local);
-    const rows = this.variantRows(local);
+    const rows = this.variantRows();
     const shown = this.shownFields();
     const fieldKeys = Object.keys(errors).filter((key) => shown.has(key));
     const message = this.feedback.message(errors, shown);
@@ -691,27 +665,20 @@ export class ProductEditor extends LitElement {
   }
   /** Key by object so a reorder keeps each problem with its variant. */
   #variantProblems = new Map<EditorVariant, string>();
-  #variantRefusalKeys: ReadonlySet<string> = new Set();
   private recordVariantProblems(): void {
     const problems = new Map<EditorVariant, string>();
-    const keys = new Set<string>();
     for (const [key, message] of Object.entries(this.fieldErrors)) {
       const match = VARIANT_KEY.exec(key);
       const variant = match ? this.draft.variants[Number(match[1])] : undefined;
       if (!variant || !message) continue;
-      keys.add(key);
       if (!problems.has(variant)) problems.set(variant, message);
     }
     this.#variantProblems = problems;
-    this.#variantRefusalKeys = keys;
   }
-  private variantRows(local: Record<string, string>): Record<number, string> {
+  private variantRows(): Record<number, string> {
     const rows: Record<number, string> = {};
     this.draft.variants.forEach((variant, index) => {
-      const message =
-        this.#variantProblems.get(variant) ??
-        local[`variant-${index}-name`] ??
-        local[`variant-${index}-price`];
+      const message = this.#variantProblems.get(variant);
       if (message !== undefined) rows[index] = message;
     });
     return rows;
@@ -773,7 +740,7 @@ export class ProductEditor extends LitElement {
     };
   }
   private change<K extends keyof ProductEditorDraft>(key: K, value: ProductEditorDraft[K]) {
-    const errorKey = DRAFT_ERROR_KEYS[key];
+    const errorKey = ERROR_KEYS[key];
     if (errorKey?.endsWith("-")) {
       const before = (this.draft[key] ?? {}) as LocalizedText;
       const after = (value ?? {}) as LocalizedText;
@@ -902,13 +869,7 @@ export class ProductEditor extends LitElement {
     const value = structuredClone(draft);
     delete value.inherited;
     delete value.takeawayVatChanges;
-    if (draft.inherited != null) {
-      if (!(value.unitPrice ?? "").trim()) value.unitPrice = null;
-      // A variant always has its product's category, unit and colour; the server refuses its own.
-      value.categoryId = null;
-      value.unitId = null;
-      value.color = null;
-    }
+    if (draft.inherited != null && !(value.unitPrice ?? "").trim()) value.unitPrice = null;
     value.name = value.name.trim();
     value.kitchenName = value.kitchenName?.trim() || null;
     value.customerName = translations(value.customerName ?? {});
@@ -975,12 +936,6 @@ export class ProductEditor extends LitElement {
       errors["takeaway-tax"] = takeaway ? t("editor.takeaway_vat_required") : EMPTY_REQUIRED;
     if (!(variantPage && blankPrice) && !isProductPrice(this.draft.unitPrice ?? ""))
       errors["unit-price"] = blankPrice ? EMPTY_REQUIRED : t("editor.price_invalid");
-    for (const [index, variant] of this.draft.variants.entries()) {
-      if (!variant.name.trim()) errors[`variant-${index}-name`] = EMPTY_REQUIRED;
-      // A variant with no price of its own sells at the product's.
-      if (variant.unitPrice !== null && !isProductPrice(variant.unitPrice))
-        errors[`variant-${index}-price`] = t("editor.price_invalid");
-    }
     return { ...errors, ...nutritionErrors(this.draft.allergens) };
   }
   private cancel(event: Event) {
@@ -1386,7 +1341,7 @@ export class ProductEditor extends LitElement {
         heading=${t("editor.section_details")}
         .summaryRows=${this.detailsSummaryRows()}
         ?open=${this.#detailsStartOpen}
-        ?has-error=${this.sectionHasError("details")}
+        ?has-error=${this.detailsHaveError}
       >
         <div class="group details">
           ${this.renderKitchen()} ${this.renderDescriptors()} ${this.renderNutrition()}

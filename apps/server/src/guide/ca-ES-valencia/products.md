@@ -292,8 +292,8 @@ a la taula, inclòs l’interruptor Disponible, es guarden quan guardes el produ
 
 **Obri** et porta a la pàgina pròpia de la variant, on pot tindre el seu propi IVA per a emportar, al·lèrgens i els altres
 detalls del producte. Fes Ctrl+clic o Ordre+clic a **Obri** per a vore esta pàgina en una altra pestanya. Si has obert el
-producte des de la llista o des d’un element de carta guardat a **Estructura**, usa el botó Enrere del navegador
-després d’obrir la variant a la mateixa pestanya per tornar a l’editor del producte.
+producte des de la llista o des d’un element de carta guardat a **Estructura**, quan tanques la variant a la mateixa
+pestanya tornes al producte. També pots usar el botó Enrere del navegador.
 La seua categoria principal i la seua unitat són sempre les del producte: la pàgina les mostra totes dues
 com a text. La unitat apareix al costat del preu, per exemple «per kg», o «Sense unitat» quan el producte no en té cap. Si una forma d’un producte
 necessita una altra unitat, convertix-la en un producte propi. A part dels noms, cada detall que hi deixes

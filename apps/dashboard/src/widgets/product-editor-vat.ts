@@ -1,4 +1,4 @@
-import { divertToPhone } from "@waitron/ui/src/phone-action.js";
+import { reportAction, type ReportDownload } from "./product-takeaway-vat-report.js";
 import { css, html, nothing, type ReactiveControllerHost, type TemplateResult } from "lit";
 import {
   addDay,
@@ -7,7 +7,7 @@ import {
   type TakeawayVatChange,
 } from "@waitron/shared";
 import { formatAbsoluteDate } from "@waitron/shared";
-import { formMessage, formMessageStyles, saveFile, type SummaryField } from "@waitron/ui";
+import { formMessage, formMessageStyles, type SummaryField } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import type { DashboardApi } from "../api/client.js";
@@ -88,12 +88,7 @@ interface ScheduleHost extends ReactiveControllerHost {
   readonly canExport: boolean;
 }
 
-/** A recorded correction with its own download's progress and refusal. */
-interface Recorded extends TakeawayVatChange {
-  recordingId: string;
-  downloading: boolean;
-  refusal: unknown;
-}
+type Recorded = TakeawayVatChange & ReportDownload;
 
 type ScheduleView = Pick<VatFieldContext, "disabled" | "vatRates" | "today" | "productName">;
 
@@ -282,30 +277,9 @@ export class TakeawayVatSchedule {
     if (saved) dialog.closeSaved(sent);
   }
 
-  async #download(recorded: Recorded): Promise<void> {
-    if (divertToPhone("/vat-return")) return;
-    const api = this.host.api;
-    if (recorded.downloading || !api) return;
-    const generation = this.#generation;
-    recorded.downloading = true;
-    recorded.refusal = null;
-    this.host.requestUpdate();
-    try {
-      const file = await api.downloadWrongVatRates(recorded.recordingId);
-      if (generation === this.#generation)
-        saveFile(file.blob, file.fileName ?? "wrong-vat-rates.xlsx");
-    } catch (error) {
-      recorded.refusal = error;
-    } finally {
-      recorded.downloading = false;
-      this.host.requestUpdate();
-    }
-  }
-
   #renderRecorded() {
     const recorded = this.#recorded;
     if (!recorded) return nothing;
-    const { refusal } = recorded;
     return html`<div class="takeaway-vat-recorded" data-test="takeaway-vat-recorded">
       <p role="status" data-test="takeaway-vat-recorded-text">
         ${fill("editor.takeaway_vat_recorded", {
@@ -313,19 +287,7 @@ export class TakeawayVatSchedule {
           day: formatAbsoluteDate(recorded.from, currentLocale()),
         })}
       </p>
-      ${formMessage(refusal === null ? "" : codeMessage(codeOf(refusal), currentLocale(), paramsOf(refusal)))}
-      ${
-        this.host.canExport
-          ? html`<wt-button
-              data-test="takeaway-vat-download-report"
-              variant="secondary"
-              size="sm"
-              ?loading=${recorded.downloading}
-              @click=${() => void this.#download(recorded)}
-              >${t("editor.takeaway_vat_download_report")}</wt-button
-            >`
-          : nothing
-      }
+      ${this.host.canExport ? reportAction(this.host, recorded) : nothing}
     </div>`;
   }
 

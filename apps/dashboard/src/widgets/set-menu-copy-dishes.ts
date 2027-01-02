@@ -94,7 +94,7 @@ export class SetMenuCopyDishes extends LitElement {
     } catch (error) {
       let products: Product[] = [];
       if (codeOf(error) === "set_menu.dish_sold_by_measure")
-        products = await (this.api.background ?? this.api).listLibraryProducts().catch(() => []);
+        products = await (this.api.background ?? this.api).listProducts().catch(() => []);
       this.error = dishRefusal(error, products);
     } finally {
       this.saving = false;

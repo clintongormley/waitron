@@ -54,7 +54,7 @@ it.each([
   "offers Try again when the products to add cannot be loaded (%s)",
   async (failure, message) => {
     const { api } = await mountDishes();
-    api.listLibraryProducts.mockRejectedValueOnce(failure);
+    api.listProducts.mockRejectedValueOnce(failure);
     await openAdd();
     await expect.element(choices().getByRole("alert")).toMatchTextContent(message);
     expect(page.getByRole("checkbox", { name: "Wine" }).elements()).toHaveLength(0);
@@ -62,7 +62,7 @@ it.each([
     await choices().getByRole("button", { name: "Try again" }).click();
     await expect.element(page.getByRole("checkbox", { name: "Wine" })).toBeVisible();
     expect(choices().getByRole("alert").elements()).toHaveLength(0);
-    expect(api.listLibraryProducts).toHaveBeenCalledTimes(2);
+    expect(api.listProducts).toHaveBeenCalledTimes(2);
   },
 );
 
@@ -271,7 +271,7 @@ it.each([360, 390])(
     const { api } = await mountDishes();
     const names = ["Anchovies", "Coffee", ...Array.from({ length: 30 }, (_, i) => `Tea ${i}`)];
     const product = { active: true, categoryId: null, variants: [] };
-    api.listLibraryProducts.mockResolvedValue(
+    api.listProducts.mockResolvedValue(
       names.map((name) => ({ ...product, id: name.toLowerCase(), name })),
     );
     api.addSetMenuDishes

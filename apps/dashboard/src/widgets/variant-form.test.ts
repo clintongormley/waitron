@@ -434,23 +434,6 @@ it("does not report a cancel when it is closed by the form that opened it", asyn
   expect(cancel).not.toHaveBeenCalled();
 });
 
-it("does nothing while the save it already started is in flight", async () => {
-  const el = await mountForm({ value: halfPortion });
-  // Changed first, so it is the save in flight, not an unchanged form, that holds Save.
-  await change(el, "kitchenName", "HALF");
-  el.busy = true;
-  await el.updateComplete;
-  const submit = vi.fn();
-  const cancel = vi.fn();
-  el.addEventListener("wt-submit", submit);
-  el.addEventListener("wt-cancel", cancel);
-  await click(el, "variant-save");
-  await click(el, "variant-cancel");
-  expect(submit).not.toHaveBeenCalled();
-  expect(cancel).not.toHaveBeenCalled();
-  expect(field(el, "name").value).toBe("Half");
-});
-
 it("reseeds its fields when it is reopened for a different variant", async () => {
   const el = await mountForm({ value: halfPortion });
   await change(el, "name", "Partly edited");
@@ -500,26 +483,6 @@ it("saves on Enter and cancels on Escape from a focused field", async () => {
   await userEvent.keyboard("{Escape}");
   await closeReportsDelivered();
   expect(cancel).toHaveBeenCalledTimes(1);
-});
-
-it("holds Escape while the save it started is in flight", async () => {
-  const press = async (busy: boolean) => {
-    const el = await mountForm({ value: halfPortion, busy });
-    const modal = el.shadowRoot!.querySelector("wt-modal")!;
-    await modal.updateComplete;
-    const escape = new KeyboardEvent("keydown", {
-      key: "Escape",
-      bubbles: true,
-      cancelable: true,
-    });
-    modal.dispatchEvent(escape);
-    return escape.defaultPrevented;
-  };
-  // Taking the key is what stops the native dialog closing itself out from under a save in flight.
-  expect(await press(true)).toBe(true);
-  // The control in the other direction: with nothing in flight the key is left alone, so the dialog
-  // closes and the window reports a cancel the ordinary way.
-  expect(await press(false)).toBe(false);
 });
 
 it("opens a new variant with a blank price whose hint is the base price, and saves it blank", async () => {

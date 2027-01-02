@@ -48,7 +48,7 @@ function api(status: MenuStatus = changed): DashboardApi {
   return {
     listMenus: vi.fn().mockResolvedValue([{ id: "menu-lunch", name: "Lunch Menu", active: true }]),
     getContentLanguages: vi.fn().mockResolvedValue({ defaultLanguage: "es", languages: ["es"] }),
-    listLibraryProducts: vi.fn().mockResolvedValue([lager]),
+    listProducts: vi.fn().mockResolvedValue([lager]),
     listCategories: vi.fn().mockResolvedValue([]),
     getMenuSettings: vi.fn().mockResolvedValue({ defaultColor: null }),
     getMenuStructure: vi.fn().mockResolvedValue({
