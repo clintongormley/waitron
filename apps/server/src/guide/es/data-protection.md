@@ -656,12 +656,12 @@ e introduce las claves nuevas. Las copias programadas en almacenamiento fuera de
 conservan sus propias claves, que **Cambiar la ubicación** no cambia: si usaban las claves antiguas,
 abre también la página **Copia programada**, escribe las claves nuevas en **ID de la
 clave de acceso** y **Clave de acceso secreta**, y elige **Guardar cambios**. Después, en
-**Copias de seguridad**, abre **Más**, entra en **Claves y comprobación** y elige **Crear una clave maestra nueva**, que también cambia la clave de las
+**Copias de seguridad**, abre **Más**, entra en **Claves y comprobación** y elige **Generar una clave maestra nueva**, que también cambia la clave de las
 copias, para que las copias nuevas usen una clave que esa persona no tiene. Una clave de las copias
 nueva no cambia las contraseñas y claves de tus otros proveedores, así que cámbialas también en cada
 proveedor. Conserva el paquete de recuperación
 correspondiente a cualquier copia anterior que puedas necesitar restaurar.
-Para sustituir la clave maestra, elige **Crear una clave maestra nueva**; para restaurar una copia
+Para sustituir la clave maestra, elige **Generar una clave maestra nueva**; para restaurar una copia
 anterior sigue haciendo falta la antigua.
 
 **Una exportación de la configuración filtrada.** El archivo contiene a cada persona de tu lista del

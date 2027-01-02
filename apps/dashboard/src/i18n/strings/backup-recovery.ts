@@ -10,7 +10,7 @@ export const catalanBackupRecovery = {
   "action.decrease": "Redueix {label}",
   "action.increase": "Augmenta {label}",
   "problem_report.title": "Informa d’un problema",
-  "master_key_dialog.heading": "Vols crear una clau mestra nova?",
+  "master_key_dialog.heading": "Vols generar una clau mestra nova?",
   "todo.dismissed": "Recordatori descartat: {name}",
   "todo.title": "Pendent de fer",
   "todo.tills_title": "Caixes",
@@ -37,7 +37,7 @@ export const catalanBackupRecovery = {
   "master_key_dialog.taken": "Algú ja ha descarregat, imprès o copiat un paquet de recuperació.",
   "master_key_dialog.text":
     "Fes-ho només si has perdut la clau mestra o si algú que no l’hauria de tenir l’ha pogut veure. Les còpies anteriors encara necessiten la clau antiga. Guarda el paquet antic i tots els anteriors mentre conservis alguna còpia de seguretat que pugui necessitar alguna d’aquestes claus. La clau nova es mostra una sola vegada, en un paquet de recuperació nou.",
-  "master_key_dialog.make": "Crea una clau mestra nova",
+  "master_key_dialog.make": "Genera una clau mestra nova",
   "master_key_dialog.stop": "Atura",
   "master_key_shown.heading": "Paquet de recuperació",
   "master_key_shown.lead": SETUP_PACK_LEAD["ca-ES"],
@@ -54,7 +54,8 @@ export const catalanBackupRecovery = {
   "master_key_shown.copied": "S’ha copiat.",
   "master_key_shown.copy_failed":
     "No s’ha copiat aquesta clau mestra. Selecciona la clau mestra en aquesta pàgina i copia-la manualment.",
-  "master_key_shown.print_failed": "El navegador ha blocat la impressió.",
+  "master_key_shown.print_failed":
+    "El navegador ha bloquejat la impressió d’aquest paquet de recuperació. Prem «Descarrega» i imprimeix el fitxer.",
   "master_key_shown.continue": "Continua",
   "backup_check.heading": "Comprova una còpia de seguretat",
   "backup_check.intro": "No es restaura res.",
@@ -191,6 +192,8 @@ export const valencianBackupRecovery = {
   "master_key_dialog.text":
     "Fes-ho només si has perdut la clau mestra o si algú que no l’hauria de tindre l’ha pogut vore. Les còpies anteriors encara necessiten la clau antiga. Guarda el paquet antic i tots els anteriors mentres conserves alguna còpia de seguretat que puga necessitar alguna d’estes claus. La clau nova es mostra una sola vegada, en un paquet de recuperació nou.",
   "master_key_dialog.stop": "Para",
+  "master_key_shown.print_failed":
+    "El navegador ha bloquejat la impressió d’este paquet de recuperació. Prem «Descarrega» i imprimix el fitxer.",
   "master_key_shown.lead": SETUP_PACK_LEAD["ca-ES-valencia"],
   "master_key_shown.warning": PACK_WARNING["ca-ES-valencia"],
   "master_key_shown.earlier":

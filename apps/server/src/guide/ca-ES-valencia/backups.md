@@ -14,7 +14,7 @@ La primera pàgina té la clau mestra, cinc passos breus per a quan el servidor 
 
 El paquet de la primera configuració no pot anomenar cap còpia, perquè les còpies de seguretat es configuren després. Imprimix un paquet nou quan les tingues configurades i cada vegada que canvies on es guarden. Mentres no ho faces, o si la pàgina no ha pogut mostrar estes ubicacions, **Paquet de recuperació**, a **Còpies de seguretat**, indica que el paquet no està al dia.
 
-Si has perdut la clau mestra o sospites que l’ha vista algú que no hi hauria de tindre accés, obri **Més** a **Còpies de seguretat**, entra a **Claus i comprovació** i tria **Crea una clau mestra nova**. Descarrega el paquet nou o imprimix-lo dos vegades i tria **Continua**. Guarda’n un en cada lloc: els paquets anteriors no obrin les còpies fetes amb la clau nova. Conserva tots els paquets anteriors mentre tingues alguna còpia que puga necessitar una d’estes claus.
+Si has perdut la clau mestra o sospites que l’ha vista algú que no hi hauria de tindre accés, obri **Més** a **Còpies de seguretat**, entra a **Claus i comprovació** i tria **Genera una clau mestra nova**. Descarrega el paquet nou o imprimix-lo dos vegades i tria **Continua**. Guarda’n un en cada lloc: els paquets anteriors no obrin les còpies fetes amb la clau nova. Conserva tots els paquets anteriors mentre tingues alguna còpia que puga necessitar una d’estes claus.
 
 Revisa **Paquet de recuperació** a **Còpies de seguretat** després de canviar on es guarden les teues còpies, d’obrir l’inici d’emergència a Cloud o de crear una clau mestra nova. Imprimix un paquet nou si el teu no està al dia. Conserva els paquets que obrin les còpies anteriors. Si has perdut el paquet o algú l’ha pogut veure sense permís, consulta [Pèrdues habituals](data-protection.md#breach-losses). Per a l’inici d’emergència, consulta [Comprova l’inici d’emergència a Cloud](servers.md#cloud-emergency).
 
@@ -22,7 +22,7 @@ Revisa **Paquet de recuperació** a **Còpies de seguretat** després de canviar
 
 Abans que falle el servidor, comprova que tens la clau que necessites. A **Còpies de seguretat**, obri **Més** i entra a **Claus i comprovació**. Tria **Comprova una còpia de seguretat**, escriu la clau mestra i tria **Comprova la còpia**. El servidor comprova la còpia programada més recent de la carpeta o de l’emmagatzematge fora del servidor que has configurat. La pàgina mostra la data de l’última comprovació satisfactòria si s’ha fet amb la clau mestra actual en els últims 30 dies.
 
-Si la còpia necessita una clau anterior, utilitza el paquet amb la clau que indica el missatge. Si no s’han pogut desxifrar els secrets de la còpia, tria **Crea una clau mestra nova** i repetix la comprovació després de la pròxima còpia, o tria **Informa d’un problema**.
+Si la còpia necessita una clau anterior, utilitza el paquet amb la clau que indica el missatge. Si no s’han pogut desxifrar els secrets de la còpia, tria **Genera una clau mestra nova** i repetix la comprovació després de la pròxima còpia, o tria **Informa d’un problema**.
 
 ## Exporta la configuració {#configuration-export}
 

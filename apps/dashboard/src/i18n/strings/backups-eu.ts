@@ -176,11 +176,11 @@ export const basqueBackups = {
   "backup.fault.timed_out_saving_folder.reason":
     "Denbora agortu da segurtasun-kopia hau zerbitzari honetako karpetan gordetzean. Egiaztatu karpeta dagoen diskoa. Segurtasun-kopiak automatikoki berrabiaraziko dira programatutako hurrengo orduan.",
   "backup.fault.timed_out_listing.reason":
-    "Denbora agortu da hango segurtasun-kopien zerrenda irakurtzean, eta zerbitzari honek ez daki egunean dauden. Lehendik dituzun segurtasun-kopiek ez dute aldaketarik izan. Egiaztatu zerbitzari hau eta biltegia konektatuta daudela, eta ireki berriro orri hau.",
+    "Denbora agortu da hango segurtasun-kopien zerrenda irakurtzean, eta zerbitzari honek ez daki egunean dauden. Lehendik dituzun segurtasun-kopiek ez dute aldaketarik izan. Egiaztatu zerbitzari hau eta biltegia konektatuta daudela, eta egiaztatu berriro.",
   "backup.fault.timed_out_deleting.reason":
     "Denbora agortu da segurtasun-kopia zaharrak ezabatzean. Segurtasun-kopia berria gorde da. Zerbitzari honek hurrengo segurtasun-kopiaren ondoren ezabatuko ditu zaharrak.",
   "backup.fault.timed_out_listing_folder.reason":
-    "Denbora agortu da karpeta honetako segurtasun-kopien zerrenda irakurtzean, eta zerbitzariak ez daki egunean dauden. Lehendik dituzun segurtasun-kopiek ez dute aldaketarik izan. Egiaztatu karpeta atzitu daitekeela, eta ireki berriro orri hau.",
+    "Denbora agortu da karpeta honetako segurtasun-kopien zerrenda irakurtzean, eta zerbitzariak ez daki egunean dauden. Lehendik dituzun segurtasun-kopiek ez dute aldaketarik izan. Egiaztatu karpeta atzitu daitekeela, eta egiaztatu berriro.",
   "backup.fault.disk_low.first":
     "Azken segurtasun-kopia ez da gorde zerbitzari honen diskoa beteegia dagoelako",
   "backup.fault.disk_low.reason":

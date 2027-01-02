@@ -91,7 +91,8 @@ export const basqueBackupRecovery = {
   "master_key_shown.copied": "Kopiatu da.",
   "master_key_shown.copy_failed":
     "Gako nagusi hau ez da kopiatu. Hautatu gako nagusia orri honetan eta kopiatu zeuk.",
-  "master_key_shown.print_failed": "Nabigatzaileak inprimatzea blokeatu du.",
+  "master_key_shown.print_failed":
+    "Nabigatzaileak berreskuratze-pakete hau inprimatzea blokeatu du. Sakatu «Deskargatu» eta inprimatu fitxategia.",
   "master_key_shown.continue": "Jarraitu",
   "backup_evidence.heading": "Waitron zerbitzariak erregistratutakoa",
   "backup_evidence.happened": "Zer gertatu den",

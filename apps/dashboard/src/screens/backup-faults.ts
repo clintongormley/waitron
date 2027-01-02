@@ -356,7 +356,8 @@ function placeRow(place: BackupDestinationStatus): PlaceRow {
     oldBackups: oldBackups(place),
   };
   if (cloudEnded(place)) return { ...row, badge: "not_connected", reason: null };
-  if (place.readErrorCode !== null)
+  const keyAction = place.keyRefused ? placeAction(place) : undefined;
+  if (place.readErrorCode !== null && keyAction !== "change_destination")
     return {
       ...row,
       badge: "unchecked",
@@ -365,7 +366,6 @@ function placeRow(place: BackupDestinationStatus): PlaceRow {
         place.id === "primary" ? "timed_out_listing_folder" : "timed_out_listing",
       ),
     };
-  const keyAction = place.keyRefused ? placeAction(place) : undefined;
   const reason = place.keyRefused
     ? why("key_refused")
     : place.uploadErrorCode === null
@@ -374,6 +374,7 @@ function placeRow(place: BackupDestinationStatus): PlaceRow {
           place.uploadErrorCode,
           place.id === "primary" ? "timed_out_saving_folder" : "timed_out_saving",
         );
+  if (unread(place)) return { ...row, keyAction, badge: "unchecked", reason };
   if (place.stale && !awaitingFirst(place)) return { ...row, keyAction, badge: "overdue", reason };
   return { ...row, keyAction, badge: failed(place) ? "failed" : null, reason };
 }
@@ -656,7 +657,8 @@ function orderedFaults(
   ): Fault[] => {
     return places.filter(has).map((place) => {
       const line = first(name, { place: listed("backup_destination", place.id) });
-      return { tone, line, action: unread(place) ? "check_again" : placeAction(place) };
+      const action = placeAction(place);
+      return { tone, line, action: action === "run_now" && unread(place) ? "check_again" : action };
     });
   };
   const nothingYet = noContinuous && places.length > 0 && places.every(noneYet);

@@ -14,7 +14,7 @@ La primera página tiene la clave maestra, cinco pasos breves para cuando el ser
 
 El paquete de la primera configuración no puede nombrar ninguna copia, porque las copias de seguridad se configuran después. Imprime un paquete nuevo cuando las tengas configuradas y cada vez que cambies dónde se guardan. Mientras no lo hagas, o si la página no pudo mostrar esas ubicaciones, **Paquete de recuperación**, en **Copias de seguridad**, indica que el paquete no está al día.
 
-Si la clave maestra se ha perdido o alguien que no debía ha podido verla, abre **Más** en **Copias de seguridad**, entra en **Claves y comprobación** y elige **Crear una clave maestra nueva**. Descarga el paquete nuevo o imprímelo dos veces y elige **Continuar**. Guarda uno en cada lugar: los paquetes anteriores no abren las copias hechas con la clave nueva. Guarda el paquete antiguo, y todos los anteriores, mientras guardes alguna copia de seguridad que pueda necesitar una de esas claves.
+Si la clave maestra se ha perdido o alguien que no debía ha podido verla, abre **Más** en **Copias de seguridad**, entra en **Claves y comprobación** y elige **Generar una clave maestra nueva**. Descarga el paquete nuevo o imprímelo dos veces y elige **Continuar**. Guarda uno en cada lugar: los paquetes anteriores no abren las copias hechas con la clave nueva. Guarda el paquete antiguo, y todos los anteriores, mientras guardes alguna copia de seguridad que pueda necesitar una de esas claves.
 
 Revisa **Paquete de recuperación** en **Copias de seguridad** después de cambiar dónde se guardan tus copias, de abrir el arranque de emergencia en Cloud o de crear una clave maestra nueva. Imprime un paquete nuevo si el tuyo no está al día. Conserva los paquetes que abren tus copias anteriores. Si pierdes un paquete o queda expuesto, sigue [Pérdidas habituales](data-protection.md#breach-losses). Para el arranque de emergencia, consulta [Consultar el arranque de emergencia en Cloud](servers.md#cloud-emergency).
 
@@ -22,7 +22,7 @@ Revisa **Paquete de recuperación** en **Copias de seguridad** después de cambi
 
 Comprueba que tienes la clave que necesitas antes de que falle el servidor. En **Copias de seguridad**, abre **Más** y entra en **Claves y comprobación**. Elige **Comprobar una copia**, introduce la clave maestra y elige **Comprobar la copia**. El servidor comprueba la copia programada más reciente de la carpeta o el almacenamiento fuera del servidor que hayas configurado para las copias. La página muestra la fecha de la última comprobación correcta si se hizo con la clave maestra actual en los últimos 30 días.
 
-Si la copia necesita una clave anterior, usa el paquete que contiene la clave indicada en el mensaje. Si no se abrieron los secretos de la copia, elige **Crear una clave maestra nueva** y vuelve a comprobarlo después de la próxima copia, o elige **Informar de un problema**.
+Si la copia necesita una clave anterior, usa el paquete que contiene la clave indicada en el mensaje. Si no se abrieron los secretos de la copia, elige **Generar una clave maestra nueva** y vuelve a comprobarlo después de la próxima copia, o elige **Informar de un problema**.
 
 ## Exportar la configuración {#configuration-export}
 

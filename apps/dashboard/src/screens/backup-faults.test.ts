@@ -305,6 +305,13 @@ describe("each block's first line and its button", () => {
     }
   });
 
+  it("keeps Change destination when a refused key also prevents reading the list", () => {
+    const found = front(bad({ ...REFUSED, readErrorCode: "unknown" }));
+    expect(placeOf(found, "bucket")?.badge).toBe("unchecked");
+    expect(found.button?.action).toBe("change_destination");
+    expect(placeOf(found, "bucket")?.reason).toContain("refused this box's access key");
+  });
+
   it("offers Back up now once the settings were saved after a refused key", () => {
     const found = front(bad({ ...REFUSED, uploadErrorCode: null }));
     expect(found.button?.action).toBe("run_now");
@@ -775,7 +782,7 @@ describe("the scheduled backup's row", () => {
       {
         badge: "unchecked",
         reason:
-          "Timed out reading the list of backups there, so this box can't tell whether they are up to date. Existing backups aren't affected. Ensure that both this box and the off-box storage are online, then open this page again.",
+          "Timed out reading the list of backups there, so this box can't tell whether they are up to date. Existing backups aren't affected. Ensure that both this box and the off-box storage are online, then check again.",
         time: null,
         word: null,
       },
