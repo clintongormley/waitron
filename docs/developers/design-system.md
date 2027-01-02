@@ -822,7 +822,10 @@ Use `guestShareBody` and `guestShareHeading` from `apps/till/src/widgets/guest-s
 for **Your share**. Both the share and the whole bill use `guestTipTiles` for the question
 and choices. On the whole bill, keep the dishes and Total visible when the guest reveals
 the rates. In landscape, put Total above the choices beside the scrolling dishes.
-Use `PanelKeysFit` to fit the tiles above the foot. Percentages hand the tip back immediately.
+On an upright share, keep **Other amount** just above **No tip**. Show three rates
+side by side when they fit and stack them when the text needs more room. Show four
+rates in pairs. Use `PanelKeysFit` to fit the tiles above the foot.
+Percentages hand the tip back immediately.
 The tile for the tip a share opens with stays marked as pressed.
 **Other amount** opens the keypad, where **Done** hands back the typed tip.
 

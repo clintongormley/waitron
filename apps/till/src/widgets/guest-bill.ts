@@ -175,10 +175,6 @@ export class TillGuestBill extends LitElement {
         grid-auto-flow: column;
         grid-auto-columns: minmax(0, 1fr);
       }
-      .inline-bill .tips:has([data-guest-tip]:nth-of-type(4)) {
-        grid-auto-flow: row;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
       @media (orientation: landscape) {
         .inline-bill {
           grid-template-rows: 1fr;

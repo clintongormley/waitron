@@ -63,6 +63,10 @@ export function shareLabels(labels: GuestBillLabels): GuestBillLabels {
 }
 
 const stackedRateStyles = css`
+  .share wt-choice-tile::part(button) {
+    --wt-share-tile-padding: var(--wt-space-2);
+    padding-inline: calc(var(--wt-share-tile-padding) - var(--wt-choice-border-width));
+  }
   .share [data-guest-tip]::part(button) {
     flex-wrap: wrap;
     align-content: center;
@@ -88,6 +92,10 @@ export const guestShareStyles = css`
     inline-size: calc(var(--wt-space-6) * 4);
     block-size: 1lh;
     margin-inline: auto;
+  }
+  .share .tips:has([data-guest-tip]:nth-of-type(4)) {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .share-tip {
     margin: 0;
@@ -184,14 +192,25 @@ export const guestShareStyles = css`
     [data-guest-share-step][data-tight] [data-guest-table] + .dot {
       display: none;
     }
-    [data-guest-share-step][data-crowded]::part(body) {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-    }
-    [data-guest-share-step][data-crowded] .share {
+    .share:not(.inline-bill) {
       display: flex;
       flex-direction: column;
       min-block-size: 100%;
+    }
+    .share:not(.inline-bill) .share-tips {
+      font-size: var(--wt-font-size-md);
+      container-type: inline-size;
+      margin-block-start: auto;
+    }
+    @container (min-width: 23em) {
+      .share .tips {
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 1fr);
+      }
+    }
+    [data-guest-share-step]::part(body) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
     }
     [data-guest-share-step][data-crowded] .share > div {
       margin-block-start: auto;
@@ -232,14 +251,6 @@ export const guestShareStyles = css`
     }
     [data-guest-share-step] wt-foot-button-bar [data-guest-tip-back] {
       flex: 1 1 0;
-    }
-    .share wt-choice-tile::part(button) {
-      --wt-share-tile-padding: var(--wt-space-2);
-      padding-inline: calc(var(--wt-share-tile-padding) - var(--wt-choice-border-width));
-    }
-    .share .tips:has([data-guest-tip]:nth-of-type(4)) {
-      grid-auto-flow: row;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 `;

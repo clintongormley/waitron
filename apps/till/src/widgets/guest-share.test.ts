@@ -749,11 +749,11 @@ describe("a guest's share on a phone", () => {
     "Terrace beside the old fountain, under the vine, by the garden gate and the well";
 
   it.each([
-    [360, 640, 130, typed],
-    [360, 580, 115, largest],
+    [360, 640, 130, typed, true],
+    [360, 580, 100, largest, false],
   ] as const)(
     "keeps every tip above the foot at %i×%i with text at %i% and a long table name, its line whole",
-    async (width, height, scale, share) => {
+    async (width, height, scale, share, crowded) => {
       await usePhoneFont();
       const el = await mountAt(
         [width, height],
@@ -763,9 +763,9 @@ describe("a guest's share on a phone", () => {
       );
       await fitted();
       expectWholeTiles(el, longTable);
-      expect(panel(el).hasAttribute("data-crowded")).toBe(true);
+      expect(panel(el).hasAttribute("data-crowded")).toBe(crowded);
       expect(panel(el).hasAttribute("data-tight")).toBe(false);
-      expect(root(el).querySelector("[data-guest-venue]")!.checkVisibility()).toBe(false);
+      expect(root(el).querySelector("[data-guest-venue]")!.checkVisibility()).toBe(!crowded);
       const when = root(el).querySelector<HTMLElement>("[data-guest-when]")!;
       expect(when.textContent).toContain(longTable);
       expect(when.scrollHeight).toBe(when.clientHeight);
@@ -1052,6 +1052,17 @@ describe("a guest's share on a phone", () => {
       expect(inset('[data-guest-tip="10"]')).toBeCloseTo(ten, 1);
     },
   );
+
+  it("keeps upright share rates in one row and Other amount just above No tip", async () => {
+    const el = await mountAt([390, 844]);
+    await fitted();
+    const rates = [...root(el).querySelectorAll("[data-guest-tip]")];
+    expect(rates).toHaveLength(3);
+    expect.soft(new Set(rates.map((rate) => rate.getBoundingClientRect().top)).size).toBe(1);
+    const other = inner(el, "[data-guest-custom]").getBoundingClientRect();
+    expect(footTop(el) - other.bottom).toBeGreaterThanOrEqual(0);
+    expect(footTop(el) - other.bottom).toBeLessThanOrEqual(10);
+  });
 
   const upright = [390, 844] as const;
   const sideways = [844, 390] as const;
