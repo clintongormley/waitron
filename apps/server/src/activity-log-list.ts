@@ -30,6 +30,7 @@ export async function listActivity(
   const now = Date.now();
   let start = now - 30 * 86400000;
   let end = now + 1;
+  const entries = await readActivityInRange(tx, new Date(start), new Date(end));
   const clock = await readVenueClock(tx);
   if (query.dates) {
     const today = businessDayAt(clock, new Date(now));
@@ -37,7 +38,6 @@ export async function listActivity(
     start = Math.max(start, Date.parse(businessDayBounds(clock, from).startAt));
     end = Math.min(end, Date.parse(businessDayBounds(clock, to).endAt));
   }
-  const entries = await readActivityInRange(tx, new Date(start), new Date(end));
   const names = await activityNames(tx, entries);
   const words = activityWords[query.locale];
   const search = textSearch(query.search);
@@ -51,6 +51,7 @@ export async function listActivity(
     const actor = unknown ? null : guest ? "guest" : (entry.personId ?? "box");
     const who = unknown ? "" : guest ? words.guest : (entry.personName ?? words.box);
     if (actor !== null) people.set(actor, who);
+    if (entry.at.getTime() < start || entry.at.getTime() >= end) continue;
     if (query.who !== null && actor !== query.who) continue;
     if (query.group !== null && query.group !== text.group) continue;
     const { sentence, detail } = text;

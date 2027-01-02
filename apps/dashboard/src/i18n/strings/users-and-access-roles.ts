@@ -59,7 +59,7 @@ export const catalanUsersAndAccessRoles = {
   "permission.person.manage.help":
     "Edita noms i dades de contacte a Usuaris. Per canviar el PIN, l’accés, les invitacions o l’estat del compte d’una altra persona també et cal el permís «Gestiona els permisos del personal» i tots els permisos que tingui. Per canviar-li el correu també et cal «Canvia el correu electrònic d’altres persones».",
   "permission.person.admin.help":
-    "Crea i edita rols d’accés. A Usuaris pots assignar-los o retirar-los. Només pots canviar o assignar un rol si tens tots els permisos que concedeix.",
+    "Crea i edita rols d’accés. A Usuaris pots assignar-los o retirar-los. Només pots canviar o assignar un rol si tens tots els permisos que concedeix. Consulta el registre d’activitat.",
   "permission.person.email.help":
     "Canvia el correu d’una altra persona a Usuaris. Et calen «Gestiona les dades del personal», «Gestiona els permisos del personal» i tots els permisos que tingui la persona. El sistema avisa l’adreça anterior.",
   "permission.schedule.manage.help":
@@ -210,7 +210,7 @@ export const valencianUsersAndAccessRoles = {
   "permission.person.manage.help":
     "Edita noms i dades de contacte en Usuaris. Per a canviar el PIN, l’accés, les invitacions o l’estat del compte d’una altra persona també et cal el permís «Gestiona els permisos del personal» i tots els permisos que tinga. Per a canviar-li el correu també et cal «Canvia el correu electrònic d’altres persones».",
   "permission.person.admin.help":
-    "Crea i edita rols d’accés. En Usuaris pots assignar-los o retirar-los. Només pots canviar o assignar un rol si tens tots els permisos que concedix.",
+    "Crea i edita rols d’accés. En Usuaris pots assignar-los o retirar-los. Només pots canviar o assignar un rol si tens tots els permisos que concedix. Consulta el registre d’activitat.",
   "permission.person.email.help":
     "Canvia el correu d’una altra persona en Usuaris. Et calen «Gestiona les dades del personal», «Gestiona els permisos del personal» i tots els permisos que tinga la persona. El sistema avisa l’adreça anterior.",
   "permission.workforce.correct.help":

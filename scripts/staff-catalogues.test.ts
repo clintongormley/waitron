@@ -4068,7 +4068,7 @@ function dashboardSignInCodeText(
 
 function dashboardSignInAndShell(strings: Strings): Strings {
   const sections =
-    /^(account|collection|login|nav|about|theme|unsaved|update|demo_bar|mode|permission_sign_in|fresh_sign_in|zone_repair)\./;
+    /^(account|activity|collection|login|nav|about|theme|unsaved|update|demo_bar|mode|permission_sign_in|fresh_sign_in|zone_repair)\./;
   const sharedKeys = new Set([
     "action.account_settings",
     "action.account_settings_dialog",

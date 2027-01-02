@@ -215,11 +215,36 @@ export interface MyAbsence {
   createdAt: string;
 }
 
+export interface ActivityRow {
+  id: string;
+  at: string;
+  who: string;
+  sentence: string;
+  detail?: string;
+  target?: {
+    kind: "working_order" | "access_role" | "person" | "job_role" | "product";
+    id: string;
+  };
+}
+
+export interface ActivityPage {
+  rows: ActivityRow[];
+  total: number;
+  page: number;
+  people: { id: string; name: string }[];
+}
+
 export class StaffApi extends AccountApi {
   readonly #request: DashboardRequest;
   constructor(request: DashboardRequest) {
     super(request);
     this.#request = request;
+  }
+  listActivity(filters: Record<string, string>): Promise<ActivityPage> {
+    return this.#request(
+      "/management-api/activity-log?" + new URLSearchParams(filters).toString(),
+      "GET",
+    );
   }
   getStaffRoster(): Promise<RosterEntry[]> {
     return this.#request<RosterEntry[]>("/management-api/staff-roster", "GET");

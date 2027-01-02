@@ -37,7 +37,7 @@ export const galicianUsersAndAccessRoles = {
   "permission.person.manage.help":
     "Edita nomes e datos de contacto en «Usuarios». Para cambiar PIN, accesos, invitacións ou estados de conta doutras persoas tamén precisas «Xestiona os permisos do persoal» e todos os permisos que teñan. Para cambiar o enderezo de correo tamén precisas «Cambia enderezos de correo doutras persoas».",
   "permission.person.admin.help":
-    "Crea e edita roles de acceso, asígnaos ou retíraos en «Usuarios». Só podes cambiar ou asignar un rol se tes todos os permisos que concede.",
+    "Crea e edita roles de acceso, asígnaos ou retíraos en «Usuarios». Só podes cambiar ou asignar un rol se tes todos os permisos que concede. Consulta o rexistro de actividade.",
   "permission.person.email.help":
     "Cambia o enderezo de correo doutra persoa en «Usuarios». Tamén fan falta «Xestiona os datos do persoal», «Xestiona os permisos do persoal» e todos os permisos da persoa. Envíase un aviso ao enderezo anterior.",
   "permission.schedule.manage.help":

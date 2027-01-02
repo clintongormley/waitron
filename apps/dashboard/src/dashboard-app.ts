@@ -183,6 +183,7 @@ import "./screens/content-languages-screen.js";
 import { VENUE_SETTINGS_TABS, TAB_LABELS } from "./screens/venue-settings-screen.js";
 import type { VenueSettingsPanel, VenueSettingsTab } from "./screens/venue-settings-screen.js";
 import { CORE_SETTINGS_PANELS, coreSettingsPanels } from "./screens/venue-settings-panels.js";
+import { systemNav } from "./dashboard-app-system.js";
 import { teamNav, renderApprovals, mayApproveHours } from "./dashboard-app-team.js";
 import "./screens/purchases-screen.js";
 import "./screens/devices-screen.js";
@@ -205,6 +206,7 @@ import "./screens/email-screen.js";
 import "./screens/demo-printer-screen.js";
 import "./screens/payments-screen.js";
 import "./screens/modules-screen.js";
+import "./screens/activity-log-screen.js";
 import "./screens/alerts-screen.js";
 import "./widgets/alerts-bell.js";
 import type { AlertsBell } from "./widgets/alerts-bell.js";
@@ -359,41 +361,7 @@ const NAV_GROUPS: NavGroup[] = [
       },
     ],
   },
-  {
-    id: "configuration",
-    headerKey: "nav.group.configuration",
-    icon: "section-system",
-    items: [
-      {
-        screen: "box-status",
-        labelKey: "nav.box_status",
-        order: 10,
-        requiresPermission: "system.manage",
-      },
-      { screen: "backup", labelKey: "nav.backup", order: 20, requiresPermission: "system.manage" },
-      { screen: "servers", labelKey: "nav.servers", order: 30, requiresPermission: "node.manage" },
-      { screen: "cloud", labelKey: "nav.cloud", order: 40, requiresPermission: "system.manage" },
-      { screen: "email", labelKey: "nav.email", order: 50, requiresPermission: "person.manage" },
-      {
-        screen: "modules",
-        labelKey: "nav.modules",
-        order: 60,
-        requiresPermission: "hardware.manage",
-      },
-      {
-        screen: "diagnostics",
-        labelKey: "nav.diagnostics",
-        order: 70,
-        requiresPermission: "system.manage",
-      },
-      {
-        screen: "handover-intervals",
-        labelKey: "nav.handover_intervals",
-        order: 80,
-        requiresPermission: "report.view",
-      },
-    ],
-  },
+  systemNav,
 ];
 const CORE_NAV_ITEMS = NAV_GROUPS.flatMap((group) => group.items);
 
@@ -3936,6 +3904,12 @@ export class DashboardApp extends LitElement {
         return html`<dashboard-demo-printer-screen
           .api=${this.api}
         ></dashboard-demo-printer-screen>`;
+      case "activity-log":
+        return html`<dashboard-activity-log-screen
+          .api=${this.api}
+          .canOpen=${this.#canOpenScreen}
+          .permissions=${this.#sessionPermissions}
+        ></dashboard-activity-log-screen>`;
       case "modules":
         return html`<dashboard-modules-screen
           .stoppedModules=${this.stoppedModules}

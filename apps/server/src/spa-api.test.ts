@@ -188,6 +188,17 @@ describe("mountSpa", () => {
       expect(await res.text()).toContain('<html lang="en-GB">');
   });
 
+  it.each(["orders", "activity-log", "invoices"])("reopens %s after a search", async (page) => {
+    const app = new Hono();
+    mountBuiltApps(app, { dashboardAppDir: root! }, noopLog);
+    for (const search of ["1%2F2", "Ana%20Ruiz"]) {
+      const response = await app.request("/" + page + "/q/" + search, {
+        headers: { Accept: "text/html" },
+      });
+      expect.soft(response.status, search).toBe(200);
+    }
+  });
+
   it("marks Dashboard pages only for the box's own browser", async () => {
     const app = new Hono();
     mountBuiltApps(app, { dashboardAppDir: root!, tillAppDir: root! }, noopLog);

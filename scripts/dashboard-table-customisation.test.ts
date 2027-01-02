@@ -89,6 +89,10 @@ test("ignores comments and sees a nested template's table", () => {
 
 type Reason = "dialog" | "picker" | "owner decision" | "nothing to offer";
 const allowed = new Map<string, Reason>([
+  [
+    'apps/dashboard/src/screens/activity-log-screen.ts | ${t("nav.activity_log")}',
+    "owner decision",
+  ],
   // The comparison needs both columns in order, Old box then New box.
   [
     'apps/dashboard/src/widgets/copied-bills-list.ts | ${t("copied_bills.diff.title")}',

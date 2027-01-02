@@ -170,6 +170,10 @@ Give people their roles in **Users**, under **Access roles — what they may do*
 there. Creating a role does not assign it to anyone. Keep at least one active Admin who can
 sign in to the dashboard.
 
+To see who gave a discount, open **Activity log** under **System**. You need **Manage staff permissions**.
+Search for the order number and choose **Orders** under **What happened**. The log covers the last 30 days.
+Open a row with an arrow to see the order.
+
 ## Your own account {#own-account}
 
 On the till, open **More** and choose your name. In **You**, you can open your hours or schedule,

@@ -1840,8 +1840,8 @@ For a mixed list, pass a function that returns `false` only for those rows.
 For a list where links open the records, put `rowLinkColumn(label)` last in the column list.
 The label names the column for assistive technology. The column stays out of the column chooser. The pinned cell
 uses the row’s address, and keyboard focus stays with the named row link.
-In a list that also has row menus, use `rowLinkChevron()` in the pinned menu column when that row
-only opens its record. Give the marker only to rows with a `rowHref`. Use `hideHeadingLabel` when
+In a list that also has row menus, or where some rows open nothing, use `rowLinkChevron()` in the pinned
+end column on each row that only opens its record. Give the marker only to rows with a `rowHref`. Use `hideHeadingLabel` when
 the column contains only chevrons, so the heading is visually blank.
 
 In a plain table, put `rowActivate({ label, onClick })` from `packages/ui/src/row-activate.ts` (with

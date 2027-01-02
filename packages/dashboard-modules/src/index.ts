@@ -76,3 +76,4 @@ export type {
 
 export type { HoursTotals, PersonHoursTotals } from "@waitron/workforce/hours-ui";
 export { MODULE_LABEL_KEYS } from "./i18n/module-labels.js";
+export { staffRoleHref } from "@waitron/staffing/dashboard";

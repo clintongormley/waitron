@@ -306,6 +306,14 @@ export const dashboardPath: UrlPathConfig = {
     courses: { course: "course", names: "names" },
     extras: { list: "list", view: "view" },
     options: { list: "list", [optionEditor]: optionEditor, view: "view" },
+    "activity-log": {
+      period: "period",
+      from: "from",
+      to: "to",
+      who: "who",
+      group: "group",
+      q: "q",
+    },
     orders: {
       order: "order",
       status: "status",
