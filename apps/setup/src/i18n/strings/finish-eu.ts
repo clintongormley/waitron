@@ -90,13 +90,6 @@ export const finishEu: Record<keyof typeof finishEn, string> = {
   "done.link.dashboard": DASHBOARD_NAMES.eu,
   "done.link.server": "Waitron zerbitzaria",
   "done.link.email": "Sarrerako ontzia",
-  "done.devices.intro": "Gailuak berriro konektatzeko modua:",
-  "done.devices.local":
-    "https://waitron.local helbidean irekitako salmenta-puntuko gailuak eta sukaldeko partidetako pantailak berez konektatuko dira berriro.",
-  "done.devices.ip":
-    "IP helbide batean irekitakoak (adibidez, QR kode bat eskaneatuta) berriro ireki behar dira. Joan Waitron zerbitzari honetako {trust} helbidera, eskaneatu QR kodea eta konfiguratu berriro gailua.",
-  "done.devices.print_agent":
-    "Waitron zerbitzari honetako inprimatze-agentea berez konektatuko da berriro. Beste ordenagailu bateko agente bati IP helbide bat eman badiozu, aldatu zerbitzariaren helbidea ordenagailu horretako agentearen orrian, 9110 atakan.",
   "done.pack.replace":
     "Idatzi {email} kontuaren pasahitza gako nagusi berri bat eta berreskuratze-pakete berri bat sortzeko.",
   "done.pack.make": "Sortu berreskuratze-paketea",

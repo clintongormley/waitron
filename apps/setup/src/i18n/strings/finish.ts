@@ -91,13 +91,6 @@ export const finishEn = {
   "done.link.dashboard": "Dashboard",
   "done.link.server": "Box",
   "done.link.email": "Email inbox",
-  "done.devices.intro": "How to reconnect your devices:",
-  "done.devices.local":
-    "POS devices and station screens that were opened at https://waitron.local reconnect by themselves.",
-  "done.devices.ip":
-    "Any that were opened at an IP address (for example by scanning a QR code) must be opened again: go to {trust} on this box, scan its QR code, and set the device up again.",
-  "done.devices.print_agent":
-    "A print agent on this box reconnects by itself. If you gave an agent on another computer an IP address, change the box address on the agent’s page at port 9110 on that computer.",
   "done.pack.replace":
     "Enter the password for {email} to generate a new master key and a new recovery pack.",
   "done.pack.make": "Generate recovery pack",
@@ -241,13 +234,6 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
   "done.link.dashboard": "Panel",
   "done.link.server": "Servidor",
   "done.link.email": "Bandeja de correo",
-  "done.devices.intro": "Cómo volver a conectar tus dispositivos:",
-  "done.devices.local":
-    "Los dispositivos TPV y las pantallas de estación que se abrieron en https://waitron.local se vuelven a conectar solos.",
-  "done.devices.ip":
-    "Los que se abrieron en una dirección IP (por ejemplo, escaneando un código QR) hay que volver a abrirlos: ve a {trust} en este servidor, escanea su código QR y vuelve a configurar el dispositivo.",
-  "done.devices.print_agent":
-    "Un agente de impresión en este servidor se vuelve a conectar solo. Si está en otro ordenador y se le dio una dirección IP, cambia la dirección del servidor en la página del agente, en el puerto 9110 de ese ordenador.",
   "done.pack.replace":
     "Introduce la contraseña de {email} para generar una clave maestra y un paquete de recuperación nuevos.",
   "done.pack.make": "Generar paquete de recuperación",
@@ -395,13 +381,6 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
   "done.link.dashboard": "Tauler",
   "done.link.server": "Servidor",
   "done.link.email": "Safata d’entrada",
-  "done.devices.intro": "Com tornar a connectar els dispositius:",
-  "done.devices.local":
-    "Els dispositius TPV i les pantalles de les estacions que es van obrir a https://waitron.local es reconnecten automàticament.",
-  "done.devices.ip":
-    "Els dispositius que es van obrir amb una adreça IP, per exemple amb un codi QR, s’han de tornar a obrir. Ves a {trust} en aquest servidor, escaneja el codi QR i torna a configurar el dispositiu.",
-  "done.devices.print_agent":
-    "L’agent d’impressió d’aquest servidor es reconnecta automàticament. Si un agent d’un altre ordinador es va configurar amb una adreça IP, canvia l’adreça del servidor a la pàgina de l’agent, al port 9110 d’aquell ordinador.",
   "done.pack.replace":
     "Introdueix la contrasenya de {email} per generar una clau mestra nova i un paquet de recuperació nou.",
   "done.pack.make": "Genera el paquet de recuperació",
@@ -519,11 +498,6 @@ export const finishValencia = {
     "El servidor no ha acceptat la clau mestra guardada en esta pàgina i no se’n pot confirmar l’hora ací. Obri l’adreça del servidor en una pestanya nova i confirma’n l’hora allí.",
   "done.clock.unanswered":
     "Esta pàgina no ha pogut obtindre totes dos hores del servidor i encara no en pots confirmar l’hora. La pàgina ho tornarà a comprovar automàticament.",
-  "done.devices.intro": "Com tornar a connectar els dispositius:",
-  "done.devices.ip":
-    "Els dispositius que es van obrir amb una adreça IP, per exemple amb un codi QR, s’han de tornar a obrir. Ves a {trust} en este servidor, escaneja el codi QR i torna a configurar el dispositiu.",
-  "done.devices.print_agent":
-    "L’agent d’impressió d’este servidor es reconnecta automàticament. Si un agent d’un altre ordinador es va configurar amb una adreça IP, canvia l’adreça del servidor en la pàgina de l’agent, en el port 9110 d’aquell ordinador.",
   "done.pack.lead": SETUP_PACK_LEAD["ca-ES-valencia"],
   "done.pack.warning": PACK_WARNING["ca-ES-valencia"],
   "done.pack.print": "Imprimix",

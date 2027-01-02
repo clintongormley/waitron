@@ -73,9 +73,6 @@ export class SetupDoneScreen extends LitElement {
       wt-card p {
         margin: 0 0 var(--wt-space-2);
       }
-      wt-card ul {
-        margin: 0;
-      }
       .tasks {
         list-style: none;
         margin: 0;
@@ -178,8 +175,7 @@ export class SetupDoneScreen extends LitElement {
   @property({ type: Boolean }) cloudSignedIn = false;
   @property() onboardingIntent?: "demo" | "prepare" | "live";
 
-  /** Which restore ran, if one did: each re-issues the server's certificate for this machine's
-   * addresses, so devices may need pointing at this server. */
+  /** Which restore ran, if one did. */
   @property() restored?: "bucket" | "archive" | "cloud";
 
   @property({ attribute: false }) serversUrl?: string;
@@ -806,7 +802,6 @@ export class SetupDoneScreen extends LitElement {
       ${this.#clockStep()}
       <div class="choices" data-test="links">${links}</div>
       ${this.startFailed ? nothing : this.#mainLabel()}
-      ${this.restored === undefined || this.startFailed ? nothing : this.#deviceSteps()}
     `;
   }
 
@@ -870,29 +865,6 @@ export class SetupDoneScreen extends LitElement {
     if (this.needsAttention) return "done.needs_attention";
     if (this.restartWait === "extended") return "done.extended_restart";
     return this.restartWait === "slow" ? "done.slow_restart" : "done.restarting";
-  }
-
-  #deviceSteps(): TemplateResult {
-    const [before, after] = t("done.devices.ip").split("{trust}");
-    const address = "/setup/trust";
-    const trust =
-      this.ready || this.needsAttention || this.silent
-        ? html`<a
-            href=${address}
-            target="_blank"
-            rel="noopener"
-            aria-label=${format("done.new_tab", { label: address })}
-            >${address}</a
-          >`
-        : address;
-    return html`<wt-card data-test="device-steps">
-      <h2 class="card-heading">${t("done.devices.intro")}</h2>
-      <ul>
-        <li>${t("done.devices.local")}</li>
-        <li>${before}${trust}${after}</li>
-        <li>${t("done.devices.print_agent")}</li>
-      </ul>
-    </wt-card>`;
   }
 
   #renderJoining(): TemplateResult {

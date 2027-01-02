@@ -337,8 +337,10 @@ l’historial](fiscal-filing.md#missing-history). A **Canvis d’identitat sense
 l’última factura que conté la còpia, si n’hi ha cap. El servidor anterior pot haver emès factures posteriors que no
 són a la còpia.
 
-A la caixa, abans de cobrar un compte que estava obert a la còpia, el personal ha de respondre [**La taula ja ha
-pagat?**](table-service.md#copied-bill). Consulta els [comptes anteriors al canvi o la restauració](servers.md#reconciliation), a **Intervals del traspàs**.
+Un compte pagat després de fer la còpia pot tornar a estar obert a la caixa. Abans de cobrar-lo, mira els tiquets en
+paper i pregunta als clients. Si un compte estava obert a la còpia, el personal ha de respondre [**La taula ja ha
+pagat?**](table-service.md#copied-bill) abans de cobrar-lo. Consulta els [**Comptes d’abans d’un traspàs o d’una
+restauració**](servers.md#reconciliation), a **Intervals del traspàs**.
 
 Quan tingui connexió, el servidor comprovarà els registres de l’AEAT. Les factures que té
 l’AEAT i que aquest servidor no ha emès apareixeran a **Factures que té l’AEAT i que aquest servidor no ha emès**.
@@ -356,6 +358,26 @@ Si el local fa servir Waitron Cloud, torna a connectar el servidor recuperat a *
   aprovi la sol·licitud. De tornada al servidor, tria **Comprova la connexió** i després **Connecta
   aquest local**.
 - Si l’accés remot està desactivat, activa **Accés remot**.
+
+## Torna a connectar els dispositius després de la recuperació {#reconnect-devices}
+
+Les caixes i les pantalles de les estacions que es van aparellar abans de fer la còpia i es van obrir a
+`https://waitron.local` es reconnecten automàticament. Torna a aparellar els dispositius que vas afegir després de
+la còpia.
+
+Si vas obrir un dispositiu amb una adreça IP i l’adreça del servidor ha canviat, obre en aquell dispositiu `/app/` a
+l’adreça nova, per exemple `https://192.168.1.20/app/`, i [torna’l a aparellar](devices.md#add-a-device).
+
+Si el servidor està connectat per cable, la seva adreça és a **Xarxa**, a [Estat del servidor](box-status.md#network).
+
+L’agent d’impressió del servidor es reconnecta automàticament. Si un agent d’un altre ordinador no ho fa, obre
+`http://localhost:9110` en aquell ordinador. Si hi apareix **Connecta a una altra xarxa**, tria aquesta opció,
+espera cinc minuts i torna a carregar la pàgina. Escriu l’adreça del servidor a **Adreça del servidor**, començant
+per `https://`, per exemple `https://192.168.1.20`, tria **Desa** i [torna a aparellar
+l’agent](printers.md#print-agents).
+
+Si és un altre servidor, connecta-hi les impressores USB de l’anterior i [torna a aparellar-ne les impressores
+Bluetooth](printers.md#after-import).
 
 ## Conflicte de facturació en un servidor en funcionament {#invoice-conflict}
 

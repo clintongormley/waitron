@@ -432,7 +432,7 @@ ordena-les per **Primera recepció** i fes servir els botons de pàgina per veur
 
 El seguiment comença amb aquesta funció. No s’hi afegeixen les factures que ja eren a la còpia.
 Una llista buida no descarta retorns anteriors. Per trobar un compte facturat als dos servidors,
-consulta els comptes anteriors al canvi o la restauració, més avall.
+consulta els **Comptes d’abans d’un traspàs o d’una restauració**, més avall.
 
 Hi veuràs com ha acabat cada compte que estava obert o imprès a la còpia inicial.
 Si encara falta la resposta a [**La taula ja ha pagat?**](table-service.md#copied-bill),

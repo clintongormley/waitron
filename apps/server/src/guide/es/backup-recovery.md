@@ -314,9 +314,12 @@ aparecer en **Remisión a la AEAT**. Conserva los tickets en papel y el dinero d
 Abre **Ventas e impuestos → Remisión a la AEAT** y mira
 [Historial que puede faltar](fiscal-filing.md#missing-history). En **Cambios de identidad sin
 traspaso** aparece la restauración con la última factura que tiene la copia, si tiene alguna. El
-servidor antiguo puede haber emitido facturas posteriores que la copia no tiene. En la caja, una
-cuenta que estaba abierta en la copia pregunta [**¿Ha pagado esta mesa?**](table-service.md#copied-bill)
-antes de cobrarla. Estas cuentas aparecen en [**Cuentas de antes de un traspaso o una
+servidor antiguo puede haber emitido facturas posteriores que la copia no tiene.
+
+Una cuenta pagada después de hacer la copia puede volver a estar abierta en la caja. Mira los
+tickets en papel y pregunta a los clientes antes de cobrarla. Una cuenta que estaba abierta en la
+copia pregunta [**¿Ha pagado esta mesa?**](table-service.md#copied-bill) antes de cobrarla. Estas
+cuentas aparecen en [**Cuentas de antes de un traspaso o una
 restauración**](servers.md#reconciliation), en **Intervalos del traspaso**.
 
 Cuando el servidor tenga conexión, comprobará los registros de la AEAT. Las facturas que la AEAT
@@ -335,6 +338,29 @@ Si el local usa Waitron Cloud, vuelve a conectar el servidor recuperado en **Sis
   apruebe allí la solicitud. De vuelta en el servidor, elige **Comprobar conexión** y después
   **Conectar este local**.
 - Si el acceso remoto está desactivado, activa **Acceso remoto**.
+
+## Volver a conectar los dispositivos después de una recuperación {#reconnect-devices}
+
+Las cajas y las pantallas de estación que se emparejaron antes de hacer la copia y se abrieron en
+`https://waitron.local` se vuelven a conectar solas. Vuelve a emparejar los dispositivos que
+añadiste después de la copia.
+
+Si abriste un dispositivo en una dirección IP y la dirección del servidor ha cambiado, abre en ese
+dispositivo `/app/` en la dirección nueva, por ejemplo `https://192.168.1.20/app/`, y [vuelve a
+emparejarlo](devices.md#add-a-device).
+
+Si el servidor está conectado por cable, su dirección está en **Red**, en [Estado del
+servidor](box-status.md#network).
+
+El agente de impresión del servidor se vuelve a conectar solo. Si un agente de otro ordenador no
+se conecta, abre `http://localhost:9110` en ese ordenador. Si aparece **Conectar a otra red**,
+elige esa opción, espera cinco minutos y vuelve a cargar la página. Escribe la dirección del
+servidor en **Dirección del servidor**, empezando por `https://`, por ejemplo
+`https://192.168.1.20`, elige **Guardar** y [vuelve a emparejar el
+agente](printers.md#print-agents).
+
+Si es otro servidor, conecta a él las impresoras USB del anterior y [vuelve a emparejar sus
+impresoras Bluetooth](printers.md#after-import).
 
 ## Un conflicto de facturación en un servidor en marcha {#invoice-conflict}
 

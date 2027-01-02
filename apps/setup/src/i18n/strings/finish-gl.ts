@@ -90,13 +90,6 @@ export const finishGl: Record<keyof typeof finishEn, string> = {
   "done.link.dashboard": "Panel",
   "done.link.server": "Servidor",
   "done.link.email": "Bandexa de correo",
-  "done.devices.intro": "Como conectar de novo os dispositivos:",
-  "done.devices.local":
-    "Os dispositivos TPV e as pantallas de estación que se abriron en https://waitron.local volven conectarse automaticamente.",
-  "done.devices.ip":
-    "Os que se abriron nun enderezo IP (por exemplo, escaneando un código QR) hai que volver abrilos: vai a {trust} neste servidor, escanea o seu código QR e volve configurar o dispositivo.",
-  "done.devices.print_agent":
-    "Un axente de impresión neste servidor volve conectarse automaticamente. Se está noutro ordenador e se lle deu un enderezo IP, cambia o enderezo do servidor na páxina do axente, no porto 9110 dese ordenador.",
   "done.pack.replace":
     "Introduce o contrasinal de {email} para xerar unha chave mestra nova e un paquete de recuperación novo.",
   "done.pack.make": "Xera o paquete de recuperación",

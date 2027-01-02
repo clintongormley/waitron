@@ -249,7 +249,6 @@ describe("setup-done-screen", () => {
     expect(q(el, "[data-test=status]")?.textContent?.trim()).toBe(
       "The box is back but cannot take sales yet. This page keeps checking and will show Dashboard and Point of Sale once it can.",
     );
-    expect(q(el, 'a[href="/setup/trust"]')).not.toBeNull();
     getBoxHealth.mockResolvedValue("ready");
     await vi.waitFor(() => expect(q(el, "[data-test=link-till]")).not.toBeNull());
     expect(q(el, "[data-test=link-dashboard]")).not.toBeNull();
@@ -356,29 +355,6 @@ describe("setup-done-screen", () => {
     }
   });
 
-  it.each([
-    ["en-GB", "How to reconnect your devices:", "/setup/trust (opens in a new tab)"],
-    ["es-ES", setupEs["done.devices.intro"], "/setup/trust (se abre en una pestaña nueva)"],
-  ])(
-    "shows the trust address until the box answers, then offers a link with a new-tab notice (%s)",
-    async (locale, heading, accessibleName) => {
-      setLocale(locale);
-      const getStatus = vi.fn().mockResolvedValue({ provisioned: false });
-      const el = await mountDone(getStatus, { restored: "bucket" });
-      const steps = q(el, "[data-test=device-steps]")!;
-      expect(steps.textContent).toContain(heading);
-      expect(steps.textContent).toContain("/setup/trust");
-      expect(steps.querySelector('a[href="/setup/trust"]')).toBeNull();
-      getStatus.mockImplementation(readySetupRoute);
-      const trustLink = await vi.waitFor(() => {
-        const link = steps.querySelector<HTMLAnchorElement>('a[href="/setup/trust"]');
-        expect(link?.target).toBe("_blank");
-        return link!;
-      });
-      await expect.element(trustLink).toHaveAccessibleName(accessibleName);
-    },
-  );
-
   it("announces the restart on the provision/restore path", async () => {
     const el = await mountDone(() => new Promise(() => {}));
     const status = q(el, "[role=status]")!;
@@ -466,26 +442,31 @@ describe("setup-done-screen", () => {
     expect(q(el, "[data-test=mode-indicator]")?.textContent?.trim()).toBe(label);
   });
 
-  it("after a rebuild, names which devices need a person and hides the no-backups nudge", async () => {
-    const el = await mountDone(() => new Promise(() => {}), { restored: "bucket" });
-    expect(el.shadowRoot!.querySelector("h1")!.textContent).toBe("Rebuilt from your backup");
-    const steps = q(el, "[data-test=device-steps]")!.textContent!.replace(/\s+/g, " ");
-    expect(steps).toContain(
-      "POS devices and station screens that were opened at https://waitron.local reconnect by themselves",
-    );
-    expect(steps).toContain("opened at an IP address");
-    expect(steps).toContain("port 9110");
-    expect(q(el, "[data-test=backup-nudge]")).toBeNull();
-    // A fenced box neither sells nor raises an alert (`deferFirstStart`), so the screen promises
-    // neither.
-    expect(steps).not.toContain("still sells");
-    expect(steps).not.toContain("alert");
-  });
+  it.each([
+    ["bucket", "Rebuilt from your backup"],
+    ["archive", "Restored from your backup"],
+    ["cloud", "Restored from your backup"],
+  ] as const)(
+    "after a restore (%s), shows the title, the status and the two links only",
+    async (restored, heading) => {
+      const el = await mountDone(readySetupRoute, { restored });
+      await vi.waitFor(() => expect(q(el, "[data-test=link-till]")).not.toBeNull());
+      const [title, status, links, ...rest] = [...el.shadowRoot!.children];
+      expect(title!.textContent).toBe(heading);
+      expect(status!.textContent?.trim()).toBe(READY_EN);
+      expect(
+        [...links!.querySelectorAll("wt-choice-row")].map((row) => [row.heading, row.href]),
+      ).toEqual([
+        ["Dashboard", "/"],
+        ["Point of Sale", "/app/"],
+      ]);
+      expect(rest.map((element) => element.outerHTML)).toEqual([]);
+    },
+  );
 
-  it("says nothing about devices reconnecting after an ordinary setup", async () => {
+  it("titles the page Setup complete after an ordinary setup", async () => {
     const el = await mountDone(() => new Promise(() => {}));
     expect(el.shadowRoot!.querySelector("h1")!.textContent).toBe("Setup complete");
-    expect(q(el, "[data-test=device-steps]")).toBeNull();
   });
 
   it("keeps waiting (no reload) while getStatus fails with a network TypeError", async () => {
@@ -780,7 +761,7 @@ describe("setup-done-screen", () => {
     ["en-GB", WAITING_EN, "Confirm the time", "This device"],
     ["es-ES", setupEs["done.waiting_for_clock"], setupEs["done.clock.confirm"], "Este dispositivo"],
   ] as const)(
-    "after a rebuild that waits for its time, keeps the device steps below the clock step in %s",
+    "after a rebuild that waits for its time, shows the clock step in %s",
     async (locale, line, confirm, thisDevice) => {
       setLocale(locale);
       const clock = clockApi();
@@ -789,11 +770,6 @@ describe("setup-done-screen", () => {
       await vi.waitFor(() => expect(q(el, "[data-test=clock-confirm]")).not.toBeNull());
       expect(q(el, "[data-test=clock-confirm]")?.textContent?.trim()).toBe(confirm);
       expect(q(el, "[data-test=clock-this-device]")?.textContent?.trim()).toBe(thisDevice);
-      const steps = q(el, "[data-test=device-steps]")!;
-      expect(
-        q(el, "[data-test=clock-step]")!.compareDocumentPosition(steps) &
-          Node.DOCUMENT_POSITION_FOLLOWING,
-      ).toBeTruthy();
     },
   );
 
@@ -810,7 +786,6 @@ describe("setup-done-screen", () => {
     });
     await vi.waitFor(() => expect(q(el, "[data-test=status]")?.textContent?.trim()).toBe(READY_EN));
     expect(q(el, "[data-test=clock-step]")).toBeNull();
-    expect(q(el, "[data-test=device-steps]")).not.toBeNull();
   });
 
   it.each([
@@ -1299,11 +1274,6 @@ describe("setup-done-screen", () => {
     expect(el.nodeRecoveryKey).toBeUndefined();
   });
 
-  it("leaves the no-backups warning to the dashboard", async () => {
-    const el = await mountDone(() => new Promise(() => {}), { onboardingIntent: "live" });
-    expect(q(el, "[data-test=backup-nudge]")).toBeNull();
-  });
-
   it("lists the box's reachability links after it is ready", async () => {
     const el = await mountDone(readySetupRoute);
     await vi.waitFor(() => expect(q(el, "[data-test=link-till]")).not.toBeNull());
@@ -1417,10 +1387,9 @@ describe("setup-done-screen", () => {
     },
   );
 
-  it("offers no till/dashboard links and no backup nudge on the mirror path", async () => {
+  it("offers no till/dashboard links on the mirror path", async () => {
     const el = await mountDone(() => new Promise(() => {}), { mirrorJoin: true });
     expect(q(el, "[data-test=links]")).toBeNull();
-    expect(q(el, "[data-test=backup-nudge]")).toBeNull();
   });
 
   it("shows no restart status and no reload on the mirror path", async () => {
@@ -1466,39 +1435,16 @@ describe("setup-done-screen", () => {
     expect(q(el, "[data-test=reload]")).toBeNull();
   });
 
-  it.each([
-    ["an archive restore", "archive"],
-    ["a Waitron Cloud restore", "cloud"],
-  ] as const)(
-    "after %s, names which devices need a person under a restore heading",
-    async (_, restored) => {
-      const el = await mountDone(() => new Promise(() => {}), { restored });
-      expect(q(el, "h1")!.textContent!.trim()).toBe("Restored from your backup");
-      const steps = q(el, "[data-test=device-steps]")!.textContent!.replace(/\s+/g, " ");
-      expect(steps).toContain("opened at https://waitron.local reconnect by themselves");
-      expect(steps).toContain("opened at an IP address");
-      expect(steps).toContain("port 9110");
-    },
-  );
-
   it("names a restore from a backup in Spanish", async () => {
     setLocale("es-ES");
     const el = await mountDone(() => new Promise(() => {}), { restored: "archive" });
     expect(q(el, "h1")!.textContent!.trim()).toBe("Restaurado desde tu copia de seguridad");
-    expect(q(el, "[data-test=device-steps]")).not.toBeNull();
   });
 
-  it("names the devices to reconnect after a rebuild in Spanish", async () => {
+  it("names a rebuild in Spanish", async () => {
     setLocale("es-ES");
     const el = await mountDone(() => new Promise(() => {}), { restored: "bucket" });
     expect(q(el, "h1")!.textContent!.trim()).toBe("Reconstruido desde tu copia de seguridad");
-    const steps = q(el, "[data-test=device-steps]")!.textContent!.replace(/\s+/g, " ");
-    expect(steps).toContain(setupEs["done.devices.intro"]);
-    expect(steps).toContain(setupEs["done.devices.local"]);
-    expect(steps).toContain("/setup/trust");
-    expect(steps).toContain("puerto 9110");
-    expect(steps).toContain("cambia la dirección del servidor en la página del agente");
-    expect(steps).not.toContain("Box address");
   });
 
   it("shows the joining screen in Spanish", async () => {
@@ -1517,14 +1463,6 @@ describe("setup-done-screen", () => {
     expect(q(el, "[data-test=mode-indicator]")!.textContent!.trim()).toBe("En vivo");
   });
 });
-
-/** Every element under `root`, including those inside nested shadow roots. */
-function deepElements(root: ParentNode): Element[] {
-  return [...root.querySelectorAll("*")].flatMap((element) => [
-    element,
-    ...(element.shadowRoot ? deepElements(element.shadowRoot) : []),
-  ]);
-}
 
 const PILL_LOOK = [
   "border-top-left-radius",
@@ -1586,28 +1524,6 @@ describe("setup-done-screen layout", () => {
     ]);
   });
 
-  it.each([
-    ["an ordinary setup", {}],
-    ["a rebuild", { restored: "bucket" }],
-  ] as const)(
-    "mentions the print agent's port 9110 nowhere but the device steps, after %s",
-    async (_, extra) => {
-      const el = await mountDone(() => new Promise(() => {}), {
-        onboardingIntent: "live",
-        ...extra,
-      });
-      const steps = q(el, "[data-test=device-steps]");
-      const outside = deepElements(el.shadowRoot!).filter((element) => !steps?.contains(element));
-      const mentions = outside.filter(
-        (element) =>
-          [...element.childNodes].some(
-            (node) => node.nodeType === Node.TEXT_NODE && node.textContent!.includes("9110"),
-          ) || [...element.attributes].some((attribute) => attribute.value.includes("9110")),
-      );
-      expect(mentions.map((element) => element.outerHTML)).toEqual([]);
-    },
-  );
-
   it("introduces the links with one muted sentence that promises no trading mode", async () => {
     const { el, host } = await mountWidget<SetupDoneScreen>("setup-done-screen", {
       api: apiWith(() => new Promise(() => {})),
@@ -1654,34 +1570,19 @@ describe("setup-done-screen layout", () => {
     expect(q(el, "[data-test=mode-indicator]")).toBeNull();
   });
 
-  it("puts the rebuilt device steps in a card, as a list", async () => {
-    const el = await mountDone(() => new Promise(() => {}), { restored: "bucket" });
-    const steps = q(el, "[data-test=device-steps]")!;
-    expect(steps.localName).toBe("wt-card");
-    expect(steps.querySelectorAll(":scope > ul > li")).toHaveLength(3);
-  });
-
-  it.each([
-    [
-      "an ordinary setup",
-      { onboardingIntent: "live", contactUrl: "https://box-41aa.waitron.local" },
-      ["links", "main-label"],
-    ],
-    ["a rebuild", { restored: "bucket" }, ["links", "device-steps"]],
-    ["an archive restore", { restored: "archive" }, ["links", "device-steps"]],
-    ["a Waitron Cloud restore", { restored: "cloud" }, ["links", "device-steps"]],
-  ] as const)("spaces its blocks by the same token after %s", async (_, extra, order) => {
+  it("spaces its blocks by the same token after an ordinary setup", async () => {
     const { el, host } = await mountWidget<SetupDoneScreen>("setup-done-screen", {
       api: apiWith(readySetupRoute),
       startDelayMs: 0,
       drawQr: async () => PIXEL,
-      ...extra,
+      onboardingIntent: "live",
+      contactUrl: "https://box-41aa.waitron.local",
     });
     host.style.setProperty("--wt-space-4", "21px");
     await vi.waitFor(() => expect(q(el, "[data-test=link-till]")).not.toBeNull());
-    const blocks = order.map((id) => q(el, `[data-test=${id}]`)!.getBoundingClientRect());
-    const gaps = blocks.slice(1).map((block, i) => Math.round(block.top - blocks[i]!.bottom));
-    expect(gaps).toEqual(order.slice(1).map(() => 21));
+    const links = q(el, "[data-test=links]")!.getBoundingClientRect();
+    const label = q(el, "[data-test=main-label]")!.getBoundingClientRect();
+    expect(Math.round(label.top - links.bottom)).toBe(21);
   });
 
   it("writes its styles in tokens only: no rem or em, no hex colour, no fallback value", () => {
@@ -1810,37 +1711,16 @@ describe("setup-done-screen after a start that failed", () => {
   it.each([
     ["a file restore", { restored: "archive" }],
     ["a fresh Live setup", { onboardingIntent: "live" }],
-  ] as const)(
-    "after %s whose start failed, hides the cards that say the server trades",
-    async (_, extra) => {
-      const { box, getStatus, getRecoveryStatus } = failingBox();
-      box.answer = GONE;
-      const el = await mountDone(getStatus, {
-        api: apiWith(getStatus, { getRecoveryStatus }),
-        ...extra,
-      });
-      await vi.waitFor(() =>
-        expect(q(el, "[data-test=status]")?.textContent?.trim()).toBe(FAILED_EN),
-      );
-      expect(q(el, "[data-test=backup-nudge]")).toBeNull();
-      expect(q(el, "[data-test=device-steps]")).toBeNull();
-    },
-  );
-
-  it("shows the device steps again once a later start trades", async () => {
+  ] as const)("after %s whose start failed, says so", async (_, extra) => {
     const { box, getStatus, getRecoveryStatus } = failingBox();
     box.answer = GONE;
     const el = await mountDone(getStatus, {
       api: apiWith(getStatus, { getRecoveryStatus }),
-      restored: "archive",
+      ...extra,
     });
     await vi.waitFor(() =>
       expect(q(el, "[data-test=status]")?.textContent?.trim()).toBe(FAILED_EN),
     );
-    expect(q(el, "[data-test=device-steps]")).toBeNull();
-    getRecoveryStatus.mockImplementation(trading);
-    await vi.waitFor(() => expect(q(el, "[data-test=status]")?.textContent?.trim()).toBe(READY_EN));
-    expect(q(el, "[data-test=device-steps]")).not.toBeNull();
   });
 
   it("offers no label while the start has failed, and offers it once a later start trades", async () => {
@@ -2063,17 +1943,6 @@ describe("setup-done-screen after a restore, when the box stops answering", () =
       cleanupWidgets();
       vi.useRealTimers();
     }
-  });
-
-  it("links the trust address while it offers the rows", async () => {
-    const getStatus = vi.fn<() => Promise<unknown>>(offline);
-    const el = await mountRestored(getStatus);
-    await vi.waitFor(() => expect(statusText(el)).toBe(OPEN_EN));
-    const link = q(el, "[data-test=device-steps]")!.querySelector<HTMLAnchorElement>("a")!;
-    expect([link.getAttribute("href"), link.target]).toEqual(["/setup/trust", "_blank"]);
-    getStatus.mockResolvedValue({ provisioned: false });
-    await vi.waitFor(() => expect(statusText(el)).toBe(RESTART_EN));
-    expect(q(el, "[data-test=device-steps] a")).toBeNull();
   });
 
   it("replaces the time question once the box that asked stops answering, and compares afresh if it asks again", async () => {

@@ -291,10 +291,12 @@ list them either. Keep the paper receipts and the cash in the drawer.
 Open **Sales and tax → Fiscal filing** and look at
 [Possibly missing history](fiscal-filing.md#missing-history). Under **Identity changes without a
 handover**, the restore is listed with the last invoice the backup holds, if it holds any. The old
-box may have issued later invoices that the backup does not have. On the till, a bill that was
-open in the backup asks [**Has this table paid?**](table-service.md#copied-bill) before staff take
-payment for it. These bills are listed in [**Bills from before a switch or
-restore**](servers.md#reconciliation) on **Handover intervals**.
+box may have issued later invoices that the backup does not have.
+
+A bill paid after the backup was made may be open again on the till. Check the paper receipts and
+ask the guests before you charge it. A bill that was open in the backup asks [**Has this table
+paid?**](table-service.md#copied-bill) before staff take payment for it. These bills are listed in
+[**Bills from before a switch or restore**](servers.md#reconciliation) on **Handover intervals**.
 
 Once the box is online, it checks AEAT's records. Invoices AEAT holds that this
 box did not issue then appear under **Invoices AEAT holds that this box did not issue**. Choose
@@ -311,6 +313,28 @@ If the venue uses Waitron Cloud, connect the recovered box again in **System →
 - If the box shows a code, choose **Open Cloud** and ask the Cloud owner to approve the request
   there. Back on the box, choose **Check connection** and then **Connect this venue**.
 - If remote access is off, turn on **Remote access**.
+
+## Reconnect your devices after a recovery {#reconnect-devices}
+
+Tills and station screens paired before the backup was made, and opened at
+`https://waitron.local`, reconnect by themselves. Pair any device you added after the backup
+again.
+
+If you opened a device at an IP address and the box's address has changed, open `/app/` at the new
+address on that device, such as `https://192.168.1.20/app/`, and [pair the
+device](devices.md#add-a-device) again.
+
+If the box is connected by cable, its address is under **Network** on [Box
+status](box-status.md#network).
+
+The print agent on the box reconnects by itself. If an agent on another computer does not, open
+`http://localhost:9110` on that computer. If you see **Join a new network**, choose it, wait five
+minutes and reload the page. Enter the box's address in **Box address**, starting with `https://`,
+such as `https://192.168.1.20`, choose **Save** and [pair the agent](printers.md#print-agents)
+again.
+
+If this is a different box, plug the old box's USB printers into it and [pair its Bluetooth printers
+again](printers.md#after-import).
 
 ## An invoice conflict on a running box {#invoice-conflict}
 
